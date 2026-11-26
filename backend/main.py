@@ -443,6 +443,48 @@ def urban_state():
             "overture_release": urban.overture_release()}
 
 
+# Place search for the map (OpenStreetMap Nominatim). Its usage policy: an application User-Agent,
+# at most one request a second, no search-as-you-type; so the page asks on Enter and results are cached.
+GEOCODE_CACHE = {}
+GEOCODE_LOCK = threading.Lock()
+GEOCODE_LAST = [0.0]
+
+
+@app.get("/api/geocode")
+def geocode(q: str, lat: Optional[float] = None, lon: Optional[float] = None):
+    """Places matching a name, best first: [{name, label, lat, lon, kind}]. lat/lon (the map's
+    centre) only ranks places within about 1° first; places further away are still found."""
+    import time
+    import requests
+    q = " ".join(q.split())[:200]
+    if len(q) < 2:
+        return {"results": []}
+    near = (round(lat, 1), round(lon, 1)) if lat is not None and lon is not None else None
+    key = (q.lower(), near)
+    if key in GEOCODE_CACHE:
+        return {"results": GEOCODE_CACHE[key]}
+    with GEOCODE_LOCK:
+        wait = 1.0 - (time.time() - GEOCODE_LAST[0])
+        if wait > 0:
+            time.sleep(wait)
+        try:
+            reply = requests.get("https://nominatim.openstreetmap.org/search", timeout=15,
+                                 params={"q": q, "format": "jsonv2", "limit": 6, "addressdetails": 0,
+                                         **({"viewbox": f"{near[1] - 1},{near[0] + 1},{near[1] + 1},{near[0] - 1}", "bounded": 0} if near else {})},
+                                 headers={"User-Agent": "OASIS-heat-tool/2.0 (thesis research tool)", "Accept-Language": "en"})
+            GEOCODE_LAST[0] = time.time()
+            reply.raise_for_status()
+            rows = reply.json()
+        except (requests.RequestException, ValueError) as e:
+            raise HTTPException(502, f"The place search did not answer ({e.__class__.__name__}). Try again, or click the map.")
+    out = [{"name": r.get("name") or r["display_name"].split(",")[0], "label": r["display_name"],
+            "lat": round(float(r["lat"]), 5), "lon": round(float(r["lon"]), 5), "kind": r.get("type", "")} for r in rows]
+    if len(GEOCODE_CACHE) > 500:
+        GEOCODE_CACHE.clear()
+    GEOCODE_CACHE[key] = out
+    return {"results": out}
+
+
 @app.post("/api/urban/map")
 def urban_map(place: Place):
     """The place as the data shows it: urban form and neighbours from the satellite

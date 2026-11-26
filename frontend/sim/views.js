@@ -117,6 +117,17 @@ function miniElevSvg(k, base){
   return `<svg class="minielev" viewBox="0 0 ${W} ${H}" role="img" aria-label="Safe hours of each flat, front elevation">${s}</svg>`;
 }
 
+// What the plan under each Compare card shows: the room-by-room run of the selected flat for that case,
+// queued automatically (cmpQueue, app.js) when it has not been run yet
+function cmpNote(k, base){
+  if (hourly(k)) return base && hourly(base) ? "Each room: safe hours, and the change against the reference." : "Each room: safe hours of 168, room in use.";
+  const why = caseParams(k).why, st = cmpState(k);
+  if (why) return `${esc(why)} The plan stays grey for this case.`;
+  if (st.failed) return `The run failed: ${esc(st.failed)} <button class="btn" data-cmprun="${k}">Try again</button>`;
+  if (st.running) return `<span class="spin"></span> Simulating ${esc(flatName(S.flat))} room by room for this case (EnergyPlus, about 30 s)…`;
+  return `Queued: ${esc(flatName(S.flat))} runs room by room for this case after the others.`;
+}
+
 function renderCompare(){
   const cols = S.cmp.map(k => ({ k, s: stats(k) })), base = cols[0].k;
   $("main").innerHTML = `<div class="page">
@@ -129,9 +140,10 @@ function renderCompare(){
       ${i ? `<p class="note">Numbers: change in safe hours per flat (· = same).</p>` : `<p class="note">Numbers: safe hours per flat, of 168.</p>`}
       <h4 class="cmp-plan-h">Plan · ${esc(flatName(S.flat))}</h4>
       <div class="uplan cmp-plan">${unitPlanSvg(k, { compare: true, base: i ? base : null })}</div>
-      <p class="note">${hourly(k) ? (i && hourly(base) ? "Each room: safe hours, and the change against the reference." : "Each room: safe hours of 168, room in use.") : "Not run room by room for this case: pick it in Model and Simulate to colour the rooms."}</p></div>`; }).join("")}</div>
+      <p class="note">${cmpNote(k, i ? base : null)}</p></div>`; }).join("")}</div>
     <div class="lramp" style="max-width:320px;margin-top:12px"><span>60 h</span><i style="background:linear-gradient(90deg,#800026,#e31a1c,#fd8d3c,#feb24c,#ffffcc)"></i><span>168 h safe</span></div>
     <p class="note" style="margin-top:10px">Block results from python run_block.py (EnergyPlus, 24 flats side by side, calibrated airflow network), flats without AC. Click a flat to open it in the model.</p></div>`;
+  cmpQueue();
 }
 
 // ---------------- Validation: model against measured homes ----------------

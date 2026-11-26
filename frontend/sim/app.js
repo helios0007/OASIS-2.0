@@ -434,6 +434,30 @@ function toast(m){ const t = $("toast"); t.textContent = m; t.hidden = false; cl
 let playT = null;
 function setPlaying(on){ S.playing = on; clearInterval(playT); if (on) playT = setInterval(() => { S.hour = (S.hour + 1) % 168; tick(); }, 140); if (S.view === "model" && $("dock")) renderDock(); }
 function applyKey(k){ const [w, c, b] = k.split("|"); S.week = w; S.cut = c; S.backup = b; S.draft = null; }
+// Compare: run the selected flat room by room for every compared case that has no run yet, one at a time
+// (the server runs one EnergyPlus batch at a time anyway and keeps each result in its cache)
+const CMPQ = [], CMPFAIL = {}; let CMPRUN = null;
+const cmpId = (k, flat = S.flat) => runKey(k, flat);
+function cmpState(k){ const id = cmpId(k); return { running: CMPRUN === id, failed: CMPFAIL[id] }; }
+function cmpQueue(){
+  for (const k of S.cmp){
+    const id = cmpId(k);
+    if (hourly(k) || caseParams(k).why || CMPFAIL[id] || CMPRUN === id || CMPQ.some(q => q.id === id)) continue;
+    CMPQ.push({ id, k, flat: S.flat });
+  }
+  cmpPump();
+}
+async function cmpPump(){
+  if (CMPRUN || S.running || !CMPQ.length) return;
+  const q = CMPQ.shift();
+  if (RUNS[q.id] || q.id !== runKey(q.k, q.flat)) return cmpPump();      // done meanwhile, or the design changed
+  CMPRUN = q.id; if (S.view === "compare") render();
+  try { await runFlat(q.k, q.flat); }
+  catch (e){ CMPFAIL[q.id] = e.message; }
+  CMPRUN = null;
+  if (S.view === "compare") render(); else cmpPump();
+}
+
 async function simulate(){
   if (S.running) return;
   if (S.draft) applyKey(S.draft);
@@ -443,10 +467,10 @@ async function simulate(){
   S.running = true; setPlaying(false); part();
   try { const r = await runFlat(); toast(`Finished ${flatName(S.flat)}: ${r.summary.safe_hours} of 168 h safe`); }
   catch (e){ toast(`The run failed: ${e.message}`); }
-  S.running = false; part();
+  S.running = false; part(); cmpPump();
 }
 document.addEventListener("click", e => {
-  const el = e.target.closest("[data-view],[data-flat],[data-open],[data-dock],[data-insp],[data-load],[data-colour],[data-vmode],[data-mapv],[data-edit],[data-design],[data-air],[data-layer],[data-draft],[data-room],[data-rooms],[data-share],[data-pick],[data-cmp],[data-act],[data-step],[data-toast]");
+  const el = e.target.closest("[data-view],[data-flat],[data-open],[data-dock],[data-insp],[data-load],[data-colour],[data-vmode],[data-mapv],[data-edit],[data-design],[data-air],[data-layer],[data-draft],[data-room],[data-rooms],[data-share],[data-pick],[data-cmp],[data-act],[data-step],[data-toast],[data-cmprun]");
   if (!el || el.disabled) return;
   const d = el.dataset;
   if (d.view){ S.view = d.view; setPlaying(false); return render(); }
@@ -478,6 +502,7 @@ document.addEventListener("click", e => {
   if (d.act === "play") return setPlaying(!S.playing);
   if (d.act === "simulate") return simulate();
   if (d.toast) return toast(d.toast);
+  if (d.cmprun){ delete CMPFAIL[cmpId(d.cmprun)]; return render(); }
 });
 document.addEventListener("keydown", e => {
   if ((e.key === "Enter" || e.key === " ") && e.target.matches("g[role=button]")){ e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); }

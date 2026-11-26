@@ -202,38 +202,45 @@ function footprints(p, g){
   return [...byId.values()].map(b => { [b.x, b.y] = b.cells ? [b.sx / b.cells, b.sy / b.cells] : b.mid; b.g = !b.built; b.h = b.built ? Math.round(b.sum / b.built * 10) / 10 : 3; return b; }).filter(b => inArea(b.x, b.y));
 }
 const idle = () => new Promise(r => MAP.loaded() && MAP.areTilesLoaded() ? r() : MAP.once("idle", r));
+let ZTOK = 0;            // the latest place asked for: an older analysis still running drops its results
 async function analyse(place){
+  const tok = ++ZTOK, stale = () => tok !== ZTOK;
   S.zstate = "Reading the place (satellite heights, sky, sun, land cover, Landsat)…"; S.zpick = null;
   MAP.jumpTo({ center: [place.lon, place.lat], zoom: place.radius_m > 350 ? 15 : 15.6 });
   zUpdate(false);
   try {
     const m = await post("/api/urban/map", place), e = m.env || {};
+    if (stale()) return;
     Z = { place, grid: m.grid, form: m.form, sky: e.sky, cover: e.cover, surface: e.surface, canopy: e.canopy, zone: [], byId: new Map(), notes: m.notes };
     paintMap(true);
     await idle(); await new Promise(r => setTimeout(r, 400)); await idle();
+    if (stale()) return;
     if (!m.grid) throw new Error("No satellite heights here.");
     const fp = MAP.getSource("overture") ? footprints(place, m.grid) : [];
     S.zstate = `Scoring ${fp.length} buildings (heat exposure index)…`; zUpdate(false);
     const x = await post("/api/urban/exposure", { ...place, buildings: fp.map(b => ({ id: String(b.id), x_m: +b.x.toFixed(1), y_m: +b.y.toFixed(1), height_m: b.h, height_assumed: b.g })) });
+    if (stale()) return;
     const ex = new Map(x.buildings.map(b => [b.id, b]));
     Z.zone = fp.map(b => { const e2 = ex.get(String(b.id)); return { id: String(b.id), h: b.h, g: b.g, x: b.x, y: b.y, ring: b.ring, s: e2 ? e2.score : null, t: e2 ? e2.tier : null,
       f: e2 ? Object.fromEntries(Object.entries(e2.factors).map(([k, v]) => [k, [v.points, v.value]])) : {} }; });
     Z.byId = new Map(Z.zone.map(b => [b.id, b])); Z.summary = x.summary; Z.basis = x.basis;
     S.zstate = "Outdoor heat across the zone (UTCI, shade)…"; paintMap(true); zUpdate(true);
     const o = await post("/api/urban/outdoor", { ...place, weather: "airport" });
+    if (stale()) return;
     Z.utci = { half: o.half_m, hours: o.utci_by_hour, max: o.utci_max, hottest: o.hottest_hour, summary: o.summary };
     Z.shade = { half: o.half_m, hours: o.shade_by_hour, sun: o.sun_hours };
     S.zstate = "SOLWEIG: street-level radiant heat at 2 m (about a minute the first time)…"; zUpdate(true);
     try {
       const sw = await post("/api/urban/solweig", { ...place, weather: "airport" });
+      if (stale()) return;
       if (Z.place === place){
         const un = obj => Object.fromEntries(Object.entries(obj).map(([h, b]) => [h, unpack(b, sw.rows)]));
         Z.sol = { ...sw, utci: { ...un(sw.utci_by_hour), max: unpack(sw.utci_max, sw.rows) }, tmrt: { ...un(sw.tmrt_by_hour), max: unpack(sw.tmrt_max, sw.rows) },
                   wind: sw.wind_by_hour ? un(sw.wind_by_hour) : null };
       }
-    } catch (err){ toast(`SOLWEIG: ${err.message}. The screening map is shown.`); }
+    } catch (err){ if (stale()) return; toast(`SOLWEIG: ${err.message}. The screening map is shown.`); }
     S.zstate = null;
-  } catch (err){ S.zstate = null; toast(`The zone could not be read: ${err.message}`); }
+  } catch (err){ if (stale()) return; S.zstate = null; toast(`The zone could not be read: ${err.message}`); }
   paintMap(true); zUpdate(true);
 }
 function paintMap(ground){
@@ -271,10 +278,10 @@ function zFinish(){
 
 function renderMap(){
   if (!MAPDIV) initMap();
-  $("main").innerHTML = `<div class="zws"><section class="zvp" id="zvp"><div class="vp-over" id="zover"></div><div class="ztip" id="ztip" hidden></div></section><aside class="zpanel" id="zpanel" aria-label="Zone analysis"></aside></div>`;
+  $("main").innerHTML = `<div class="zws"><section class="zvp" id="zvp"><div class="vp-over" id="zover"></div><div class="ztip" id="ztip" hidden></div><div id="zsrch"></div></section><aside class="zpanel" id="zpanel" aria-label="Zone analysis"></aside></div>`;
   $("zvp").prepend(MAPDIV);
   if (MAP){ MAP.resize(); setMapView(); }
-  zUpdate(false);
+  zUpdate(false); zSearchRender();
 }
 function setMapView(){ if (!MAP) return; const top = S.mapView === "top"; MAP.easeTo({ pitch: top ? 0 : 55, bearing: top ? 0 : -20, duration: 500 }); }
 function zUpdate(ground){
@@ -295,6 +302,36 @@ function zUpdate(ground){
     </div>`;
   $("zpanel").innerHTML = zPanel(st, L);
 }
+// ---- search the map by place name (/api/geocode, OpenStreetMap) or "lat, lon" ----
+const ZS = { q: "", busy: false, hits: null, err: null };
+function zSearchBox(){
+  const list = ZS.hits ? (ZS.hits.length ? ZS.hits.map((h, i) => `<button role="option" data-zgo="${i}"><b>${esc(h.name)}</b><span>${esc(h.label)}</span></button>`).join("")
+    : `<p class="note">No place found. Try a fuller name (area, city), or "13.08, 80.27".</p>`) : ZS.err ? `<p class="note">${esc(ZS.err)}</p>` : "";
+  return `<form class="zsearch" data-zsearch role="search" onsubmit="return false">
+    <input type="search" id="zq" value="${esc(ZS.q)}" placeholder="Search a place: Sengulam, T. Nagar, Chennai…" aria-label="Search a place by name" autocomplete="off">
+    <button type="submit" class="btn" ${ZS.busy ? "disabled" : ""}>${ZS.busy ? "…" : "Search"}</button>
+    ${list ? `<div class="zhits" role="listbox">${list}</div>` : ""}</form>`;
+}
+async function zSearch(q){
+  ZS.q = q = q.trim(); ZS.err = null; ZS.hits = null;
+  if (!q) return zSearchRender();
+  const ll = q.match(/^\s*(-?\d+(?:\.\d+)?)\s*[, ]\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (ll && Math.abs(+ll[1]) <= 90 && Math.abs(+ll[2]) <= 180){ ZS.hits = [{ name: `${(+ll[1]).toFixed(5)}, ${(+ll[2]).toFixed(5)}`, label: "Coordinates (lat, lon)", lat: +ll[1], lon: +ll[2] }]; return zSearchRender(); }
+  ZS.busy = true; zSearchRender();
+  try { ZS.hits = (await api(`/api/geocode?q=${encodeURIComponent(q)}${MAP ? `&lat=${MAP.getCenter().lat.toFixed(2)}&lon=${MAP.getCenter().lng.toFixed(2)}` : ""}`)).results; }
+  catch (e){ ZS.err = e.message; }
+  ZS.busy = false; zSearchRender();
+  const first = document.querySelector(".zhits button"); if (first) first.focus();
+}
+function zGo(h){
+  ZS.hits = null; ZS.err = null; ZS.q = h.name; zSearchRender(); S.zdraw = null; S.zmove = false;
+  analyse({ name: h.name, lat: +(+h.lat).toFixed(5), lon: +(+h.lon).toFixed(5), radius_m: 250, default_storeys: 3, zone: null });
+}
+document.addEventListener("submit", e => { if (!e.target.matches("[data-zsearch]")) return; e.preventDefault(); zSearch($("zq").value); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && ZS.hits && e.target.closest && e.target.closest(".zsearch")){ ZS.hits = null; ZS.err = null; zSearchRender(); } });
+document.addEventListener("input", e => { if (e.target.id === "zq") ZS.q = e.target.value; });
+function zSearchRender(){ const el = $("zsrch"); if (el) el.innerHTML = zSearchBox(); }
+
 function zPanel(s, L){
   if (!Z) return `<div class="ih"><h2>Reading the zone…</h2><p>${esc(S.zstate || "")}</p></div>`;
   const b = Z.basis, ring = ringOf(), f = Z.form || {};
@@ -328,6 +365,7 @@ function zPanel(s, L){
   return h;
 }
 document.addEventListener("click", e => {
+  const go = e.target.closest("[data-zgo]"); if (go && ZS.hits) return zGo(ZS.hits[+go.dataset.zgo]);
   const el = e.target.closest("[data-zb],[data-zg],[data-zh],[data-zsrc],[data-zact]"); if (!el || el.disabled) return;
   const d = el.dataset;
   if (d.zb){ S.zbuild = d.zb; return zUpdate(false); }
