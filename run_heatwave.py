@@ -76,7 +76,8 @@ def main():
         end = first + timedelta(days=6)
         for dname, change in DESIGNS.items():
             p = dict(BASELINE, **change, name=f"run {len(jobs)}",
-                     run_start=(start.month, start.day), run_end=(end.month, end.day))
+                     run_start=(start.month, start.day), run_end=(end.month, end.day),
+                     score_from=(first.month, first.day))
             tag = f"{len(jobs)}"
             jobs.append((wname, dname, epw, build_idf(p, OUT / "runs" / f"{tag}.idf"), OUT / "runs" / tag))
     with ThreadPoolExecutor(max_workers=4) as pool:

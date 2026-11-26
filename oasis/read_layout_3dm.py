@@ -136,17 +136,18 @@ def read_layout_3dm(path):
         doors.append({"rooms": held, "kind": attr.GetUserString("kind") or "door",
                       "span_x": (lo, hi), "span_y": (lo, hi)})
 
-    # Balconies: the room wall the rectangle touches; depth across it
+    # Balconies: the room wall the rectangle touches best (largest share of its
+    # length along the wall); depth across it
     balconies = []
     for pts, _ in by_layer.get("OASIS::balcony", []):
         bx0, by0, bx1, by1 = _rect(pts, "OASIS::balcony")
-        found = None
+        found, best = None, 0.5
         for n, side, axis, f, a0, a1 in _room_edges(rooms):
             lo, hi = (bx0, bx1) if axis == "x" else (by0, by1)
             near = {"west": bx1, "east": bx0, "south": by1, "north": by0}[side]
-            if abs(near - f) <= SNAP_M and min(a1, hi) - max(a0, lo) > 0.5 * (hi - lo):
-                found = (n, side, (bx1 - bx0) if axis == "y" else (by1 - by0))
-                break
+            share = (min(a1, hi) - max(a0, lo)) / (hi - lo)
+            if abs(near - f) <= SNAP_M and share > best:
+                found, best = (n, side, (bx1 - bx0) if axis == "y" else (by1 - by0)), share
         if not found:
             raise ValueError("OASIS::balcony: does not touch a room's outside wall")
         balconies.append({"room": found[0], "wall": found[1], "depth_m": found[2]})
@@ -172,3 +173,171 @@ def _shared(rooms, room, side, at, lo, hi):
 
 def _where(axis, at, lo, hi):
     return f"{'y' if axis == 'x' else 'x'} = {at:.2f} m, {axis} {lo:.2f}–{hi:.2f} m"
+
+
+# ---------------------------------------------------------------------------
+# Block files: a whole floor with several flats, each on OASIS::unit::<id>::...
+# (rhino/draw_typology.py MODE "block"). The tool lists the flats, the user
+# picks one, and extract_unit writes that flat as an ordinary plan file with
+# the walls it shares with the flats next door marked as party walls.
+# ---------------------------------------------------------------------------
+UNIT_PREFIX = "OASIS::unit::"
+PARTY_GAP_M = 0.6      # inner faces of two flats this close across a wall = a shared wall (2 x 230 mm leaves)
+
+
+def _block_objects(model):
+    """{unit id: [(rest of layer path, object)]}, plus the shared OASIS:: objects (north, core)."""
+    layer_of = {i: l.FullPath for i, l in enumerate(model.Layers)}
+    units, shared = {}, []
+    for obj in model.Objects:
+        lp = layer_of.get(obj.Attributes.LayerIndex, "")
+        if lp.startswith(UNIT_PREFIX):
+            parts = lp[len(UNIT_PREFIX):].split("::", 1)
+            if len(parts) == 2:
+                units.setdefault(parts[0], []).append((parts[1], obj))
+        elif lp.startswith("OASIS::"):
+            shared.append((lp, obj))
+    return units, shared
+
+
+def _unit_rooms(items, k):
+    rooms = {}
+    for rest, obj in items:
+        if rest.startswith("room::") and isinstance(obj.Geometry, rhino3dm.Curve):
+            pts = [(x * k, y * k) for x, y in _points(obj.Geometry)]
+            rooms.setdefault(rest.split("::")[1], {"rects": []})["rects"].append(_rect(pts, rest))
+    return rooms
+
+
+def _party_lines(rooms, others):
+    """Outside edges of this flat's rooms that face another flat's room across a wall."""
+    out = []
+    for name, side, axis, f, a0, a1 in _room_edges(rooms):
+        if _shared(rooms, name, side, f, a0, a1):
+            continue
+        outward = 1 if side in ("north", "east") else -1
+        opp = {"north": "south", "south": "north", "east": "west", "west": "east"}[side]
+        for unit, orooms in others.items():
+            for n2, s2, ax2, f2, b0, b1 in _room_edges(orooms):
+                gap = (f2 - f) * outward
+                lo, hi = max(a0, b0), min(a1, b1)
+                if s2 == opp and ax2 == axis and 1e-3 < gap <= PARTY_GAP_M and hi - lo > 0.05:
+                    out.append({"room": name, "wall": side, "axis": axis, "at": f, "span": (lo, hi), "with": unit})
+    return out
+
+
+def list_units(path):
+    """Flats in a block file: id, footprint, rooms, the flats it shares walls with. [] if not a block file."""
+    model = rhino3dm.File3dm.Read(str(path))
+    if model is None:
+        return []
+    k = UNIT_TO_M.get(str(model.Settings.ModelUnitSystem).split(".")[-1], 1.0)
+    units, _ = _block_objects(model)
+    rooms = {u: _unit_rooms(items, k) for u, items in units.items()}
+    out = []
+    for u in sorted(units):
+        if not rooms[u]:
+            continue
+        outline, info = None, {}
+        for rest, obj in units[u]:
+            if rest == "outline" and isinstance(obj.Geometry, rhino3dm.Curve):
+                outline = [(round(x * k, 3), round(y * k, 3)) for x, y in _points(obj.Geometry)]
+                info = dict(obj.Attributes.GetUserStrings())
+        party = _party_lines(rooms[u], {o: r for o, r in rooms.items() if o != u})
+        rects = [r for room in rooms[u].values() for r in room["rects"]]
+        out.append({
+            "id": u,
+            "rooms": sorted(rooms[u]),
+            "floor_area_m2": round(sum((x1 - x0) * (y1 - y0) for x0, y0, x1, y1 in rects), 1),
+            "outline": outline or [(min(r[0] for r in rects), min(r[1] for r in rects)),
+                                   (max(r[2] for r in rects), max(r[3] for r in rects))],
+            "next_to": sorted({p["with"] for p in party}),
+            "party_walls": len(party),
+            "position": "end of the row" if len({p["with"] for p in party}) < 2 else "middle of the row",
+            "storeys": int(info["storeys"]) if info.get("storeys", "").isdigit() else None,
+            "typology": info.get("typology"),
+        })
+    return out
+
+
+def extract_unit(path, unit, out_path):
+    """Write one flat of a block file as a plan file on the plain OASIS:: layers, with its
+    party walls (walls shared with the flats next door) drawn on OASIS::party_wall.
+    Returns the party walls found."""
+    model = rhino3dm.File3dm.Read(str(path))
+    if model is None:
+        raise ValueError(f"cannot open {path}")
+    k = UNIT_TO_M.get(str(model.Settings.ModelUnitSystem).split(".")[-1], 1.0)
+    units, shared = _block_objects(model)
+    if unit not in units:
+        raise ValueError(f"no flat '{unit}' in this file (flats: {', '.join(sorted(units))})")
+    rooms = {u: _unit_rooms(items, k) for u, items in units.items()}
+    party = _party_lines(rooms[unit], {o: r for o, r in rooms.items() if o != unit})
+
+    out = rhino3dm.File3dm()
+    out.Settings.ModelUnitSystem = model.Settings.ModelUnitSystem
+    ids = {}
+
+    def layer(full):
+        if full not in ids:
+            parent, _, name = full.rpartition("::")
+            lay = rhino3dm.Layer()
+            lay.Name = name
+            if parent:
+                lay.ParentLayerId = out.Layers[layer(parent)].Id
+            ids[full] = out.Layers.Add(lay)
+        return ids[full]
+
+    def copy(full, obj):
+        attr = rhino3dm.ObjectAttributes()
+        attr.LayerIndex = layer(full)
+        attr.Name = obj.Attributes.Name or ""
+        for key, value in obj.Attributes.GetUserStrings():
+            attr.SetUserString(key, value)
+        out.Objects.Add(obj.Geometry, attr)
+
+    for rest, obj in units[unit]:
+        copy("OASIS::" + rest, obj)
+    for lp, obj in shared:
+        if lp == "OASIS::north":
+            copy(lp, obj)
+    for p in party:
+        lo, hi = p["span"]
+        a, b = ((lo / k, p["at"] / k), (hi / k, p["at"] / k)) if p["axis"] == "x" else ((p["at"] / k, lo / k), (p["at"] / k, hi / k))
+        attr = rhino3dm.ObjectAttributes()
+        attr.LayerIndex = layer("OASIS::party_wall")
+        attr.SetUserString("shared_with", p["with"])
+        out.Objects.AddLine(rhino3dm.Point3d(a[0], a[1], 0), rhino3dm.Point3d(b[0], b[1], 0), attr)
+    if not out.Write(str(out_path), 8):
+        raise ValueError(f"could not write {out_path}")
+    return party
+
+
+def block_context(path):
+    """The whole block for the 3D view: every flat's rooms and balconies, the stair cores and
+    the storeys, in the block's own coordinates (the same as an extracted flat's plan)."""
+    model = rhino3dm.File3dm.Read(str(path))
+    if model is None:
+        return None
+    k = UNIT_TO_M.get(str(model.Settings.ModelUnitSystem).split(".")[-1], 1.0)
+    units, shared = _block_objects(model)
+
+    def bbox(obj):
+        b = obj.Geometry.GetBoundingBox()
+        return [round(b.Min.X * k, 3), round(b.Min.Y * k, 3), round(b.Max.X * k, 3), round(b.Max.Y * k, 3)]
+
+    out = {"units": {}, "cores": [bbox(o) for lp, o in shared if lp.startswith("OASIS::core")]}
+    storeys = None
+    for u, items in units.items():
+        rooms = _unit_rooms(items, k)
+        if not rooms:
+            continue
+        balconies = [bbox(o) for rest, o in items if rest.split("::")[0] == "balcony"]
+        for rest, o in items:
+            if rest == "outline":
+                n = dict(o.Attributes.GetUserStrings()).get("storeys", "")
+                storeys = int(n) if n.isdigit() else storeys
+        out["units"][u] = {"rooms": {n: [list(map(lambda v: round(v, 3), r)) for r in room["rects"]] for n, room in rooms.items()},
+                           "balconies": balconies}
+    out["storeys"] = storeys
+    return out

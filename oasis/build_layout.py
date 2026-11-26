@@ -161,6 +161,26 @@ def seg_name(prefix, room, side, a0):
 
 
 # --- Model ----------------------------------------------------------------------
+PARTY_SNAP_M = 0.3   # a party wall line this close to the outline's edge makes that side shared
+
+
+def add_plan_neighbours(idf, p, lay, H):
+    """Neighbour shading from the zone (p["surroundings"]) around the plan's outline, as
+    for the single room (build_idf.add_neighbours): one plane per side of the bounding box,
+    none on a side that carries a party wall. Walls set back from the box get the same plane
+    (a simplification)."""
+    if not p.get("surroundings"):
+        return
+    xs = [v for r in lay["rooms"].values() for rect in r["rects"] for v in (rect[0], rect[2])]
+    ys = [v for r in lay["rooms"].values() for rect in r["rects"] for v in (rect[1], rect[3])]
+    X0, X1, Y0, Y1 = min(xs), max(xs), min(ys), max(ys)
+    edges = {("x", Y1): "north", ("x", Y0): "south", ("y", X1): "east", ("y", X0): "west"}
+    shared = {side for axis, at, *_ in lay.get("party_walls", [])
+              for (ax, edge), side in edges.items() if ax == axis and abs(at - edge) < PARTY_SNAP_M}
+    b.add_neighbours(idf, dict(p, length_m=X1 - X0, width_m=Y1 - Y0, height_m=H, box_origin=(X0, Y0),
+                               shared_walls=sorted(shared)))
+
+
 def build_layout_idf(lay, p, out_path):
     """p: the usual OASIS parameters (wall, roof, roof colour, night_vent,
     occupants, run period, calibration settings ...); geometry comes from lay."""
@@ -171,6 +191,7 @@ def build_layout_idf(lay, p, out_path):
 
     b.add_settings(idf, p)
     b.add_constructions(idf, p)
+    b.add_ground(idf, p)
     b.add_construction(idf, "partition", ["plaster", "brick_115", "plaster"])
     idf.newidfobject("MATERIAL", Name="wood", Roughness="MediumSmooth", Thickness=WOOD[0],
                      Conductivity=WOOD[1], Density=WOOD[2], Specific_Heat=WOOD[3])
@@ -215,9 +236,12 @@ def build_layout_idf(lay, p, out_path):
                                 Wind_Exposure="WindExposed" if top_floor else "NoWind", Number_of_Vertices=4)
         set_vertices(roof, [(x0, y0, H), (x1, y0, H), (x1, y1, H), (x0, y1, H)])
         fl = idf.newidfobject("BUILDINGSURFACE:DETAILED", Name=f"floor_{tag}", Zone_Name=zone_id(room),
-                              Surface_Type="Floor", Construction_Name="floor", Outside_Boundary_Condition="Adiabatic",
+                              Surface_Type="Floor", Construction_Name="floor",
+                              Outside_Boundary_Condition="Ground" if b.on_ground(p) else "Adiabatic",
                               Sun_Exposure="NoSun", Wind_Exposure="NoWind", Number_of_Vertices=4)
         set_vertices(fl, [(x0, y1, 0), (x1, y1, 0), (x1, y0, 0), (x0, y0, 0)])
+
+    add_plan_neighbours(idf, p, lay, H)
 
     # Windows and doors to the outside, on the outside wall piece that holds them
     balcony = {(bal["room"], bal["wall"]): bal["depth_m"] for bal in lay.get("balconies", [])}
@@ -268,13 +292,15 @@ def build_layout_idf(lay, p, out_path):
                                  Construction_Name="door", Building_Surface_Name=seg_name("iw", host, hside, a0),
                                  Outside_Boundary_Condition_Object=f"door_{guest}_{host}_{i}", Number_of_Vertices=4)
             set_vertices(f, wall_vertices(hside, fixed, lo, hi, 0.0, top))
-        inner.append(f"door_{a}_{c}_{i}")
+        inner.append((f"door_{a}_{c}_{i}", a, c))
 
     # Partition faces already in the model (each listed once per room side)
     partition_m2 = sum((a1 - a0) * H for room, side, fixed, a0, a1, other in segs
                        if other not in (None, "party", room))
     add_gains(idf, p, rooms, partition_m2)
     add_afn(idf, p, lay, segs, vents, inner)
+    if p.get("ac_rooms"):
+        add_ac(idf, p, [n for n in p["ac_rooms"] if n in rooms])
     add_outputs(idf)
 
     out_path = Path(out_path)
@@ -328,7 +354,12 @@ def add_afn(idf, p, lay, segs, vents, inner):
     xs = [v for r in lay["rooms"].values() for rect in r["rects"] for v in (rect[0], rect[2])]
     ys = [v for r in lay["rooms"].values() for rect in r["rects"] for v in (rect[1], rect[3])]
     L, W = max(xs) - min(xs), max(ys) - min(ys)
-    if p["night_vent"]:
+    ac_on = p.get("ac_on")       # AC on or off hour by hour over the run (oasis/block.py: decided each night)
+    if ac_on is not None:        # windows as usual, shut while the AC runs
+        o, c = b.setting(p, "windows_open_hour"), b.setting(p, "windows_close_hour")
+        usual = [1.0 if p["night_vent"] or o <= h % 24 < c else 0.0 for h in range(len(ac_on))]
+        b.add_dated_schedule(idf, "windows_open", p, [u * (1 - a) for u, a in zip(usual, ac_on)])
+    elif p["night_vent"]:
         b.add_day_schedule(idf, "windows_open", [(24, 1.0)])
     else:
         b.add_day_schedule(idf, "windows_open", [(b.setting(p, "windows_open_hour"), 0.0),
@@ -346,9 +377,21 @@ def add_afn(idf, p, lay, segs, vents, inner):
               b.CLOSED_WINDOW_COEFF, b.FLOW_EXPONENT, 0.0001, b.DISCHARGE_COEFF)
     for name, factor in vents:
         b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", name, "opening", "", factor, "ZoneLevel")
-    for name in inner:   # internal doors: always open
+    ac = set(p.get("ac_rooms") or ())
+    if ac and ac_on is not None:
+        b.add_dated_schedule(idf, "ac_door_open", p, [1.0 - a for a in ac_on])
+    elif ac:   # the door of a room with the AC on is kept shut (open in the other hours)
+        on = set(p.get("ac_hours", [22, 23, 0, 1, 2, 3, 4, 5]))
+        steps, last = [], None
+        for h in range(24):
+            v = 0.0 if h in on else 1.0
+            if last is not None and v != last:
+                steps.append((h, last))
+            last = v
+        b.add_day_schedule(idf, "ac_door_open", steps + [(24, last)])
+    for name, a, c in inner:   # internal doors: always open, except an AC room's while it runs
         b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", name, "opening", "", 1.0, "Constant",
-                  "", 0.0, 0.0, 100.0, 0.0, 300000.0, "always_on")
+                  "", 0.0, 0.0, 100.0, 0.0, 300000.0, "ac_door_open" if ac & {a, c} else "always_on")
     leak = b.setting(p, "wall_leakage_cm2_per_m2") * 1e-4
     for room, side, fixed, a0, a1, other in segs:
         if other is None:
@@ -358,9 +401,53 @@ def add_afn(idf, p, lay, segs, vents, inner):
             b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", nm, f"leak_{nm}", "", 1.0)
 
 
+AC_COOL_CAPACITY_W = 5275     # 1.5 TR split, 68 % of AC units in Prayas's five-city survey (2020)
+AC_SETPOINT_C = 24.0          # BEE default and the modal set-point in Delhi homes (Khosla et al. 2021)
+
+
+def add_ac(idf, p, ac_rooms):
+    """A split air conditioner in each of ac_rooms, as an ideal cooling system (oasis/block.py):
+    on in the hours p["ac_hours"] lists (default 22:00-06:00, when Indian homes run it), cooling to
+    p["ac_setpoint_c"] with a 0.7 sensible heat ratio and the capacity of a 1.5 TR unit.
+    p["ac_on"], if given, replaces ac_hours: on (1) or off (0) for every hour of the run, so the AC
+    can follow the weather night by night (oasis/block.py decides it from the free-running flat).
+    The electricity and the heat it throws out are worked out after the run (oasis/block.py)."""
+    if p.get("ac_on") is not None:               # control type 2 = single cooling, 0 = off
+        b.add_dated_schedule(idf, "ac_control", p, [2.0 * a for a in p["ac_on"]])
+    else:
+        on = set(p.get("ac_hours", [22, 23, 0, 1, 2, 3, 4, 5]))
+        steps, last = [], None
+        for h in range(24):                      # hour h = h:00-h+1:00
+            v = 2 if h in on else 0
+            if last is not None and v != last:
+                steps.append((h, last))
+            last = v
+        steps.append((24, last))
+        b.add_day_schedule(idf, "ac_control", steps)
+    b.add_day_schedule(idf, "ac_setpoint", [(24, p.get("ac_setpoint_c", AC_SETPOINT_C))])
+    idf.newidfobject("THERMOSTATSETPOINT:SINGLECOOLING", Name="ac_cool", Setpoint_Temperature_Schedule_Name="ac_setpoint")
+    for name in ac_rooms:
+        z = zone_id(name)
+        idf.newidfobject("ZONECONTROL:THERMOSTAT", Name=f"tstat_{z}", Zone_or_ZoneList_Name=z,
+                         Control_Type_Schedule_Name="ac_control",
+                         Control_1_Object_Type="ThermostatSetpoint:SingleCooling", Control_1_Name="ac_cool")
+        idf.newidfobject("ZONEHVAC:IDEALLOADSAIRSYSTEM", Name=f"ac_{z}", Zone_Supply_Air_Node_Name=f"{z}_supply", Zone_Exhaust_Air_Node_Name=f"{z}_return",
+                         Heating_Limit="LimitCapacity", Maximum_Sensible_Heating_Capacity=0.0,
+                         Cooling_Limit="LimitCapacity", Maximum_Total_Cooling_Capacity=AC_COOL_CAPACITY_W,
+                         Dehumidification_Control_Type="ConstantSensibleHeatRatio", Cooling_Sensible_Heat_Ratio=0.7)
+        idf.newidfobject("ZONEHVAC:EQUIPMENTLIST", Name=f"eq_{z}", Load_Distribution_Scheme="SequentialLoad",
+                         Zone_Equipment_1_Object_Type="ZoneHVAC:IdealLoadsAirSystem", Zone_Equipment_1_Name=f"ac_{z}",
+                         Zone_Equipment_1_Cooling_Sequence=1, Zone_Equipment_1_Heating_or_NoLoad_Sequence=1)
+        idf.newidfobject("ZONEHVAC:EQUIPMENTCONNECTIONS", Zone_Name=z, Zone_Conditioning_Equipment_List_Name=f"eq_{z}",
+                         Zone_Air_Inlet_Node_or_NodeList_Name=f"{z}_supply", Zone_Air_Node_Name=f"{z}_air",
+                         Zone_Air_Exhaust_Node_or_NodeList_Name=f"{z}_return")
+    idf.newidfobject("OUTPUT:VARIABLE", Key_Value="*", Variable_Name="Zone Ideal Loads Zone Total Cooling Energy",
+                     Reporting_Frequency="Hourly")
+
+
 def add_outputs(idf):
     for variable in ("Zone Mean Air Temperature", "Zone Mean Radiant Temperature",
                      "Zone Air Relative Humidity", "Site Outdoor Air Drybulb Temperature",
                      "Site Outdoor Air Relative Humidity", "AFN Zone Ventilation Air Change Rate",
-                     "AFN Zone Infiltration Air Change Rate"):
+                     "AFN Zone Infiltration Air Change Rate", "Site Wind Speed", "Site Wind Direction"):
         idf.newidfobject("OUTPUT:VARIABLE", Key_Value="*", Variable_Name=variable, Reporting_Frequency="Hourly")

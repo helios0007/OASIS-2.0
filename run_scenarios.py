@@ -74,7 +74,8 @@ def simulate(files, first):
         for dname, change in DESIGNS.items():
             tag = str(len(jobs))
             p = dict(BASELINE, **change, name=f"run {tag}",
-                     run_start=(start.month, start.day), run_end=(end.month, end.day))
+                     run_start=(start.month, start.day), run_end=(end.month, end.day),
+                     score_from=(first.month, first.day))
             jobs.append((wname, dname, epw, build_idf(p, OUT / "runs" / f"{tag}.idf"), OUT / "runs" / tag))
     with ThreadPoolExecutor(max_workers=4) as pool:
         csvs = list(pool.map(lambda j: run(j[3], j[4], j[2]), jobs))

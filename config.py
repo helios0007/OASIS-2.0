@@ -13,6 +13,8 @@ OUT = ROOT / "outputs"
 # EnergyPlus 26.2 (note the space in the path: always pass it as a list item)
 ENERGYPLUS = r"D:\IAAC\ENERGY PLUS\energyplus.exe"
 EXAMPLES = Path(ENERGYPLUS).parent / "ExampleFiles"
+# SOLWEIG-GPU (GPL-3.0) runs as a separate program in its own conda environment (oasis/solweig.py)
+SOLWEIG_PYTHON = r"C:\Users\nithi\miniforge3\envs\solweig\python.exe"
 
 # Heatwave week to score: 1-7 May 2024, mean outdoor heat index 45.1 C.
 # Each default run starts SPINUP_DAYS earlier so the concrete carries the

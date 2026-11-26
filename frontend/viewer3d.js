@@ -81,7 +81,100 @@ const M = {
   roofSlab: new THREE.MeshStandardMaterial({ color: 0xbdb9b3, roughness: 0.95, transparent: true, opacity: 0.5 }),
   insul: new THREE.MeshStandardMaterial({ color: 0xe8d9a0, roughness: 0.9, transparent: true, opacity: 0.7 }),
   dim: new THREE.LineBasicMaterial({ color: 0x8b8b93 }),
+  ghost: new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 1, transparent: true, opacity: 0.22, depthWrite: false }),
+  ghostHover: new THREE.MeshStandardMaterial({ color: 0xef6a4d, roughness: 1, transparent: true, opacity: 0.5, depthWrite: false }),
+  ghostEdge: new THREE.LineBasicMaterial({ color: 0x8b8b93, transparent: true, opacity: 0.35 }),
 };
+
+// A see-through box for the building around the flat: the storeys below and above, the next flats
+function ghost(x0, x1, y0, y1, z0, z1, fill = true) {
+  const g = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0);
+  const m = fill ? new THREE.Mesh(g, M.ghost) : new THREE.Object3D();
+  m.position.copy(P((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2));
+  m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), M.ghostEdge));
+  return m;
+}
+
+// The flat in its building (context from the Flat step, app.js / steps.js): storeys below down to the
+// ground, storeys above as outlines, and the next flats beside each shared wall. Returns the ground level.
+function addContext(g, bb) {
+  const c = state.data?.context || {};
+  if (c.block?.units) return addBlock(g, c);
+  const storeys = Math.max(1, c.storeys || 1), storey = Math.min(c.storey || storeys, storeys);
+  const fh = g.height_m + SLAB, [x0, y0, x1, y1] = [bb[0] - TE, bb[1] - TE, bb[2] + TE, bb[3] + TE];
+  for (let k = 1; k < storey; k++) flat.add(ghost(x0, x1, y0, y1, -k * fh, -k * fh + g.height_m));
+  for (let k = 1; k <= storeys - storey; k++) flat.add(ghost(x0, x1, y0, y1, k * fh, k * fh + g.height_m, false));
+  const w = x1 - x0, d = y1 - y0;
+  const beside = { east: [x1, x1 + w, y0, y1], west: [x0 - w, x0, y0, y1], north: [x0, x1, y1, y1 + d], south: [x0, x1, y0 - d, y0] };
+  for (const side of c.shared_walls || []) {
+    const [a0, a1, b0, b1] = beside[side];
+    for (let k = 0; k < storeys; k++) {
+      const z = (k - storey + 1) * fh;
+      flat.add(ghost(a0, a1, b0, b1, z, z + g.height_m, k < storey - 1 || k === storey - 1));
+    }
+  }
+  if (storeys > 1 || (c.shared_walls || []).length) {
+    const el = document.createElement("div");
+    el.className = "rlabel ctx-label";
+    el.textContent = `Storey ${storey} of ${storeys}${(c.shared_walls || []).length ? ` · next flat ${c.shared_walls.join(" + ")}` : ""}`;
+    const tag = new CSS2DObject(el);
+    tag.position.copy(P(bb[0], bb[3] + 1.2, g.height_m + 0.3));
+    flat.add(tag);
+  }
+  return -(storey - 1) * fh;
+}
+
+// A flat picked from a block file (Sengulam): every other flat on every storey, the picked flat on
+// the storeys above and below, the open stair cores and the balconies, all see-through, so the walls
+// the picked flat shares (drawn solid, in the party-wall colour) read against their neighbours.
+function addBlock(g, c) {
+  const B = c.block, storeys = Math.max(1, c.storeys || B.storeys || 1), storey = Math.min(c.storey || storeys, storeys);
+  const fh = g.height_m + SLAB, me = B.unit;
+  const room = (r, z, id, k) => {
+    const m = ghost(r[0] - TE / 2, r[2] + TE / 2, r[1] - TE / 2, r[3] + TE / 2, z, z + g.height_m);
+    m.userData.pick = { unit: id, storey: k };
+    pickables.push(m);
+    return m;
+  };
+  pickables = [];
+  let ext = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let k = 1; k <= storeys; k++) {
+    const z = (k - storey) * fh;
+    for (const [id, u] of Object.entries(B.units)) {
+      for (const rects of Object.values(u.rooms)) for (const r of rects) {
+        ext = [Math.min(ext[0], r[0]), Math.min(ext[1], r[1]), Math.max(ext[2], r[2]), Math.max(ext[3], r[3])];
+        if (id === me && k === storey) continue;                       // the picked flat itself, drawn in full
+        flat.add(room(r, z, id, k));
+      }
+      for (const r of u.balconies || []) flat.add(ghost(r[0], r[2], r[1], r[3], z, z + 1.0, false));   // a parapet's height
+    }
+    for (const r of B.cores || []) flat.add(ghost(r[0], r[2], r[1], r[3], z, z + g.height_m, false));
+  }
+  // Ground and roof of the block, and the flat ids above the top storey
+  const top = (storeys - storey + 1) * fh - SLAB;
+  flat.add(ghost(ext[0] - TE, ext[2] + TE, ext[1] - TE, ext[3] + TE, top, top + SLAB));
+  for (const [id, u] of Object.entries(B.units)) {
+    const rs = Object.values(u.rooms).flat(), cx = rs.reduce((s, r) => s + r[0] + r[2], 0) / (2 * rs.length);
+    const el = document.createElement("div");
+    el.className = "rlabel ctx-label" + (id === me ? " ctx-me" : "");
+    el.textContent = id;
+    const tag = new CSS2DObject(el);
+    tag.position.copy(P(cx, ext[1] - 0.8, top + 0.6));
+    flat.add(tag);
+  }
+  const el = document.createElement("div");
+  el.className = "rlabel ctx-label";
+  el.textContent = `${me} · storey ${storey} of ${storeys} · walls shared with the next flats shown solid`;
+  const tag = new CSS2DObject(el);
+  tag.position.copy(P(ext[0], ext[3] + 1.4, top + 0.6));
+  flat.add(tag);
+  return -(storey - 1) * fh;
+}
+
+function blockLength(units) {
+  const xs = Object.values(units).flatMap(u => Object.values(u.rooms).flat()).flatMap(r => [r[0], r[2]]);
+  return Math.max(...xs) - Math.min(...xs);
+}
 
 function box(x0, x1, y0, y1, z0, z1, mat, edges = true) {
   const [ax, bx] = [Math.min(x0, x1), Math.max(x0, x1)], [ay, by] = [Math.min(y0, y1), Math.max(y0, y1)];
@@ -186,16 +279,20 @@ function buildFlat(g) {
     }
   }
 
-  // Ground, 1 m grid, overall dimensions and north arrow
-  const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2, span = Math.max(bb[2] - bb[0], bb[3] - bb[1]);
+  // The building around the flat, then the ground at its real level, 1 m grid, dimensions and north arrow
+  const base = addContext(g, bb);
+  const cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2;
+  // In a block, frame the block (half its length each way of the flat); a lone flat, the flat
+  const blk = state.data?.context?.block?.units, span = blk ? Math.max(bb[2] - bb[0], bb[3] - bb[1], 0.55 * blockLength(blk))
+    : Math.max(bb[2] - bb[0], bb[3] - bb[1]);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(span * 4, 64), M.ground);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.copy(P(cx, cy, -SLAB - 0.004));
+  ground.position.copy(P(cx, cy, base - SLAB - 0.004));
   ground.receiveShadow = true;
   flat.add(ground);
   const size = 2 * Math.ceil(span * 2);
   const grid = new THREE.GridHelper(size, size, GRID.major, GRID.minor);
-  grid.position.copy(P(Math.round(cx), Math.round(cy), -SLAB - 0.002));
+  grid.position.copy(P(Math.round(cx), Math.round(cy), base - SLAB - 0.002));
   flat.add(grid);
   dimension(bb[0], bb[2], bb[1] - TE - 0.7, "x");
   dimension(bb[1], bb[3], bb[0] - TE - 0.7, "y");
@@ -434,7 +531,8 @@ function updateSun() {
 
 function clock(h) {
   const sc = state.data.scenario, day = Math.floor(h / 24), hh = h % 24;
-  return `${sc.first_day + day} ${sc.month} · ${String(hh).padStart(2, "0")}:00`;
+  const name = window.OASIS_DAY ? window.OASIS_DAY(day) : `${sc.first_day + day} ${sc.month}`;
+  return `${name} · ${String(hh).padStart(2, "0")}:00`;
 }
 
 // ---------------------------------------------------------------- readout (top right)
@@ -565,6 +663,36 @@ document.querySelectorAll("[data-walls]").forEach((b) => b.addEventListener("cli
   if (state.data) show(state.data, { keepView: true });
 }));
 renderer.domElement.addEventListener("click", () => { if (state.focus) focusPerson(state.focus); });
+
+// Any flat on any storey of a block (addBlock): hover lights it, a click picks it (app.js runs it)
+let pickables = [], hovered = null, downAt = null;
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+function flatUnder(e) {
+  if (!pickables.length) return null;
+  const r = renderer.domElement.getBoundingClientRect();
+  mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(mouse, camera);
+  const hit = ray.intersectObjects(pickables, false)[0];
+  return hit ? hit.object.userData.pick : null;
+}
+function lightFlat(pick) {
+  const key = pick ? `${pick.unit}|${pick.storey}` : null;
+  if (key === hovered) return;
+  hovered = key;
+  for (const m of pickables) {
+    const on = key && `${m.userData.pick.unit}|${m.userData.pick.storey}` === key;
+    m.material = on ? M.ghostHover : M.ghost;
+  }
+  renderer.domElement.style.cursor = key ? "pointer" : "";
+  renderer.domElement.title = pick ? `${pick.unit}, storey ${pick.storey}: click to simulate this flat` : "";
+}
+renderer.domElement.addEventListener("pointerdown", (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener("pointermove", (e) => { if (!e.buttons) lightFlat(flatUnder(e)); });
+renderer.domElement.addEventListener("pointerup", (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 4) return;     // a drag turns the view
+  const pick = flatUnder(e);
+  if (pick) window.dispatchEvent(new CustomEvent("oasis3d-pick-flat", { detail: pick }));
+});
 
 // The tool's theme toggle sets data-theme on <html>
 new MutationObserver(themeScene).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });

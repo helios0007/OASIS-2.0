@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OASIS 2.0</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700&family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Hind+Madurai:wght@400;600;700&family=Mukta+Malar:wght@400;600;700&family=Silkscreen&display=swap">
-  <link rel="stylesheet" href="style.css?v=9.4">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Geist:wght@400;500;600;700;800&family=Geist+Mono:wght@400;500&family=Hind+Madurai:wght@400;600;700&family=Mukta+Malar:wght@400;600;700&family=Silkscreen&display=swap">
+  <link rel="stylesheet" href="style.css?v=11.5">
   <link rel="stylesheet" href="px_viewer.css?v=2.4">
   <link rel="stylesheet" href="viewer3d.css?v=8.0">
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css">
@@ -31,7 +31,7 @@
     <span class="pill" id="intro-scenario">Chennai · 1–7 May 2024 recorded heatwave · power cut 20:00–21:00</span>
     <h1 class="intro-title">OASIS <span class="hot">2.0</span></h1>
     <p class="intro-sub">Overheating Assessment System for Intervention Strategies</p>
-    <p class="intro-lede">See how many hours a flat stays safe during a recorded heatwave week with power cuts, and which design change helps most.</p>
+    <p class="intro-lede">See how many hours a flat stays safe over any period (a recorded heatwave by default) with power cuts, and which design change helps most.</p>
     <div class="intro-actions">
       <button type="button" class="btn btn-primary btn-lg" id="start">Open workspace</button>
       <button type="button" class="btn btn-outline btn-lg" id="start-rhino">Import Rhino model</button>
@@ -45,10 +45,7 @@
 
   <header class="titlebar">
     <button type="button" class="brand" id="home" aria-label="Back to the intro">OASIS <span class="hot">2.0</span></button>
-    <div class="modes" role="tablist" aria-label="Scale">
-      <button type="button" role="tab" class="mode" data-mode="urban" aria-selected="true">1 · Neighbourhood</button>
-      <button type="button" role="tab" class="mode" data-mode="home" aria-selected="false">2 · Home</button>
-    </div>
+    <span class="app-sub">Overheating Assessment System for Intervention Strategies · Chennai</span>
     <span class="doc" id="doc-name">Single room</span>
 
     <nav class="menubar" aria-label="File">
@@ -81,17 +78,40 @@
     </div>
   </header>
 
+  <div class="tab-bar">
+    <div class="steps" role="tablist" aria-label="Steps">
+      <button type="button" role="tab" class="mode" data-step="building" aria-selected="true" title="Where: pick a place or draw a zone on the map, then a building">1 · Location</button>
+      <button type="button" role="tab" class="mode" data-step="place" aria-selected="false" title="The climate of that location and the weather to test">2 · Climate</button>
+      <button type="button" role="tab" class="mode" data-step="flat" aria-selected="false" title="Pick any flat on any storey in the 3D block">3 · Flat</button>
+      <span class="steps-sep" aria-hidden="true"></span>
+      <button type="button" role="tab" class="mode part" data-step="normal" aria-selected="false" title="Part 1: a typical hot week, no heatwave, no power cut">P1 · Normal</button>
+      <button type="button" role="tab" class="mode part" data-step="block" aria-selected="false" title="Part 2: power cuts, AC, street heat and the grid, every flat of the block">P2 · Power cut &amp; grid</button>
+      <button type="button" role="tab" class="mode part" data-step="heatwave" aria-selected="false" title="Part 3: the recorded heatwave, no power cut">P3 · Heatwave</button>
+      <button type="button" role="tab" class="mode part" data-step="test" aria-selected="false" title="Part 4: the heatwave with the evening power cut">P4 · Heatwave + cut</button>
+      <button type="button" role="tab" class="mode part" data-step="improve" aria-selected="false" title="Part 5: design changes ranked by safe hours gained">P5 · Strategies</button>
+      <span class="steps-sep" aria-hidden="true"></span>
+      <button type="button" role="tab" class="mode" data-step="report" aria-selected="false" title="All parts side by side, and the report to download">Report</button>
+    </div>
+    <nav class="context" id="context" aria-label="This flat, step by step"></nav>
+  </div>
+
   <div class="workspace">
 
     <!-- ---------- Left: the model ---------- -->
     <aside class="panel left" aria-label="Model">
-      <div class="panel-title"><span>Model</span><span class="muted mono" id="area"></span></div>
+      <div class="panel-title"><span id="step-title">Flat</span><span class="muted mono" id="area"></span></div>
       <form id="form" autocomplete="off" class="panel-scroll">
+        <p class="step-hint sm" id="step-hint"></p>
+
+        <details class="sec s-flat" open>
+          <summary>In its building</summary>
+          <div class="sec-body" id="ctl-flat"></div>
+        </details>
 
         <div class="model" id="model" hidden></div>
 
-        <details class="sec" open>
-          <summary>Geometry</summary>
+        <details class="sec s-flat s-improve" open>
+          <summary>Rooms</summary>
           <div class="sec-body">
             <div class="props" id="geometry">
               <label class="prop"><span>Length E–W</span><span class="unit"><input type="number" id="length_m" min="2" max="30" step="0.1"><i>m</i></span></label>
@@ -103,26 +123,27 @@
           </div>
         </details>
 
-        <details class="sec" open>
+        <details class="sec s-flat s-improve" open>
           <summary>Envelope</summary>
           <div class="sec-body" id="ctl-envelope"></div>
         </details>
 
-        <details class="sec" open>
+        <details class="sec s-flat s-improve" open>
           <summary>Use</summary>
           <div class="sec-body" id="ctl-use"></div>
         </details>
 
-        <details class="sec" open>
-          <summary>Scenario</summary>
+        <details class="sec s-test" open>
+          <summary>Period, weather and power cut</summary>
           <div class="sec-body" id="ctl-scenario"></div>
         </details>
 
-        <details class="sec" open>
+        <details class="sec s-test" open>
           <summary>Household <button type="button" class="link sm" id="edit-household">Edit</button></summary>
           <div class="sec-body"><ul class="people" id="people"></ul></div>
         </details>
       </form>
+      <div class="step-next"><button type="button" class="btn btn-primary u-wide" id="step-next-btn" data-next="test">Next: test this flat</button></div>
     </aside>
 
     <!-- ---------- Centre: 3D viewport + timeline ---------- -->
@@ -134,6 +155,7 @@
         <div class="u-tools card-glass" role="toolbar" aria-label="View">
           <button type="button" class="tool" id="v3-view-3d" aria-pressed="true">3D</button>
           <button type="button" class="tool" id="v3-view-plan" aria-pressed="false">Plan</button>
+          <button type="button" class="tool" id="v3-view-dg" aria-pressed="false" title="Climate diagrams on the floor plan, with legends">Diagrams</button>
           <span class="u-sep"></span>
           <button type="button" class="tool" data-walls="cut" aria-pressed="true" title="Section at 1.5 m">Section</button>
           <button type="button" class="tool" data-walls="full" aria-pressed="false" title="Full-height walls">Walls</button>
@@ -161,6 +183,7 @@
           <p class="muted sm">EnergyPlus: your design and every single change</p>
         </div>
         <div class="error-card" id="error" hidden></div>
+        <div class="plan-dg" id="plan-dg" hidden></div>
       </div>
 
       <!-- Timeline -->
@@ -190,7 +213,7 @@
       <div class="score">
         <div class="gauge" id="gauge" aria-hidden="true"></div>
         <div class="score-body">
-          <div class="score-line"><span class="score-num" id="score">–</span><span class="score-of">/ 168 h safe</span></div>
+          <div class="score-line"><span class="score-num" id="score">–</span><span class="score-of" id="score-of">/ 168 h safe</span></div>
           <p class="score-range" id="score-range" hidden></p>
           <p class="score-verdict" id="verdict">Waiting for the first run.</p>
         </div>
@@ -200,6 +223,7 @@
         <button type="button" role="tab" class="tab" data-tab="summary" aria-selected="true">Summary</button>
         <button type="button" role="tab" class="tab" data-tab="changes" aria-selected="false">Interventions</button>
         <button type="button" role="tab" class="tab" data-tab="people" aria-selected="false">People</button>
+        <button type="button" role="tab" class="tab" data-tab="sun" aria-selected="false">Sun &amp; daylight</button>
         <button type="button" role="tab" class="tab" data-tab="model" aria-selected="false">Basis</button>
       </div>
 
@@ -253,6 +277,11 @@
           <p class="muted sm">Adults run through the JOS-3 body model in the room their routine puts them in. Children have no validated body model and are shown by felt heat only.</p>
         </section>
 
+        <!-- Sun & daylight (home_sun.js) -->
+        <section class="tabpanel" data-panel="sun" hidden>
+          <div id="sun-panel"><p class="muted sm">Run the simulation to see sun and shade on the walls and the daylight inside.</p></div>
+        </section>
+
         <!-- Basis -->
         <section class="tabpanel" data-panel="model" hidden>
           <div id="basis"></div>
@@ -261,6 +290,62 @@
     </aside>
   </div>
 
+
+  <!-- ================= CLIMATE (oasis/climate.py, saved in the project file) ================= -->
+  <div class="workspace" id="climate" hidden>
+    <aside class="panel left" aria-label="Location">
+      <div class="panel-title"><span>Location</span><span class="muted mono" id="c-project"></span></div>
+      <div class="panel-scroll">
+        <details class="sec" open>
+          <summary>Where</summary>
+          <div class="sec-body">
+            <label class="control"><span class="control-label">Start from</span>
+              <select class="select" id="c-place">
+                <option value="chennai">Chennai (preset)</option>
+                <option value="site">The Neighbourhood site</option>
+                <option value="custom">Type a location</option>
+              </select></label>
+            <div class="props">
+              <label class="prop"><span>Name</span><input type="text" id="c-name" maxlength="80" value="Chennai"></label>
+              <label class="prop"><span>Latitude</span><span class="unit"><input type="number" id="c-lat" min="-60" max="60" step="0.0001" value="13.08"><i>°N</i></span></label>
+              <label class="prop"><span>Longitude</span><span class="unit"><input type="number" id="c-lon" min="-180" max="180" step="0.0001" value="80.27"><i>°E</i></span></label>
+              <label class="prop"><span>Coastal (IMD heatwave rule)</span><input type="checkbox" id="c-coastal" checked></label>
+            </div>
+            <button type="button" class="btn btn-primary u-wide" id="c-run">Analyse the climate</button>
+            <p class="hint sm muted u-hint" id="c-run-note">Weather stations within 50 km, ERA5 reanalysis 2016–2025 and the typical-year file. The first run downloads the data (about a minute).</p>
+          </div>
+        </details>
+        <details class="sec" open>
+          <summary>Your own weather file</summary>
+          <div class="sec-body">
+            <input type="file" id="c-epw" accept=".epw" hidden>
+            <label class="prop"><span>Use it as the main source</span><input type="checkbox" id="c-epw-main"></label>
+            <button type="button" class="btn btn-outline u-wide" id="c-epw-pick">Upload an .epw</button>
+            <p class="hint sm muted u-hint" id="c-epw-note">Optional. It is added to the comparison, can drive every chart, and becomes a weather choice in the Home tab.</p>
+          </div>
+        </details>
+        <details class="sec" open>
+          <summary>Weather sources</summary>
+          <div class="sec-body"><ul class="u-list sm" id="c-sources"><li class="muted">Run the analysis to list them.</li></ul></div>
+        </details>
+      </div>
+      <div class="step-next"><button type="button" class="btn btn-primary u-wide" data-next="flat">Next: the flat</button></div>
+    </aside>
+
+    <section class="center c-center">
+      <div class="tabs c-tabs" role="tablist" aria-label="Climate charts" id="c-tabs"></div>
+      <div class="c-gallery" id="c-gallery">
+        <p class="c-empty muted">Choose a location and press <b>Analyse the climate</b>.</p>
+      </div>
+    </section>
+
+    <aside class="panel right" aria-label="Climate result">
+      <div class="panel-title"><span>This climate</span></div>
+      <div class="panel-scroll"><div class="u-result" id="c-result">
+        <p class="muted sm lead">The climate tab reads the weather of the place before any building is drawn: how hot and humid it gets, when, where the sun and wind come from, and what that asks of a home.</p>
+      </div></div>
+    </aside>
+  </div>
 
   <!-- ================= NEIGHBOURHOOD (urban layer) ================= -->
   <div class="workspace" id="urban" hidden>
@@ -304,13 +389,17 @@
         </details>
         <details class="sec" open>
           <summary>Environment</summary>
-          <div class="sec-body"><ul class="u-list sm" id="u-env"></ul></div>
+          <div class="sec-body"><ul class="u-list sm" id="u-env"></ul>
+            <label class="control" style="margin-top:10px"><span class="control-label">Outdoor heat map, weather</span>
+              <select class="select" id="u-out-weather"><option value="airport">Airport</option></select></label>
+            <p class="hint sm muted u-hint" id="u-out-note">Read the map to make the outdoor heat and shade maps for the zone.</p></div>
         </details>
       </form>
+      <div class="step-next"><button type="button" class="btn btn-primary u-wide" data-next="place">Next: the climate here</button></div>
     </aside>
 
     <section class="center u-center">
-      <div class="u-map pixel" id="u-map" data-view="painted">
+      <div class="u-map" id="u-map" data-view="model">
         <!-- OASIS 2.0 OpenSeadragon Isometric Map Viewer + Analysis Overlay -->
         <div id="px-wrap">
           <div id="px-map" role="application" aria-label="OASIS 2.0 Map of Greater Chennai. Drag to move, scroll or pinch to zoom."></div>
@@ -342,16 +431,17 @@
         <div class="u-map-canvas" id="u-map-canvas"></div>
         <!-- View: the same toolbar as the Home viewport. Painted = the isometric picture; 3D and Top view = our own map -->
         <div class="u-tools card-glass u-views" role="toolbar" aria-label="View">
-          <button type="button" class="tool" data-view="painted" aria-pressed="true" title="Painted isometric picture of Chennai (Pixel Chennai). It exists in this one view only.">Painted</button>
-          <button type="button" class="tool" data-view="model" aria-pressed="false" title="Our own map in 3D, from building outlines and satellite heights">3D</button>
-          <button type="button" class="tool" data-view="top" aria-pressed="false" title="Our own map seen from straight above, north up">Top view</button>
+          <button type="button" class="tool" data-view="model" aria-pressed="true" title="The map in 3D: building outlines at their satellite heights">3D</button>
+          <button type="button" class="tool" data-view="top" aria-pressed="false" title="The map from straight above, north up">Top view</button>
+          <span class="u-sep"></span>
+          <button type="button" class="tool" data-view="painted" aria-pressed="false" title="The painted picture of the city by Pixel Chennai, to look at only: no data is drawn on it">Pixel Chennai</button>
         </div>
         <div class="u-tools card-glass u-map-tools" role="toolbar" aria-label="Map look">
           <button type="button" class="tool u-tool" data-base="minimal" aria-pressed="true">Minimal</button>
           <button type="button" class="tool u-tool" data-base="sat" aria-pressed="false">Satellite</button>
           <span class="u-sep"></span>
           <button type="button" class="tool u-tool" id="u-ctx" aria-pressed="true">City</button>
-          <button type="button" class="tool u-tool" id="u-pixel" aria-pressed="true">Pixel</button>
+          <button type="button" class="tool u-tool" id="u-pixel" aria-pressed="false">Pixel</button>
           <button type="button" class="tool u-tool" id="u-lang" aria-pressed="true" title="Toggle Tamil / English labels">தமிழ்</button>
           <span class="u-sep"></span>
           <button type="button" class="tool u-tool" id="u-overview" title="Zoom out to the whole of Greater Chennai">Chennai</button>
@@ -363,6 +453,8 @@
           <button type="button" class="tool u-tool" data-layer="sun" aria-pressed="false" disabled>Sun hours</button>
           <button type="button" class="tool u-tool" data-layer="cover" aria-pressed="false" disabled>Land cover</button>
           <button type="button" class="tool u-tool" data-layer="surface" aria-pressed="false" disabled>Ground temperature</button>
+          <button type="button" class="tool u-tool" data-layer="outdoor" aria-pressed="false" disabled title="Outdoor heat stress (UTCI) on the open ground, hour by hour">Outdoor heat</button>
+          <button type="button" class="tool u-tool" data-layer="shade" aria-pressed="false" disabled title="Shade from buildings and trees, hour by hour">Shade</button>
         </div>
         <p class="u-map-hint card-glass sm" id="u-map-empty">Click the map to place the site, then <b>Read the map</b>.</p>
       </div>
@@ -381,6 +473,33 @@
     </aside>
   </div>
 
+  <div class="workspace" id="block" hidden>
+    <section class="center b-center">
+      <div class="b-canvas">
+        <div class="b-head"><b id="b-title">The block</b><span class="muted" id="b-sub"></span></div>
+        <div class="b-elev" id="b-elev" role="img" aria-label="Street elevation of the block, each flat coloured by its safe hours"></div>
+        <div class="b-key" id="b-key"></div>
+        <div class="b-head b-head-2"><b>Electricity the block draws</b><span class="muted" id="b-demand-sub"></span></div>
+        <div class="b-chart" id="b-demand"></div>
+        <div class="b-tip card-glass" id="b-tip" hidden></div>
+      </div>
+      <div class="u-empty" id="b-empty" hidden>
+        <p>No block analysis yet.</p>
+        <p class="muted sm">Run <span class="mono">python run_block.py</span> (about 10 minutes), then open this step again.</p>
+      </div>
+    </section>
+    <aside class="panel right" aria-label="Block result">
+      <div class="panel-title"><span>Block</span><span class="muted mono" id="b-count"></span></div>
+      <div class="panel-scroll" id="b-side"></div>
+    </aside>
+  </div>
+  <div class="workspace" id="report" hidden>
+    <section class="center r-center"><div class="r-page" id="r-page"></div></section>
+    <aside class="panel right" aria-label="Report">
+      <div class="panel-title"><span>Report</span><span class="muted mono" id="r-count"></span></div>
+      <div class="panel-scroll" id="r-side"></div>
+    </aside>
+  </div>
   <footer class="statusbar">
     <span class="status" id="status" role="status"><i></i><span id="status-text">Connecting</span></span>
     <span class="sb-item" id="sb-engine">EnergyPlus 26.2</span>
@@ -415,9 +534,15 @@
 <!-- Toasts -->
 <ol class="toaster" id="toaster" aria-live="polite"></ol>
 
-<script src="app.js?v=8.5"></script>
-<script src="urban.js?v=15.0"></script>
+<script src="app.js?v=9.6"></script>
+<script src="urban.js?v=17.3"></script>
+<script src="climate.js?v=2.1"></script>
+<script src="home_sun.js?v=1.4"></script>
+<script src="steps.js?v=2.0"></script>
+<script src="block.js?v=1.0"></script>
+<script src="plan_diagrams.js?v=1.4"></script>
+<script src="report.js?v=1.2"></script>
 <script src="px_viewer.js?v=4.1"></script>
-<script type="module" src="viewer3d.js?v=8.0"></script>
+<script type="module" src="viewer3d.js?v=8.4"></script>
 </body>
 </html>

@@ -1,4 +1,5 @@
 """Run EnergyPlus on one IDF and return the hourly results CSV."""
+import re
 import subprocess
 
 import pandas as pd
@@ -22,20 +23,26 @@ def run(idf_path: Path, run_dir: Path, epw: Path = None) -> Path:
     )
     check_errors(run_dir)
     csv = run_dir / "eplusout.csv"
-    drop_spinup(csv)
+    drop_spinup(csv, score_from(idf_path))
     return csv
 
 
-def drop_spinup(csv: Path) -> None:
-    """Default runs start config.SPINUP_DAYS before the scored week; keep
-    only the scored week so every reader sees 7 x 24 rows from 00:00 on
-    config.RUN_START. Runs with other dates are left alone."""
+def score_from(idf_path: Path):
+    """First scored day 'MM/DD' from the RunPeriod name build_idf writes
+    ('OASIS score from MM/DD'); None for runs that keep every row (calibration)."""
+    m = re.search(r"OASIS score from (\d\d/\d\d)", Path(idf_path).read_text(errors="ignore"))
+    return m.group(1) if m else None
+
+
+def drop_spinup(csv: Path, keep_from) -> None:
+    """Runs start config.SPINUP_DAYS before the scored period; keep only the
+    scored days so every reader sees N x 24 rows from 00:00 on the first one."""
+    if not keep_from:
+        return
     df = pd.read_csv(csv)
     md = df["Date/Time"].str.strip().str.slice(0, 5)
-    first = f"{config.SPINUP_START[0]:02d}/{config.SPINUP_START[1]:02d}"
-    if md.iloc[0] != first:
-        return
-    keep_from = f"{config.RUN_START[0]:02d}/{config.RUN_START[1]:02d}"
+    if md.iloc[0] == keep_from:
+        return                                # no spin-up rows (period starts on 1 January)
     # Row stamped "05/01 01:00" is the hour 00:00-01:00 on 1 May.
     i = int(md.eq(keep_from).idxmax())
     df.iloc[i:].to_csv(csv, index=False)

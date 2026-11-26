@@ -8,22 +8,32 @@ Routes
     GET  /api/health    is the server up?
     GET  /api/options   the choices the front end offers, and the scenario
     POST /api/rhino     upload a .3dm file -> room size and windows
+                        (a block file with several flats -> the list of flats to pick from)
+    POST /api/rhino/unit   one flat of a block file -> the same answer as /api/rhino for that flat
     POST /api/assess    building parameters -> safe hours + ranked changes + packages
     POST /api/predict   building parameters -> instant surrogate estimate (single room only)
     A room-by-room plan (.3dm on the OASIS:: layers) imported through /api/rhino is
     kept on the server (outputs/plans/); /api/assess with its plan_id then runs the
     multi-room model and also returns 'unit' for the 3D tab.
+    Projects (oasis/project.py: one file carrying data from tab to tab)
+    GET  /api/projects                     list
+    POST /api/projects                     new project at a location (or a preset)
+    GET  /api/projects/{id}                the project file
+    POST /api/projects/{id}/climate        run the climate analysis (oasis/climate.py)
+    GET  /api/projects/{id}/files/{path}   a chart or data file of the project
     GET  /              the front end (files in frontend/)
 """
 import hashlib
 import json
 import re
+import shutil
 import tempfile
 import threading
 from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -32,7 +42,8 @@ from oasis.agents import (
     CORE_CAUTION_C, CORE_CRITICAL_C, CORE_LIMIT_C, DEFAULT_AGENTS, MIN_AGE,
     V_IN_ROOM, V_STILL, V_UNDER_FAN, compare_with_heat_index, simulate_household,
 )
-from oasis import scenario
+from oasis import period, scenario
+from oasis import building_sun, climate, daylight_rad, flat_geometry, project, zone_maps
 from oasis.assess import assess, assess_packages, single_changes
 from oasis import costs
 from oasis import outages
@@ -46,6 +57,7 @@ from oasis.build_idf import (
     INFILTRATION_ACH, MATERIALS, ROOFS, WALLS,
 )
 from oasis.from_rhino import read_model
+from oasis.read_layout_3dm import block_context, extract_unit, list_units
 from oasis.labels import LABELS
 from oasis.metrics import (BANDS, CAUTION_C, DOSE_LIMIT_ELDERLY_CH, DOSE_LIMIT_YOUNG_CH, FAN_AIR_SPEED_MS,
                            FAN_CREDIT_C, HI_MAX_LIMIT_C, SAFE_LIMIT_C, TEMP_ERROR_C, cut_hours_list, peaks)
@@ -96,6 +108,13 @@ def load_json_if_exists(path: Path):
     return None
 
 
+def period_is_default(chosen):
+    try:
+        return period.is_default(chosen)
+    except ValueError:
+        return False
+
+
 class Building(BaseModel):
     """What the front end sends. Limits keep the model physically sensible."""
     length_m: float = Field(BASELINE["length_m"], ge=2, le=30)    # east-west
@@ -120,6 +139,13 @@ class Building(BaseModel):
     # Scenario (oasis/scenario.py): outdoor air, the hour the daily power cut starts
     # (None: no cut) and how many hours it lasts (24: no power all week)
     weather: str = scenario.DEFAULT_WEATHER
+    # The days tested (oasis/period.py): {"source": "recorded"|"typical", "start", "end"}; None = 1-7 May 2024
+    period: Optional[dict] = None
+    neighbours: bool = True               # shade from the Neighbourhood zone (any weather), when there is one
+    # Where the flat sits in its building (the Flat step): storey 1 = ground level; None = guessed from
+    # the floor level (top: building height minus one storey; middle: half way). Walls shared with other flats.
+    storey: Optional[int] = Field(None, ge=1, le=60)
+    shared_walls: Optional[list[str]] = None
     cut_start_hour: Optional[int] = Field(config.CUT_START_HOUR, ge=0, le=23)
     cut_length_h: int = Field(1, ge=1, le=24)
 
@@ -138,6 +164,11 @@ def check_choices(b: Building):
         raise HTTPException(422, "party_walls must be empty or 'windowless'.")
     if b.plan_id and not (PLAN_DIR / f"{b.plan_id}.3dm").exists():
         raise HTTPException(404, "The imported plan is no longer on the server. Import it again.")
+    if any(side not in ("north", "south", "east", "west") for side in (b.shared_walls or [])):
+        raise HTTPException(422, "Shared walls must be north, south, east or west.")
+    glazed = {k for k, v in (b.window_area_m2 or {}).items() if v > 0} if b.window_area_m2 else ({"north", "south"} if b.wwr > 0 else set())
+    if set(b.shared_walls or []) & glazed and not b.plan_id:
+        raise HTTPException(422, f"A shared wall cannot have a window: {', '.join(sorted(set(b.shared_walls) & glazed))}.")
     for side, area in (b.window_area_m2 or {}).items():
         if side not in ("north", "south", "east", "west") or area < 0:
             raise HTTPException(422, "Window areas must be per wall "
@@ -179,8 +210,8 @@ def options():
             "fan_credit_c": FAN_CREDIT_C,
             "fan_air_speed_ms": FAN_AIR_SPEED_MS,
             "spinup_days": config.SPINUP_DAYS,
-            "weathers": [{"key": k, **v, "available": k in scenario.available()}
-                         for k, v in scenario.WEATHERS.items()]
+            "period": period.describe(),      # the days a home can be tested over (oasis/period.py)
+            "weathers": scenario.listed()
                         + ([{"key": "site", **urban.site_weather(), "available": True}] if urban.site() else []),
         },
         "evidence": {
@@ -204,6 +235,10 @@ def options():
             "infiltration_ach": INFILTRATION_ACH,
         },
         "has_sample_rhino": SAMPLE_RHINO.exists(),
+        "radiance": daylight_rad.available(),
+        "site": ({"name": urban.site()["name"], "shading": bool(urban.surroundings_for_home()),
+                  "building": urban.site().get("building"),
+                  "project": urban.site().get("project")} if urban.site() else None),
         "surrogate": load_json_if_exists(config.OUT / "surrogate_metrics.json"),
         "calibration": load_json_if_exists(config.OUT / "calibration" / "homes" / "afn" / "summary.json"),
         "validation": load_json_if_exists(config.OUT / "calibration" / "homes" / "afn_validate_delhi" / "summary.json"),
@@ -225,12 +260,71 @@ def keep_plan(data):
 
 
 def rhino_response(path, name):
+    units = list_units(path)
+    if units:      # a whole floor: the user picks the flat first (/api/rhino/unit)
+        return {"block": {"id": keep_plan(Path(path).read_bytes()), "file": name, "units": units}}
     geometry, report = read_model(path)
     report["file"] = name
     out = {"geometry": geometry, "report": report}
     if report.get("plan"):
         out["plan_id"] = keep_plan(Path(path).read_bytes())
     return out
+
+
+@app.get("/api/block")
+def block_results(name: str = "sengulam"):
+    """The whole-block analysis written by run_block.py (oasis/block.py): summary, one row per
+    flat x case, and the block's hourly grid draw for each case. 404 until it has been run."""
+    if not re.fullmatch(r"[a-z0-9_]+", name):
+        raise HTTPException(400, "Bad block name.")
+    folder = config.OUT / "block" / name
+    if not (folder / "summary.json").exists():
+        raise HTTPException(404, f"No block analysis yet: run python run_block.py")
+    import pandas as pd
+    flats = pd.read_csv(folder / "flats.csv")
+    demand = pd.read_csv(folder / "demand.csv").drop(columns="hour")
+    from oasis import block as block_model
+    units = [{"id": u["id"], "position": u["position"], "x0": min(x for x, _ in u["outline"]),
+              "x1": max(x for x, _ in u["outline"]), "floor_area_m2": u["floor_area_m2"]}
+             for u in list_units(block_model.BLOCK_FILE)]
+    from oasis import social
+    summary = json.loads((folder / "summary.json").read_text())
+    soc = social.block_scores(name, [{"unit": u["id"], "storey": k, "storeys": summary["storeys"]}
+                                     for u in units for k in range(1, summary["storeys"] + 1)])
+    return {"summary": summary, "units": units, "social": soc,
+            "flats": flats.to_dict(orient="records"),
+            "demand": {k: demand[k].dropna().round(3).tolist() for k in demand.columns}}
+
+
+@app.get("/api/block/geometry")
+def block_geometry():
+    """The bundled block for the 3D view (frontend/sim): every flat's rooms, balconies and
+    outline, the stair cores, the storeys, floor-to-floor height and plinth."""
+    from oasis import block as block_model
+    ctx = block_context(block_model.BLOCK_FILE)
+    if not ctx:
+        raise HTTPException(404, "Block file not found.")
+    outlines = {u["id"]: [list(p) for p in u["outline"]] for u in list_units(block_model.BLOCK_FILE)}
+    typ = load_json_if_exists(config.ROOT / "data" / "typologies" / "sengulam.json") or {}
+    for u, rec in ctx["units"].items():
+        rec["outline"] = outlines.get(u)
+    return dict(ctx, ftf=typ.get("floor_to_floor_m", 3.0), plinth=typ.get("plinth_m", 0.45))
+
+
+@app.get("/api/validation")
+def validation_summary():
+    """Model against measured indoor air in the monitored homes (oasis/validation.py)."""
+    from oasis import validation
+    return validation.summary()
+
+
+@app.get("/api/crosscheck")
+def crosscheck_summary():
+    """OASIS against other tools and published references (oasis/crosscheck.py, run_crosscheck.py)."""
+    path = config.OUT / "crosscheck" / "crosscheck.json"
+    if not path.exists():
+        raise HTTPException(404, "No cross-check yet: run python run_crosscheck.py")
+    return json.loads(path.read_text())
 
 
 @app.get("/api/samples")
@@ -251,6 +345,34 @@ def rhino_sample(name: Optional[str] = None):
         return rhino_response(path, path.name)
     except Exception as error:
         raise HTTPException(400, f"Could not read sample model: {error}")
+
+
+class UnitPick(BaseModel):
+    """One flat of a block file kept by /api/rhino."""
+    block_id: str = Field(..., pattern=r"^[0-9a-f]{16}$")
+    unit: str = Field(..., pattern=r"^[A-Za-z0-9_-]{1,32}$")
+    file: str = Field("block.3dm", max_length=120)
+
+
+@app.post("/api/rhino/unit")
+def rhino_unit(pick: UnitPick):
+    """Pick one flat of a block file: it becomes an ordinary plan, with the walls it
+    shares with the flats next door as party walls."""
+    block = PLAN_DIR / f"{pick.block_id}.3dm"
+    if not block.exists():
+        raise HTTPException(404, "Block file not found: import it again.")
+    info = next((u for u in list_units(block) if u["id"] == pick.unit), None)
+    if info is None:
+        raise HTTPException(404, f"No flat {pick.unit} in this file.")
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "unit.3dm"
+        party = extract_unit(block, pick.unit, path)
+        out = rhino_response(path, f"{Path(pick.file).stem} · {pick.unit}")
+    out["unit"] = dict(info, block_id=pick.block_id,
+                       shared=[{"room": p["room"], "wall": p["wall"], "with": p["with"]} for p in party])
+    if out.get("plan_id"):           # the rest of the block, for the 3D view of this flat (assess adds it to the context)
+        (PLAN_DIR / f"{out['plan_id']}.block.json").write_text(json.dumps(dict(block_context(block) or {}, unit=pick.unit)))
+    return out
 
 
 @app.post("/api/rhino")
@@ -308,6 +430,7 @@ class UrbanRun(Place):
     focus_x_m: Optional[float] = Field(None, ge=-560, le=560)
     focus_y_m: Optional[float] = Field(None, ge=-560, le=560)
     building_height_m: Optional[float] = Field(None, ge=2, le=200)
+    building_orientation_deg: Optional[float] = Field(None, ge=0, lt=180)   # long side of the outline, as the flat's orientation_deg
     homes: str = Field(urban.DEFAULT_HOMES, pattern="^(no_ac|us_ac)$")      # the homes around the site (urban.CITY_HOMES)
     street_heat_w_m2: float = Field(urban.SENS_ANTH_W_M2, ge=0, le=150)   # traffic and other street heat
 
@@ -351,6 +474,7 @@ def urban_map(place: Place):
         env["sky"] = None                                                         # needs the satellite heights
         env_notes = [n for n in env_notes if not n.startswith("Sky view")]
     notes += env_notes
+    save_site(place, "map", {"form": form, "notes": notes, "environment": env_summary(env)})
     return {"form": form, "osm_form": osm_form, "grid": grid, "surroundings": around, "notes": notes, "env": env,
             "roughness": urban_heights.roughness(form),
             "buildings": [{"xy": [[round(x, 1), round(y, 1)] for x, y in b["xy"]], "height_m": b.get("height_m"),
@@ -396,6 +520,8 @@ def urban_run(run: UrbanRun):
     if run.focus_x_m is not None and run.focus_y_m is not None and run.building_height_m:
         building = {"x_m": run.focus_x_m, "y_m": run.focus_y_m, "height_m": run.building_height_m,
                     "storeys": max(1, round(run.building_height_m / urban.FLOOR_M))}
+        if run.building_orientation_deg is not None:
+            building["orientation_deg"] = round(run.building_orientation_deg)
     with SIMULATION_LOCK:
         try:
             site = urban.make_site(run.name, run.lat, run.lon, run.radius_m, form,
@@ -403,7 +529,101 @@ def urban_run(run: UrbanRun):
                                    run.homes, run.street_heat_w_m2)
         except Exception as error:
             raise HTTPException(500, f"The urban model failed: {str(error).splitlines()[0]}")
+    p = project_for(run)
+    copy = project.stage_dir(p, "site") / "street_air.epw"
+    shutil.copyfile(config.OUT / "weather_cases" / site["epw"], copy)
+    save_site(run, "street_air", site, files={"street_air_epw": "site/street_air.epw"})
     return {"site": site, "weather": {"key": "site", **urban.site_weather(), "available": True}}
+
+
+class OutdoorRequest(Place):
+    weather: str = Field(scenario.DEFAULT_WEATHER, max_length=32)
+
+
+SOLWEIG_LOCK = threading.Lock()       # one SOLWEIG-GPU run at a time (one GPU)
+
+
+@app.post("/api/urban/solweig")
+def urban_solweig(req: OutdoorRequest):
+    """Street-level mean radiant temperature and UTCI across the zone with SOLWEIG-GPU
+    (oasis/solweig.py): 2 m cells, every hour of the average day of the heatwave week.
+    Cached per place, zone and weather file; the first run takes about a minute."""
+    from oasis import solweig
+    if not solweig.available():
+        raise HTTPException(501, "SOLWEIG-GPU is not installed on this machine (config.SOLWEIG_PYTHON).")
+    try:
+        epw = scenario.weather_file(req.weather)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    with SOLWEIG_LOCK:
+        try:
+            return solweig.run(req.lat, req.lon, req.radius_m, req.zone, epw, req.weather)
+        except Exception as error:
+            raise HTTPException(500, f"SOLWEIG could not be run: {str(error).splitlines()[0][:300]}")
+
+
+@app.post("/api/urban/outdoor")
+def urban_outdoor(req: OutdoorRequest):
+    """Outdoor heat across the zone (oasis/zone_maps.py): UTCI, shade and sun hours for every
+    4 m cell of open ground, hour by hour, on the average day of the heatwave week in the
+    weather case asked for. Saved in the project (site stage)."""
+    try:
+        epw = scenario.weather_file(req.weather)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    p = project_for(req)
+    tag = f"{req.lat:.5f}_{req.lon:.5f}_{int(req.radius_m)}{urban_heights.zone_tag(req.zone)}_{req.weather}_{int(Path(epw).stat().st_mtime)}"
+    cache = project.stage_dir(p, "site") / f"outdoor_{hashlib.sha1(tag.encode()).hexdigest()[:10]}.json"
+    if cache.exists():
+        out = json.loads(cache.read_text())
+    else:
+        try:
+            out = zone_maps.maps(req.lat, req.lon, req.radius_m, req.zone, Path(epw), req.weather)
+        except Exception as error:
+            raise HTTPException(502, f"The outdoor heat map could not be made: {str(error).splitlines()[0]}")
+        cache.write_text(json.dumps(out))
+    save_site(req, f"outdoor_{req.weather}", out["summary"] | {"weather": req.weather, "file": f"site/{cache.name}"})
+    return out
+
+
+def env_summary(env):
+    """The means of the environment layers, for the project file (the grids stay in the cache)."""
+    e = env or {}
+    out = {}
+    if e.get("sky"):
+        out |= {k: e["sky"][k] for k in ("mean_sky_view", "mean_sun_hours", "day_hours", "shaded_share")}
+    if e.get("canopy"):
+        out["tree_cover"] = e["canopy"].get("tree_cover")
+    if e.get("cover"):
+        out["land_cover"] = e["cover"].get("shares")
+    if e.get("surface"):
+        out["surface"] = {k: e["surface"][k] for k in ("mean_c", "min_c", "max_c", "date", "local_time")}
+    return out
+
+
+def project_for(place):
+    """The current project; a new one at this place if there is none (the zone starts a project)."""
+    p = project.current()
+    if p is None:
+        p = project.new(getattr(place, "name", "Site") or "Site", place.lat, place.lon, coastal=True)
+        project.set_current(p["id"])
+    return p
+
+
+def save_site(place, part, data, files=None):
+    """One part of the site stage (map reading, street air, outdoor heat) into the current project.
+    A different place or zone starts the site stage afresh."""
+    p = project_for(place)
+    where = {"name": getattr(place, "name", None), "lat": place.lat, "lon": place.lon,
+             "radius_m": place.radius_m, "zone": getattr(place, "zone", None)}
+    s = dict(project.get(p, "site") or {})
+    if s.get("place") and (abs(s["place"]["lat"] - where["lat"]) > 1e-5 or abs(s["place"]["lon"] - where["lon"]) > 1e-5
+                           or s["place"].get("zone") != where["zone"] or s["place"].get("radius_m") != where["radius_m"]):
+        s = {}
+    kept = {} if not s else dict(p["stages"]["site"].get("files") or {})
+    s["place"] = where
+    s[part] = data
+    project.set_stage(p, "site", s, inputs=where, files=kept | (files or {}))
 
 
 @app.post("/api/predict")
@@ -412,8 +632,9 @@ def predict_building(b: Building):
     is run. The standard evening cut only; None for a room-by-room plan or without
     trained models."""
     check_choices(b)
-    if b.plan_id or cut_hours_list(b.cut_start_hour, b.cut_length_h) != scenario.DEFAULT_CUT_HOURS:
-        return {"estimate": None}
+    if (b.plan_id or cut_hours_list(b.cut_start_hour, b.cut_length_h) != scenario.DEFAULT_CUT_HOURS
+            or (b.period and not period_is_default(b.period))):
+        return {"estimate": None}      # the surrogate was trained on the heatwave week only
     p = dict(BASELINE, **b.model_dump(exclude_none=True))
     return {"estimate": surrogate.predict(p, b.weather)}
 
@@ -427,18 +648,34 @@ def assess_building(b: Building):
     custom_agents = dumped.pop("agents", None)
     plan_id, party = dumped.pop("plan_id", None), dumped.pop("party_walls", None)
     weather, cut_start = dumped.pop("weather"), dumped.pop("cut_start_hour", None)
+    use_neighbours = dumped.pop("neighbours", True)
     cut_hours = cut_hours_list(cut_start, dumped.pop("cut_length_h", 1))
+    chosen = dumped.pop("period", None)
     try:
-        epw = scenario.weather_file(weather)
+        epw = scenario.weather_file(weather, chosen)
+        days = period.days(chosen)
     except ValueError as error:
         raise HTTPException(422, str(error))
     # cut_hours already holds start and length; the file name tells one neighbourhood from the next
-    scen = {"weather": weather, "cut_hours": cut_hours, "weather_file": epw.name}
-    p = dict(BASELINE, **dumped)
-    if weather == "site" and not plan_id and urban.surroundings_for_home():
-        p["surroundings"] = urban.surroundings_for_home()      # neighbour shading from the urban layer
+    # the file's path and age are in the key: a project's 2050 file differs from another project's,
+    # and a re-run climate analysis rewrites it
+    scen = {"weather": weather, "cut_hours": cut_hours,
+            "weather_file": f"{Path(epw).resolve()}@{int(Path(epw).stat().st_mtime)}",
+            "period": {k: str(v) for k, v in period.normalise(chosen).items()},
+            "period_label": period.label(chosen), "days": days}
+    p = period.apply(dict(BASELINE, **dumped), chosen)
+    around = urban.surroundings_for_home() if use_neighbours else None
+    if around:
+        p["surroundings"] = around                             # neighbour shading from the zone, whatever the weather
     if plan_id:
-        return assess_plan_building(p, plan_id, party, custom_agents or DEFAULT_AGENTS, epw, scen)
+        out = dict(assess_plan_building(p, plan_id, party, custom_agents or DEFAULT_AGENTS, epw, scen))
+        ctx_file = PLAN_DIR / f"{plan_id}.block.json"
+        if ctx_file.exists():          # a flat picked from a block: the other flats, cores and storeys
+            out["unit"] = dict(out["unit"], context=dict(out["unit"].get("context") or {}, block=json.loads(ctx_file.read_text())))
+        out["sun"] = sun_on_home(p, epw, around, plan_geom(p, plan_id, party))
+        out["neighbours"] = {"used": bool(around), "available": bool(urban.surroundings_for_home()),
+                             "site": (urban.site() or {}).get("name")}
+        return out
     key = json.dumps([p, scen], sort_keys=True)
 
     if key in CACHE:
@@ -466,7 +703,69 @@ def assess_building(b: Building):
         BODY_CACHE[body_key] = (people, compare_with_heat_index(people, hourly))
     agents_out, check = BODY_CACHE[body_key]
 
-    return response(summary, hourly, changes, agents_out, check, box_unit(p, hourly, agents_out), packages, p, scen)
+    out = response(summary, hourly, changes, agents_out, check, box_unit(p, hourly, agents_out), packages, p, scen)
+    out["sun"] = sun_on_home(p, epw, around)
+    out["neighbours"] = {"used": bool(around), "available": bool(urban.surroundings_for_home()),
+                         "site": (urban.site() or {}).get("name")}
+    return out
+
+
+def home_site(p, around):
+    """Where the room sits in the zone: the site for the height grid (None without neighbours)
+    and the flat's floor height above the ground."""
+    s = urban.site() if around else None
+    if not s:
+        return None, 0.0
+    b = s.get("building") or {}
+    site = {"lat": s["lat"], "lon": s["lon"], "radius_m": s["radius_m"], "x_m": b.get("x_m"), "y_m": b.get("y_m")}
+    if p.get("storey"):
+        floor_z = (p["storey"] - 1) * p["height_m"]           # the storey the user placed the flat on
+    else:
+        floor_z = max(around["building_m"] - p["height_m"], 0) * (1.0 if p.get("floor", "top") == "top" else 0.5)
+    return site, floor_z
+
+
+def plan_geom(p, plan_id, party):
+    """An imported plan as oasis/flat_geometry, for the sun and daylight modules."""
+    return flat_geometry.plan(PLAN_DIR / f"{plan_id}.3dm", p, party)
+
+
+def sun_on_home(p, epw, around, geom=None):
+    """Sun and shade on the flat's walls and roof (oasis/building_sun.py), from the zone's heights.
+    geom: a plan's oasis/flat_geometry (None: the single room)."""
+    site, floor_z = home_site(p, around)
+    try:
+        return building_sun.analyse(p, zone_maps.week_profile(Path(epw)), site, floor_z, geom)
+    except Exception as error:
+        return {"error": str(error).splitlines()[0]}
+
+
+@app.post("/api/daylight")
+def daylight_map(b: Building):
+    """Radiance daylight maps of the single room or the room-by-room plan (oasis/daylight_rad.py):
+    daylight factor, daylight autonomy and useful daylight over a typical year, and the heatwave
+    week of the chosen weather. Same flat, neighbours and floor height as /api/assess."""
+    check_choices(b)
+    dumped = b.model_dump(exclude_none=True)
+    plan_id, party = dumped.get("plan_id"), dumped.get("party_walls")
+    for k in ("agents", "plan_id", "party_walls", "cut_start_hour", "cut_length_h", "period"):
+        dumped.pop(k, None)
+    weather, use_neighbours = dumped.pop("weather"), dumped.pop("neighbours", True)
+    try:
+        epw = scenario.weather_file(weather)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    p = dict(BASELINE, **dumped)
+    around = urban.surroundings_for_home() if use_neighbours else None
+    site, floor_z = home_site(p, around)
+    try:
+        out = daylight_rad.run(p, site, floor_z, epw, geom=plan_geom(p, plan_id, party) if plan_id else None)
+    except Exception as error:
+        raise HTTPException(500, f"Radiance failed: {str(error).splitlines()[0]}")
+    if "error" in out:
+        raise HTTPException(503, out["error"])
+    out["neighbours"] = {"used": bool(site), "site": (urban.site() or {}).get("name") if site else None}
+    return out
 
 
 def series(hourly):
@@ -483,6 +782,7 @@ def response(summary, hourly, changes, agents_out, check, unit, packages, p, sce
     def cost(parts, gain):
         return costs.cost_fields(p, [(c["parameter"], c["value"]) for c in parts], gain, areas)
     unit["design"] = {k: p[k] for k in ("floor", "roof", "roof_solar_absorptance", "wall", "shading_depth_m")}
+    unit["context"] = {"storey": p.get("storey"), "shared_walls": p.get("shared_walls", [])}   # the Flat step, for the 3D view
     return {
         "summary": summary,
         "scenario": scen,
@@ -491,6 +791,7 @@ def response(summary, hourly, changes, agents_out, check, unit, packages, p, sce
         "outdoor_temp": hourly["t_out"].round(1).tolist(),
         "indoor_temp": hourly["t_in"].round(1).tolist(),
         "humidity": hourly["rh_in"].round(0).tolist(),
+        "daylight_lux": hourly["daylight_lux"].round(0).tolist() if "daylight_lux" in hourly else None,
         "peaks": peaks(hourly),
         "agents": agents_out,
         "check": check,
@@ -535,6 +836,114 @@ def assess_plan_building(p, plan_id, party, roster, epw, scen):
         areas = costs.plan_quantities(*plan_geometry(PLAN_DIR / f"{plan_id}.3dm", party))
         CACHE[key] = response(*out, p, scen, areas)
     return CACHE[key]
+
+
+
+# ---------------------------------------------------------------- projects
+
+CLIMATE_LOCK = threading.Lock()     # one climate run at a time (downloads, ~1 min)
+
+
+class NewProject(BaseModel):
+    name: str = Field("Project", min_length=1, max_length=80)
+    lat: Optional[float] = Field(None, ge=-60, le=60)
+    lon: Optional[float] = Field(None, ge=-180, le=180)
+    coastal: bool = False
+    preset: Optional[str] = Field(None, pattern=r"^[a-z_]{1,32}$")
+
+
+def open_project(pid):
+    try:
+        return project.load(pid)
+    except (ValueError, FileNotFoundError):
+        raise HTTPException(404, "No such project.")
+
+
+@app.get("/api/projects")
+def projects():
+    cur = project.current()
+    return {"projects": project.listing(), "presets": climate.PRESETS, "current": cur["id"] if cur else None}
+
+
+@app.post("/api/projects")
+def new_project(n: NewProject):
+    if n.preset:
+        if n.preset not in climate.PRESETS:
+            raise HTTPException(422, f"Unknown preset {n.preset}.")
+        loc = dict(climate.PRESETS[n.preset])
+        p = project.new(loc.pop("name"), loc.pop("lat"), loc.pop("lon"), **loc)
+    elif n.lat is None or n.lon is None:
+        raise HTTPException(422, "Give a preset, or lat and lon.")
+    else:
+        p = project.new(n.name, n.lat, n.lon, coastal=n.coastal)
+    project.set_current(p["id"])
+    return p
+
+
+@app.get("/api/projects/{pid}")
+def get_project(pid: str):
+    return open_project(pid)
+
+
+@app.post("/api/projects/{pid}/climate")
+def run_climate(pid: str):
+    p = open_project(pid)
+    with CLIMATE_LOCK:
+        try:
+            p = climate.run(p)
+        except OSError as error:            # a download failed (no network, source down)
+            raise HTTPException(502, f"Could not get the weather data: {error}")
+        except Exception as error:
+            raise HTTPException(500, f"The climate analysis failed: {str(error).splitlines()[0]}")
+    return p
+
+
+MAX_EPW_BYTES = 10 * 1024 * 1024
+
+
+@app.post("/api/projects/{pid}/weather")
+async def upload_weather(pid: str, file: UploadFile = File(...), main: bool = False):
+    """The user's own .epw for this project: one more source in the climate analysis (the main
+    one if main=true) and a weather choice in the Home tab. The climate stage turns stale."""
+    p = open_project(pid)
+    name = Path(file.filename or "weather.epw").name
+    if not name.lower().endswith(".epw"):
+        raise HTTPException(400, "Please upload an EnergyPlus weather file (.epw).")
+    data = await file.read()
+    if len(data) > MAX_EPW_BYTES:
+        raise HTTPException(413, "The file is larger than 10 MB.")
+    folder = project.folder(pid) / "weather"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "uploaded.epw"
+    path.write_bytes(data)
+    try:
+        frame = climate.read_epw(path)
+        if len(frame) < 24 * 14 or frame["temp_c"].isna().all():
+            raise ValueError("fewer than 14 days of hours")
+    except Exception as error:
+        path.unlink(missing_ok=True)
+        raise HTTPException(400, f"This file could not be read as an .epw ({str(error).splitlines()[0]}).")
+    loc = dict(project.get(p, "location"), uploaded_name=name, uploaded_is_main=main)
+    files = dict(p["stages"]["location"].get("files") or {}, uploaded_epw="weather/uploaded.epw")
+    p = project.set_stage(p, "location", loc, files=files)
+    project.set_current(pid)
+    return p
+
+
+@app.post("/api/projects/{pid}/current")
+def make_current(pid: str):
+    open_project(pid)
+    project.set_current(pid)
+    return {"current": pid}
+
+
+@app.get("/api/projects/{pid}/files/{path:path}")
+def project_file(pid: str, path: str):
+    base = project.folder(pid).resolve() if re.match(project.ID_PATTERN, pid) else None
+    target = (base / path).resolve() if base else None
+    if not target or base not in target.parents or not target.is_file():
+        raise HTTPException(404, "No such file.")
+    return FileResponse(target)
 
 
 # The front end. Mounted last, so the /api routes above win.

@@ -1,0 +1,63 @@
+{
+  "name": "Sengulam Colony, TNUHDB tenement",
+  "source": "Plate 'Sengulam Colony, TNUHDB' (unit plan 3700 x 7200 mm, plinth 28 m2, verandah 6 m2; block plan with 3 stair cores and 6 units a floor), Downloads/TN HOUSING/SaveInta.com_532029232_...jpg, and the two photos of the colony (rear: recessed balconies with jali at the toilets; street: projecting front verandahs, G+3).",
+  "coordinates": "metres, x to the right, y up = the plan's top (the rear balcony side). Origin = outer south-west corner of the unit as drawn (toilet on the east side). Room rectangles are inner faces of outside walls and the centre line of partitions.",
+  "measured_from_plate": "overall 3.70 x 7.20 m, room labels (3.25 x 2.1, 3.25 x 1.25, 2.1 x 2.1, 2.1 x 1.2, toilet 2.5 x 1), positions scaled off the drawing (about 80 px per m)",
+  "assumed": {
+    "north": "top of the plan (not on the plate)",
+    "storeys": "4 (G+3, from the photos)",
+    "floor_to_floor_m": "3.0 (room height 2.85 + 0.15 slab)",
+    "walls": "230 mm brick outside, 115 mm brick partitions (TNUHDB practice, not on the plate)",
+    "window and door sizes": "widths scaled off the plate; heights by kind (build_layout.OPENING_KINDS)",
+    "stair core": "2.5 m wide between each pair of units, open to the front verandah",
+    "plinth_m": "0.45 (steps in the street photo)"
+  },
+  "storeys": 4,
+  "floor_to_floor_m": 3.0,
+  "plinth_m": 0.45,
+  "unit_width_m": 3.70,
+  "unit_depth_m": 7.20,
+  "pair_width_m": 9.90,
+  "rooms": {
+    "store":      {"type": "other",   "fan": false, "rects": [[0.23, 2.37, 1.50, 5.86]], "label": "Room 3.25 x 1.25 m (wardrobe)"},
+    "kitchen":    {"type": "kitchen", "fan": false, "rects": [[0.23, 0.23, 1.50, 2.37]], "label": "Room 2.1 x 1.2 m (kitchen)"},
+    "bedroom":    {"type": "bedroom", "fan": true,  "rects": [[1.50, 2.37, 3.47, 5.86]], "label": "Room 3.25 x 2.1 m (bed drawn: sleeping)"},
+    "living":     {"type": "living",  "fan": true,  "rects": [[1.50, 0.23, 3.47, 2.37]], "label": "Room 2.1 x 2.1 m (entrance, desk)"},
+    "toilet":     {"type": "toilet",  "fan": false, "rects": [[3.47, 4.61, 4.72, 6.97]], "label": "Toilet 2.5 x 1 m"}
+  },
+  "openings": [
+    {"room": "store",  "wall": "north", "lo": 0.35, "hi": 1.15, "kind": "window"},
+    {"room": "bedroom",  "wall": "north", "lo": 1.65, "hi": 2.40, "kind": "balcony_door"},
+    {"room": "toilet",     "wall": "west",  "lo": 6.15, "hi": 6.85, "kind": "balcony_door"},
+    {"room": "toilet",     "wall": "north", "lo": 3.70, "hi": 4.45, "kind": "ventilator"},
+    {"room": "kitchen",    "wall": "south", "lo": 0.40, "hi": 1.10, "kind": "window"},
+    {"room": "living", "wall": "south", "lo": 1.75, "hi": 2.50, "kind": "entrance"},
+    {"room": "living", "wall": "south", "lo": 2.70, "hi": 3.40, "kind": "window"}
+  ],
+  "doors": [
+    {"rooms": ["store", "bedroom"],  "line": [[1.50, 2.57], [1.50, 3.32]], "kind": "door"},
+    {"rooms": ["bedroom", "living"], "line": [[1.62, 2.37], [2.36, 2.37]], "kind": "doorway"},
+    {"rooms": ["kitchen", "living"],   "line": [[1.50, 0.90], [1.50, 1.60]], "kind": "doorway"}
+  ],
+  "balconies": [
+    {"name": "rear balcony (wash area)", "rect": [0.23, 6.09, 1.50, 7.20]},
+    {"name": "rear balcony (wash area)", "rect": [1.50, 6.09, 3.24, 7.20]},
+    {"name": "front verandah (this unit's part)", "rect": [1.10, -1.20, 3.70, 0.00]}
+  ],
+  "party_walls_as_middle_unit": [
+    [[0.23, 0.23], [0.23, 5.86]],
+    [[4.72, 4.61], [4.72, 6.97]]
+  ],
+  "block": {
+    "units": [
+      {"id": "U1", "pair": 0, "mirror": false},
+      {"id": "U2", "pair": 0, "mirror": true},
+      {"id": "U3", "pair": 1, "mirror": false},
+      {"id": "U4", "pair": 1, "mirror": true},
+      {"id": "U5", "pair": 2, "mirror": false},
+      {"id": "U6", "pair": 2, "mirror": true}
+    ],
+    "core": [3.70, 0.00, 6.20, 4.38],
+    "verandah": [1.10, -1.20, 8.80, 0.00]
+  }
+}

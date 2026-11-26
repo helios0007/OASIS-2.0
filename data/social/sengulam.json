@@ -1,0 +1,18 @@
+{
+  "block": "Sengulam Colony, TNUHDB (G+3)",
+  "note": "Colony-level values. None found for Sengulam yet (research report): every factor below is pending until a source or the household survey fills it. Do not fill with Kannagi Nagar or city figures without saying so.",
+  "values": {
+    "elderly_60_share": null,
+    "under5_share": null,
+    "chronic_share": null,
+    "precarity_share": null,
+    "elderly_alone_share": null
+  },
+  "sources": {
+    "elderly_60_share": {"status": "Pending", "candidate": "WorldPop R2025A 2024 100 m age grids (60-90+ bands; inherit 2011 age structure); household survey"},
+    "under5_share": {"status": "Pending", "candidate": "WorldPop R2025A bands 00 + 01; household survey"},
+    "chronic_share": {"status": "Pending", "candidate": "NFHS-5 Chennai district factsheet (high blood pressure / sugar, adults); household survey"},
+    "precarity_share": {"status": "Pending", "candidate": "colony reports (HLRN 2014: about 80 % lost work after relocation, Kannagi Nagar only); household survey"},
+    "elderly_alone_share": {"status": "Pending", "candidate": "household survey (roster)"}
+  }
+}

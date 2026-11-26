@@ -165,9 +165,16 @@ def room_hourly(csv, lay, cut_hours=None):
     hour = np.arange(len(df)) % 24
     if cut_hours is None:
         cut_hours = range(config.CUT_START_HOUR, config.CUT_END_HOUR)
-    cut = np.isin(hour, list(cut_hours))
+    if isinstance(cut_hours, np.ndarray) and cut_hours.dtype == bool and len(cut_hours) == len(df):
+        cut = cut_hours                            # a cut that changes day by day (oasis/grid.py outages)
+    else:
+        cut = np.isin(hour, list(cut_hours))
     out = {"_out": {"t": df["Environment:Site Outdoor Air Drybulb Temperature [C](Hourly)"].to_numpy(),
                     "rh": df["Environment:Site Outdoor Air Relative Humidity [%](Hourly)"].to_numpy()}}
+    for key, col in (("wind_ms", "Environment:Site Wind Speed [m/s](Hourly)"),
+                     ("wind_deg", "Environment:Site Wind Direction [deg](Hourly)")):
+        if col in df:                                  # the plan diagrams' wind (older runs lack it)
+            out["_out"][key] = df[col].to_numpy()
     for name, room in lay["rooms"].items():
         z = zone_id(name)
         t = df[f"{z}:Zone Mean Air Temperature [C](Hourly)"].to_numpy()
@@ -176,6 +183,10 @@ def room_hourly(csv, lay, cut_hours=None):
         credit = np.where(cut | (not room["fan"]), 0.0, fan_credit_c(t, mrt, rh))
         out[name] = {"t": t, "rh": rh, "mrt": mrt, "hi": heat_index_c(t - credit, rh),
                      "hi_ext": heat_index_ext_c(t - credit, rh)}
+        # outdoor air through the AirflowNetwork openings and cracks, air changes an hour
+        cols = [f"{z}:AFN Zone {k} Air Change Rate [ach](Hourly)" for k in ("Infiltration", "Ventilation")]
+        if all(c in df for c in cols):
+            out[name]["ach"] = df[cols[0]].to_numpy() + df[cols[1]].to_numpy()
     return out, cut
 
 
@@ -300,7 +311,7 @@ def assess_plan(p, path, agents=None, party=None, lock=None, options=(), epw=Non
         "rooms": {n: {k: np.round(v, 1).tolist() for k, v in r.items() if k != "hi_ext"}
                   for n, r in rooms_h.items() if n != "_out"},
         "people": people, "cut": [bool(x) for x in cut],
-        "outdoor": {"t": np.round(rooms_h["_out"]["t"], 1).tolist()},
+        "outdoor": {k: np.round(v, 1).tolist() for k, v in rooms_h["_out"].items() if k != "rh"},
         "occupied_room": hourly["room"].tolist(),
         "scenario": {"first_day": config.RUN_START[1], "month": "May", "safe_limit_c": SAFE_LIMIT_C,
                      "core_critical_c": CORE_CRITICAL_C,

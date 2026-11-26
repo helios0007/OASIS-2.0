@@ -48,3 +48,25 @@ outputs/weather_cases/chennai_heatwave_site_*.epw
 
 # Map key (personal)
 carto_key.txt
+
+# Climate tab (oasis/climate.py): downloaded caches and project files, all regenerable
+data/weather/raw/era5_*_2016_2025.json
+data/weather/raw/meteostat_stations_lite.json.gz
+outputs/projects/
+
+# Radiance daylight caches (oasis/daylight_rad.py)
+outputs/daylight/
+
+# Graphify code map (regenerate with: graphify extract . --code-only)
+graphify-out/
+
+# SOLWEIG street-heat caches (oasis/solweig.py; remade by /api/urban/solweig)
+outputs/solweig/
+# Unit / block test runs and logs (remade by run_block.py)
+outputs/unit_runs/
+outputs/block/test_sched/
+outputs/block/sengulam_test/
+outputs/*.log
+# Climate tab downloads (oasis/climate.py, oasis/future.py)
+data/weather/raw/era5_*_2016_2025_v2.json
+data/weather/raw/cmip6_*.json

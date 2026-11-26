@@ -204,7 +204,26 @@ def safe_hours(csv_path, cut_hours=None):
     hourly = pd.DataFrame({"hour": hour, "t_out": t_out, "rh_out": rh_out,
                            "t_in": t, "t_mrt": t_mrt, "rh_in": rh,
                            "heat_index": hi, "heat_index_ext": hi_ext, "danger": danger, "cut": cut})
+    lux = [c for c in df.columns if "Daylighting Reference Point 1 Illuminance" in c]
+    if lux:
+        hourly["daylight_lux"] = df[lux[0]].values
+        summary["daylight"] = daylight(hourly["daylight_lux"], hour)
     return summary, hourly
+
+
+DAY_HOURS = range(8, 18)        # 08:00-18:00, the hours daylight is judged (chosen)
+UDI_LOW, UDI_HIGH = 100, 3000   # useful daylight illuminance (Mardaljevic & Nabil 2006): below 100 too dark, above 3000 glare / heat
+DAYLIGHT_TARGET = 300           # EN 17037 target for half the daylight hours
+
+
+def daylight(lux, hour):
+    """Daylight at the centre of the room (EnergyPlus reference point) over the daytime hours."""
+    d = pd.Series(np.asarray(lux, float))[np.asarray(hour.isin(list(DAY_HOURS)))]
+    return {"day_hours": int(len(d)), "mean_lux": round(float(d.mean()), 0), "median_lux": round(float(d.median()), 0),
+            "share_over_target": round(float((d >= DAYLIGHT_TARGET).mean()), 3),
+            "udi_useful": round(float(((d >= UDI_LOW) & (d <= UDI_HIGH)).mean()), 3),
+            "udi_too_dark": round(float((d < UDI_LOW).mean()), 3), "udi_too_bright": round(float((d > UDI_HIGH).mean()), 3),
+            "target_lux": DAYLIGHT_TARGET, "meets_en17037_target": bool((d >= DAYLIGHT_TARGET).mean() >= 0.5)}
 
 
 def peaks(hourly):

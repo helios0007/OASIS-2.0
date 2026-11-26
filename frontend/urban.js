@@ -11,11 +11,19 @@ const NIGHT_HOURS = [20, 21, 22, 23, 0, 1, 2, 3, 4, 5], DAY_HOURS = [10, 11, 12,
 const uMean = (list, hours) => hours.reduce((sum, h) => sum + list[h], 0) / hours.length;
 
 function setMode(mode) {
-  const isUrban = mode === "urban";
-  $("app").classList.toggle("urban-mode", isUrban);
+  const isUrban = mode === "urban", isClimate = mode === "climate";
+  $("app").classList.toggle("urban-mode", isUrban || isClimate);   // hides the Home-only title bar items
+  $("app").classList.toggle("climate-mode", isClimate);
   $("urban").hidden = !isUrban;
-  document.querySelector("#app > .workspace:not(#urban)").hidden = isUrban;
-  document.querySelectorAll(".mode").forEach(b => b.setAttribute("aria-selected", String(b.dataset.mode === mode)));
+  $("climate").hidden = !isClimate;
+  $("block").hidden = mode !== "block";
+  if ($("report")) $("report").hidden = mode !== "report";
+  $("app").classList.toggle("block-mode", mode === "block");
+  document.querySelector("#app > .workspace:not(#urban):not(#climate):not(#block):not(#report)").hidden = mode !== "home";
+  if (mode === "report" && typeof reportShown === "function") reportShown();
+  if (isClimate && typeof climateShown === "function") climateShown();
+  if (mode === "block" && typeof blockShown === "function") blockShown();
+  if (typeof stepsModeChanged === "function") stepsModeChanged(mode);     // steps.js: the title bar shows the step
   if (!isUrban && typeof result !== "undefined" && result) { renderStrip(); renderChart(); setHour(hour); }   // sized while hidden
 }
 
@@ -57,6 +65,7 @@ async function readMap() {
     drawTrees();
     showEnv();
     setLayer(urban.layer);
+    runOutdoor();                            // outdoor heat across the zone (oasis/zone_maps.py), a few seconds
     const f = data.form, o = data.osm_form;
     const compare = o ? ` The street map alone shows ${Math.round(o.site_coverage * 100)}% built from ${o.buildings} outlines.` : "";
     $("u-form-note").innerHTML = f.source === "satellite"
@@ -90,7 +99,9 @@ const appDark = () => document.documentElement.dataset.theme === "dark"
   || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
 // The map's own colours. With the Pixel look on, our map is drawn in its bright palette whatever the
 // workspace theme, so its 3D and top views sit beside the painted map (sand ground, blue water, coloured roofs).
-const pixelLook = () => $("u-pixel")?.getAttribute("aria-pressed") === "true";
+// OASIS 1.0 look: one dark, minimal map (no textures, no decoration); Pixel Chennai is only a separate picture
+const CLEAN = true;
+const pixelLook = () => !CLEAN && $("u-pixel")?.getAttribute("aria-pressed") === "true";
 const isDark = () => appDark() && !pixelLook();
 const TILES = {
   sat: { tiles: ["https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"],
@@ -102,10 +113,12 @@ const cartoTiles = key => [`https://basemaps.cartocdn.com/rastertiles/${isDark()
 const ISO = { pitch: 54.7, bearing: 45, fov: 8 }, PLAN = { pitch: 0, bearing: 0, fov: 36.87 };
 const TREE_COLOUR = () => isDark() ? "#255e34" : "#4b9352";
 // Minimal / Pixel Chennai map palette: SimCity 2000 warm sandstone ground, Bay of Bengal blues, and dark road kerbs
-const palette = () => isDark()
+const palette = () => CLEAN && isDark()
+  ? { ground: "#0d1219", water: "#0a1a2b", green: "#121d18", sand: "#1a1d1f", road: "#1d2531", roadCase: "#0d1219", major: "#2b3646", rail: "#283242", city: "#1e2632", line: "#94a3b8", label: "#64748b", halo: "#0a0e14" }
+  : isDark()
   ? { ground: "#17191e", water: "#0c283d", green: "#182b20", sand: "#3d3522", road: "#2b303a", roadCase: "#101216", major: "#3d4552", rail: "#58606e", city: "#3b424c", line: "#ffffff", label: "#cbd5e1", halo: "#111318" }
   : { ground: "#ede6d6", water: "#4898c8", green: "#8cc47e", sand: "#f2dba0", road: "#aeaaa2", roadCase: "#8d8980", major: "#96928b", rail: "#7a7267", city: "#cfd2d6", line: "#2b2d30", label: "#2b2d32", halo: "#faf6ec" };
-const AREA_GROUND = () => isDark() ? "#1c1f26" : "#e9e7e0";     // the veil under the analysis area's buildings
+const AREA_GROUND = () => isDark() ? (CLEAN ? "#151c27" : "#1c1f26") : "#e9e7e0";     // the veil under the analysis area's buildings
 const MAJOR_ROADS = ["motorway", "trunk", "primary", "secondary"];
 // [layer, paint property, palette key]: repainted when the theme changes
 const THEMED = [["ground", "background-color", "ground"], ["water", "fill-color", "water"], ["green", "fill-color", "green"],
@@ -192,7 +205,7 @@ const CHENNAI_AMBIENT_SPRITES = {
 
 // Which picture of the neighbourhood is on screen: "painted" (the isometric painting, which exists in
 // that one view only), "model" (this map in 3D) or "top" (this map from straight above, north up).
-let mapView = "painted";
+let mapView = "model";
 function setMapView(view) {
   mapView = view;
   markMapView();
@@ -215,9 +228,25 @@ function setView(iso) {
   uMap.setVerticalFieldOfView(v.fov);
   uMap.easeTo({ pitch: v.pitch, bearing: v.bearing, duration: 700 });
 }
+function minimalCleanLayers(c, width) {
+  const line = (id, filter, color, w, minzoom = 0) => ({ id, type: "line", source: "city", "source-layer": "transportation", minzoom,
+    filter: ["all", ["==", ["geometry-type"], "LineString"], filter], layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": color, "line-width": w } });
+  return [
+    { id: "ground", type: "background", paint: { "background-color": c.ground } },
+    { id: "green", type: "fill", source: "city", "source-layer": "landcover", filter: ["in", ["get", "class"], ["literal", ["wood", "grass", "wetland"]]], paint: { "fill-color": c.green } },
+    { id: "park", type: "fill", source: "city", "source-layer": "park", paint: { "fill-color": c.green } },
+    { id: "sand", type: "fill", source: "city", "source-layer": "landcover", filter: ["in", ["get", "class"], ["literal", ["sand", "beach"]]], paint: { "fill-color": c.sand } },
+    { id: "water", type: "fill", source: "city", "source-layer": "water", paint: { "fill-color": c.water } },
+    line("roads", ["!", ["in", ["get", "class"], ["literal", [...MAJOR_ROADS, "rail", "transit", "ferry"]]]], c.road, width(0.5, 7), 12),
+    line("roads-major", ["in", ["get", "class"], ["literal", MAJOR_ROADS]], c.major, width(1, 14)),
+    line("rail-line", ["in", ["get", "class"], ["literal", ["rail", "transit"]]], c.rail, width(0.5, 2.5), 11),
+  ];
+}
 function minimalLayers() {
   const c = palette(), width = (a, b) => ["interpolate", ["exponential", 1.6], ["zoom"], 11, a, 18, b];
   const t = isDark() ? "d" : "l";
+  if (CLEAN) return minimalCleanLayers(c, width);
   return [
     { id: "ground", type: "background", paint: { "background-color": c.ground, "background-pattern": `pat-${t}-ground` } },
     { id: "green", type: "fill", source: "city", "source-layer": "landcover", filter: ["in", ["get", "class"], ["literal", ["wood", "grass", "wetland"]]], paint: { "fill-color": c.green, "fill-pattern": `pat-${t}-green` } },
@@ -292,7 +321,7 @@ function initMap() {
         { id: "sat", type: "raster", source: "sat", layout: { visibility: "none" } },      // covers the minimal map when on
         overture
           ? { id: "city", type: "fill-extrusion", source: "overture", "source-layer": "building", minzoom: 13,
-              paint: { "fill-extrusion-color": cityColour(), "fill-extrusion-opacity": 1,
+              paint: { "fill-extrusion-color": CLEAN ? palette().city : cityColour(), "fill-extrusion-opacity": CLEAN ? 0.9 : 1,
                        // few buildings carry a height: the rest stand at two storeys (assumed, context only)
                        "fill-extrusion-height": ["coalesce", ["get", "height"], ["*", 3, ["coalesce", ["get", "num_floors"], 2]]] } }
           : { id: "city", type: "fill-extrusion", source: "city", "source-layer": "building", minzoom: 13,
@@ -308,11 +337,13 @@ function initMap() {
   uMap.addControl(new maplibregl.ScaleControl({ unit: "metric" }), "bottom-right");
   uMap.on("load", () => {
     // the ground pattern is never asked for by the map (a background layer raises no "image missing"), so make both now
-    for (const tag of ["l", "d"]) if (!uMap.hasImage(`pat-${tag}-ground`)) uMap.addImage(`pat-${tag}-ground`, surfacePicture("ground", tag === "d"));
-    uMap.setPaintProperty("ground", "background-pattern", `pat-${themeTag()}-ground`);
+    if (!CLEAN) {
+      for (const tag of ["l", "d"]) if (!uMap.hasImage(`pat-${tag}-ground`)) uMap.addImage(`pat-${tag}-ground`, surfacePicture("ground", tag === "d"));
+      uMap.setPaintProperty("ground", "background-pattern", `pat-${themeTag()}-ground`);
+    }
     for (const id of ["area", "cells", "outlines", "rays", "centre"]) uMap.addSource(id, { type: "geojson", data: EMPTY });
     uMap.addLayer({ id: "area-fill", type: "fill", source: "area", paint: { "fill-color": AREA_GROUND(), "fill-opacity": 0.92 } });
-    uMap.addLayer({ id: "area-line", type: "line", source: "area", paint: { "line-color": "#ff6a1a", "line-width": 2, "line-dasharray": [2, 1.5] } });
+    uMap.addLayer({ id: "area-line", type: "line", source: "area", paint: { "line-color": "#ef6a4d", "line-width": 2, "line-dasharray": [2, 1.5] } });
     uMap.addLayer({ id: "cells", type: "fill-extrusion", source: "cells",
       paint: { "fill-extrusion-color": areaColour(),
                "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": 1 } });
@@ -323,7 +354,7 @@ function initMap() {
     uMap.addLayer({ id: "rays", type: "line", source: "rays", paint: { "line-color": "#00d1ff", "line-width": 2.5 } });
     uMap.addLayer({ id: "centre", type: "circle", source: "centre",
       paint: { "circle-radius": 6, "circle-color": "#ff6a1a", "circle-stroke-color": "#fff", "circle-stroke-width": 2 } });
-    addDetail();
+    if (!CLEAN) addDetail();
     mapReady = true;
     paintArea();
     uMap.setVerticalFieldOfView(ISO.fov);
@@ -333,7 +364,7 @@ function initMap() {
   // Click anywhere: that is the site. Clicking a landmark pin flies to that neighbourhood; clicking a building in the circle picks it.
   uMap.on("click", e => {
     if (zoneClick(e.lngLat.lat, e.lngLat.lng)) return;
-    const lm = uMap.queryRenderedFeatures(e.point, { layers: ["landmarks-pin", "landmarks-label"] })[0];
+    const lm = uMap.getLayer("landmarks-pin") ? uMap.queryRenderedFeatures(e.point, { layers: ["landmarks-pin", "landmarks-label"] })[0] : null;
     if (lm?.properties?.lat) {
       $("u-lat").value = Number(lm.properties.lat).toFixed(4);
       $("u-lon").value = Number(lm.properties.lon).toFixed(4);
@@ -367,12 +398,12 @@ function initMap() {
     const c = palette(), t = themeTag();
     if (uMap.getLayer("area-fill")) uMap.setPaintProperty("area-fill", "fill-color", AREA_GROUND());
     for (const [layer, property, key] of THEMED) if (uMap.getLayer(layer)) uMap.setPaintProperty(layer, property, c[key]);
-    if (uMap.getLayer("ground")) uMap.setPaintProperty("ground", "background-pattern", `pat-${t}-ground`);
-    for (const [layer, kind] of [["green", "green"], ["park", "green"], ["sand", "sand"], ["water", "water"]])
+    if (!CLEAN && uMap.getLayer("ground")) uMap.setPaintProperty("ground", "background-pattern", `pat-${t}-ground`);
+    if (!CLEAN) for (const [layer, kind] of [["green", "green"], ["park", "green"], ["sand", "sand"], ["water", "water"]])
       if (uMap.getLayer(layer)) uMap.setPaintProperty(layer, "fill-pattern", `pat-${t}-${kind}`);
     if (uMap.getLayer("trees")) uMap.setPaintProperty("trees", "fill-extrusion-color", TREE_COLOUR());
     if (uMap.getLayer("trees-trunk")) uMap.setPaintProperty("trees-trunk", "fill-extrusion-color", isDark() ? "#4a3525" : "#6e4e34");
-    uMap.setPaintProperty("city", "fill-extrusion-color", uMap.getSource("overture") ? cityColour() : c.city);
+    uMap.setPaintProperty("city", "fill-extrusion-color", uMap.getSource("overture") && !CLEAN ? cityColour() : c.city);
     paintCity();
     if (uMap.getLayer("trees-top")) uMap.setPaintProperty("trees-top", "fill-extrusion-color", TREE_TOP());
     if (uMap.getLayer("landmarks-label")) {
@@ -529,7 +560,7 @@ function heightsKey() {
   const greys = AREA_GREYS(), guessed = urban.footprints ? [...urban.footprints.values()].filter(b => b.guess).length : 0;
   const scale = `<span class="nb-scale"><span>0 m</span><i style="background:linear-gradient(90deg, ${greys[1]}, ${greys[3]}, ${greys[5]})"></i><span>36+ m</span></span>`;
   $("u-map-key").innerHTML = urban.footprints
-    ? `${scale} Grey: the analysis area (${areaName(p)}), ${urban.footprints.size} buildings on their real outlines (Overture Maps) at the satellite height (Google Open Buildings 2.5D; 98 % are under ${top.toFixed(0)} m)${guessed ? `; ${guessed} outlines where the satellite shows no building stand at ${GUESS_M} m (assumed)` : ""}. Coloured: the rest of the city, for context only, mostly at an assumed two storeys. Wall and roof colours, windows and lane markings are drawn for looks and carry no data. Green: tree canopy at its measured height. <b>Click a grey building</b> to make it the home's building.`
+    ? `${scale} Grey: the analysis area (${areaName(p)}), ${urban.footprints.size} buildings on their real outlines (Overture Maps) at the satellite height (Google Open Buildings 2.5D; 98 % are under ${top.toFixed(0)} m)${guessed ? `; ${guessed} outlines where the satellite shows no building stand at ${GUESS_M} m (assumed)` : ""}. Dark: the rest of the city, for context only, mostly at an assumed two storeys. Green: tree canopy at its measured height. <b>Click a grey building</b> to make it the home's building.`
     : g ? `${scale} Grey: satellite building heights inside the ${p.radius_m} m analysis area, on street-map outlines where they exist and as 4 m blocks elsewhere (98 % are under ${top.toFixed(0)} m).`
     : `Grey: street-map buildings with their tagged or typed heights. Coloured: the rest of the city, for context only.`;
 }
@@ -590,6 +621,25 @@ function layerPicture(name) {
     url: gridImage(e.sky.sun_hours, v => v < 0 ? null : rampColour(RAMPS.sun, v / e.sky.day_hours)),
     corners: squareCorners(e.sky.half_m, p.lat, p.lon),
     key: `${legend("0 h", RAMPS.sun, `${e.sky.day_hours} h`)} Hours of direct sun on the ground on 4 May, 4 m cells. Open ground inside the circle gets ${e.sky.mean_sun_hours} of ${e.sky.day_hours} h on average; ${Math.round(e.sky.shaded_share * 100)} % of it is in building shade for more than half the day. Worked out from the satellite building heights${e.sky.trees ? ` and the tree canopy map (crowns taken as solid; buildings alone give ${e.sky.mean_sun_hours_no_trees} h)` : "; tree shade is not counted"}.` };
+  const o = urban.outdoor;
+  if (name === "outdoor" && o) {
+    const hour = String(urban.outHour ?? o.hottest_hour), grid = hour === "max" ? o.utci_max : o.utci_by_hour[hour];
+    const s = o.summary, b = s.bands_at_hottest;
+    return {
+      url: gridImage(grid, v => v === null ? null : utciColour(v)),
+      corners: squareCorners(o.half_m, p.lat, p.lon),
+      key: `${UTCI_KEY}${hourPicker(o, true)} Outdoor heat stress (UTCI) for a person standing on the open ground, 4 m cells, on the average day of the heatwave week (${esc(weatherName(o.weather))}). At ${pad(s.hottest_hour)}:00, the hottest hour, the zone averages ${s.mean_utci_at_hottest_c} °C: ${s.sunlit_mean_at_hottest_c ?? "–"} °C in the sun, ${s.shaded_mean_at_hottest_c ?? "–"} °C in the shade; ${pct(b.extreme)} of the ground is in extreme heat stress. A spot spends ${s.very_strong_hours_mean} h a day in very strong heat stress or worse. Screening map: shade from the satellite heights and tree canopy, ground heat from Landsat (${esc(s.ground_basis)}), SolarCal and UTCI; not a validated microclimate model.` };
+  }
+  if (name === "shade" && o) {
+    const hours = Object.keys(o.shade_by_hour);
+    const hour = hours.includes(String(urban.outHour)) ? String(urban.outHour) : hours.includes(String(o.hottest_hour)) ? String(o.hottest_hour) : hours[0];
+    const grid = urban.outHour === "max" ? o.sun_hours : o.shade_by_hour[hour];
+    const sunHours = urban.outHour === "max";
+    return {
+      url: gridImage(grid, v => v === null ? null : sunHours ? rampColour(RAMPS.sun, v / 13) : v ? [38, 60, 110] : [250, 214, 110]),
+      corners: squareCorners(o.half_m, p.lat, p.lon),
+      key: `${sunHours ? legend("0 h", RAMPS.sun, "13 h") : `<span class="nb-scale"><span><i class="sw" style="background:rgb(250,214,110)"></i>Sun</span><span><i class="sw" style="background:rgb(38,60,110)"></i>Shade</span></span>`}${hourPicker(o, false)} ${sunHours ? "Hours of direct sun on each cell over the day." : `Shade on the open ground at ${pad(+hour)}:00 on 4 May, from buildings (satellite heights) and tree crowns.`} At the hottest hour ${pct(o.summary.share_shaded_at_hottest)} of the open ground is in shade.` };
+  }
   if (name === "cover" && e.cover) {
     const seen = [...new Set(e.cover.classes.flat())].filter(c => COVER[c]);
     const labels = [...new Map(seen.map(c => COVER[c])).entries()];
@@ -616,7 +666,7 @@ function setLayer(name) {
   urban.layer = name;
   if (pic) window.pxOasis?.toggle3d(true);
   for (const b of document.querySelectorAll(".u-tool[data-layer]")) b.setAttribute("aria-pressed", String(b.dataset.layer === name));
-  for (const id of ["cells", "cells-roof"]) uMap.setLayoutProperty(id, "visibility", pic ? "none" : "visible");
+  for (const id of ["cells", "cells-roof"]) if (uMap.getLayer(id)) uMap.setLayoutProperty(id, "visibility", pic ? "none" : "visible");
   if (uMap.getLayer("env")) uMap.setLayoutProperty("env", "visibility", pic ? "visible" : "none");
   if (!pic) { paintArea(); if (exposureOn()) exposureKey(); else heightsKey(); window.pxOasis?.drawUrban(); return; }
   if (uMap.getSource("env")) uMap.getSource("env").updateImage({ url: pic.url, coordinates: pic.corners });
@@ -650,7 +700,8 @@ function drawTrees() {
 // Which layers can be shown, and the short list of what was read
 function showEnv() {
   const e = urban.env || {};
-  const have = { exposure: !!urban.exposure, heights: !!(urban.grid || urban.buildings.length), sky: !!e.sky, sun: !!e.sky, cover: !!e.cover, surface: !!e.surface };
+  const have = { exposure: !!urban.exposure, heights: !!(urban.grid || urban.buildings.length), sky: !!e.sky, sun: !!e.sky, cover: !!e.cover, surface: !!e.surface,
+                 outdoor: !!urban.outdoor, shade: !!urban.outdoor };
   for (const b of document.querySelectorAll(".u-tool[data-layer]")) b.disabled = !have[b.dataset.layer];
   const rows = [];
   if (e.sky) rows.push(`<li><span class="tagline modelled">Computed</span><b>Sky and sun.</b> Open ground sees ${Math.round(e.sky.mean_sky_view * 100)} % of the sky and gets ${e.sky.mean_sun_hours} of ${e.sky.day_hours} h of direct sun on 4 May. From the satellite building heights${e.sky.trees ? ` and tree canopy (buildings alone: ${Math.round(e.sky.mean_sky_view_no_trees * 100)} %, ${e.sky.mean_sun_hours_no_trees} h)` : ""}. Shown only.</li>`);
@@ -667,7 +718,7 @@ function showEnv() {
 // ---------------------------------------------------------------------------
 const CITY_TONES = () => isDark() ? ["#7a6552", "#526878", "#5f7358", "#7a6477", "#77704f"] : ["#ecd2b6", "#c8d9e8", "#d3e2c2", "#e8d0de", "#eee3b4"];
 const cityColour = () => { const t = CITY_TONES(); return ["match", ["%", ["coalesce", ["id"], 0], 5], 0, t[0], 1, t[1], 2, t[2], 3, t[3], t[4]]; };
-const AREA_GREYS = () => isDark() ? [0, "#575c64", 12, "#8d939b", 36, "#d8dce1"] : [0, "#e6e6e3", 12, "#a3a5a8", 36, "#54575b"];
+const AREA_GREYS = () => isDark() ? [0, "#3c4656", 12, "#6b7a8f", 36, "#c3cddb"] : [0, "#e6e6e3", 12, "#a3a5a8", 36, "#54575b"];
 const PICK_COLOUR = "#ff6a1a";
 const GUESS_M = 3;                    // drawn height of an outline the satellite shows no building in (assumed: one storey)
 function areaColour() {
@@ -909,13 +960,13 @@ function renderPick() {
       <div class="stat"><span>Height</span><b>${b.h}<small> m</small></b><em>${b.guess ? "assumed: the satellite shows no building here" : "satellite"}</em></div>
       <div class="stat"><span>Storeys</span><b>${storeys}</b><em>height ÷ ${urban.floor_m || 3} m (assumed)</em></div>
     </div>
-    <p class="sm muted" style="margin:8px 0 0">${storeys > 1 ? "A block of flats: you choose the top or a middle floor in the Home tab." : "A single-storey house: it is assessed as a top floor, under its own roof."} Its neighbours within 60 m give the shading, its street the outdoor air.</p>
-    <button type="button" class="btn btn-primary u-wide" id="u-assess">Assess a home in this building</button>`;
+    <p class="sm muted" style="margin:8px 0 0">${storeys > 1 ? "A block of flats: you choose the flat's storey and the walls it shares in the next step." : "A single-storey house: it is assessed under its own roof."} Its neighbours within 60 m give the shading, its street the outdoor air, its outline the way the flat faces.</p>
+    <button type="button" class="btn btn-primary u-wide" id="u-assess">Set up a flat in this building</button>`;
   $("u-assess").addEventListener("click", async () => {
     const btn = $("u-assess");
     btn.disabled = true; btn.textContent = "Reading this building's surroundings…";
     if (await runUrban()) useInHome();
-    else { btn.disabled = false; btn.textContent = "Assess a home in this building"; }
+    else { btn.disabled = false; btn.textContent = "Set up a flat in this building"; }
   });
 }
 
@@ -1278,7 +1329,7 @@ function paintArea() {
 }
 // Walls and roofs of the rest of the city (colourful with parapet + Sintex water tank roof textures)
 function paintCity() {
-  if (!uMap.getSource("overture")) return;
+  if (!uMap.getSource("overture") || CLEAN) return;
   uMap.setPaintProperty("city", "fill-extrusion-pattern", cityWalls());
   if (uMap.getLayer("city-roof")) {
     uMap.setPaintProperty("city-roof", "fill-extrusion-color", cityRoofs());
@@ -1369,10 +1420,12 @@ async function runUrban() {
     const g = urban.green;     // the same for the green: satellite only while untouched
     body.green_source = g && g.tree === uNum("u-trees") && g.grass === uNum("u-grass") ? "satellite" : "typed";
     if (urban.picked) Object.assign(body, { focus_x_m: Math.round(urban.picked.x * 10) / 10, focus_y_m: Math.round(urban.picked.y * 10) / 10,
-                                            building_height_m: Math.max(2, urban.picked.h) });
+                                            building_height_m: Math.max(2, urban.picked.h),
+                                            building_orientation_deg: footprintAngle(urban.picked) });
     const data = await api("/api/urban/run", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     urban.site = data.site;
     setSiteWeather(data.weather);
+    if (typeof cRefreshWeathers === "function") cRefreshWeathers();    // the Home tab gets the site air and the neighbour switch
     renderUrban();
     drawRays();
     btn.disabled = false; btn.textContent = "Run urban model";
@@ -1393,15 +1446,8 @@ function setSiteWeather(weather) {
 
 function useInHome() {
   state.weather = "site";
-  const b = urban.site?.building;
-  if (b) {                                   // a picked building: a one-storey house sits under its own roof; flats leave the floor to the user
-    if (b.storeys <= 1) state.floor = "top";
-    toast(b.storeys <= 1 ? `Single-storey house, ${b.height_m} m: assessed under its own roof`
-                         : `Building of about ${b.storeys} storeys (${b.height_m} m): choose Top floor or Middle floor under Geometry`, { duration: 9000 });
-  }
   syncForm();
-  setMode("home");
-  simulate();
+  setStep("flat");                           // steps.js takes the storeys and the outline's angle from the building
 }
 
 function deltaBars(delta) {
@@ -1450,8 +1496,8 @@ function neighbourHtml(s) {
 }
 
 async function startUrban() {
-  document.querySelectorAll(".mode").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
-  setMode("urban");                          // the neighbourhood comes first; its air and shading feed the home
+  document.querySelectorAll(".mode").forEach(b => b.addEventListener("click", () => setStep(b.dataset.step)));
+  setMode("urban");                          // step 1, Location: the map (steps.js loads after this file and marks the step)
   for (const id of ["u-lat", "u-lon"]) $(id).addEventListener("change", () => { $("u-place").value = ""; placeMoved(true); });
   $("u-radius").addEventListener("change", () => placeMoved());
   $("u-draw").addEventListener("click", toggleDrawing);
@@ -1499,10 +1545,60 @@ window.readMap = readMap;
 
 // No painted map (px_viewer.js is not in this copy, or its library did not load): our own map is the view
 window.addEventListener("load", () => {
-  if (window.pxOasis) return;
+  if (window.pxOasis) { setMapView(mapView); return; }       // our map first; Pixel Chennai is a separate view
   $("px-wrap").style.display = "none";
   document.querySelector('.u-views [data-view="painted"]').style.display = "none";
   mapView = "model";
   markMapView();
 });
 startUrban();
+
+
+// ---------------------------------------------------------------------------
+// Outdoor heat across the zone (oasis/zone_maps.py, /api/urban/outdoor): UTCI and shade
+// for every 4 m cell of open ground, hour by hour, in the weather case picked under Environment.
+// ---------------------------------------------------------------------------
+const UTCI_STEPS = [[26, [233, 228, 212], "No heat stress"], [32, [241, 210, 122], "Moderate"], [38, [233, 162, 59], "Strong"],
+                    [46, [200, 69, 45], "Very strong"], [Infinity, [79, 21, 21], "Extreme"]];
+const utciColour = v => UTCI_STEPS.find(([hi]) => v < hi)[1];
+const UTCI_KEY = `<span class="nb-scale">${UTCI_STEPS.map(([, c, label]) => `<span><i class="sw" style="background:${css(c)}"></i>${label}</span>`).join("")}</span>`;
+const weatherName = key => (OPT?.scenario?.weathers || []).find(w => w.key === key)?.label || key;
+
+function hourPicker(o, withMax) {
+  const now = String(urban.outHour ?? o.hottest_hour);
+  const hours = withMax ? Object.keys(o.utci_by_hour) : Object.keys(o.shade_by_hour);
+  const opts = [...new Set(hours)].sort((a, b) => a - b).map(h => `<option value="${h}" ${h === now ? "selected" : ""}>${pad(+h)}:00${+h === o.hottest_hour ? " (hottest)" : ""}</option>`);
+  opts.push(`<option value="max" ${now === "max" ? "selected" : ""}>${withMax ? "Hottest of the day" : "Sun hours, whole day"}</option>`);
+  return ` <select class="select u-hour" id="u-out-hour" aria-label="Hour">${opts.join("")}</select>`;
+}
+
+function outdoorWeathers() {
+  const sel = $("u-out-weather");
+  if (!sel || !OPT) return;
+  const now = sel.value || "airport";
+  sel.innerHTML = OPT.scenario.weathers.filter(w => w.available).map(w => `<option value="${w.key}">${esc(w.label)}</option>`).join("");
+  sel.value = [...sel.options].some(o => o.value === now) ? now : "airport";
+}
+
+async function runOutdoor() {
+  if (!urban.grid) return;
+  outdoorWeathers();
+  const weather = $("u-out-weather")?.value || "airport";
+  $("u-out-note").textContent = "Working out shade and heat stress for every 4 m of open ground…";
+  try {
+    urban.outdoor = await api("/api/urban/outdoor", { method: "POST", headers: { "Content-Type": "application/json" },
+                                                       body: JSON.stringify({ ...place(), weather }) });
+    urban.outHour = null;
+    const s = urban.outdoor.summary;
+    $("u-out-note").innerHTML = `<span class="tagline modelled">Computed</span>At ${pad(s.hottest_hour)}:00 the open ground averages <b>${s.mean_utci_at_hottest_c} °C UTCI</b> (sun ${s.sunlit_mean_at_hottest_c ?? "–"}, shade ${s.shaded_mean_at_hottest_c ?? "–"} °C); ${s.very_strong_hours_mean} h a day of very strong heat stress or worse. Saved in the project.`;
+    showEnv();
+    if (urban.layer === "outdoor" || urban.layer === "shade") setLayer(urban.layer);
+  } catch (err) {
+    $("u-out-note").textContent = `Outdoor heat map not made: ${err.message}`;
+  }
+}
+
+document.addEventListener("change", e => {
+  if (e.target.id === "u-out-hour") { urban.outHour = e.target.value === "max" ? "max" : +e.target.value; setLayer(urban.layer); }
+  if (e.target.id === "u-out-weather") runOutdoor();
+});

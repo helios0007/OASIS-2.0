@@ -27,12 +27,14 @@ It is a design-stage simulation and decision-support tool for new residential bu
 ### Tech Stack
 - **OS & Python**: Windows, Python 3.13 in `.venv` (`.venv\Scripts\python.exe`).
 - **Simulation Engine**: EnergyPlus 26.2 installed at `D:\IAAC\ENERGY PLUS\energyplus.exe`. IDF models are generated programmatically from scratch using `eppy` (`Version,26.2;`).
+- **Daylight**: Radiance 6.1 (LBNL) at `D:\IAAC\RADIANCE` (`bin`, `lib`), used by `oasis/daylight_rad.py` (`/api/daylight`): two-phase daylight coefficient maps of the single room.
+- **Street-level heat (SOLWEIG)**: SOLWEIG-GPU 2.0.1 (GPL-3.0) in its own conda env `solweig` (Miniforge at `C:/Users/nithi/miniforge3`; python 3.11, gdal, numba, torch cu128 for the RTX 5070 Ti), path in `config.SOLWEIG_PYTHON`. `oasis/solweig.py` writes the zone's 2 m rasters + an average-day met file and runs `oasis/solweig_worker.py` as a separate program (`/api/urban/solweig`, cached in `outputs/solweig/`). OASIS never imports solweig_gpu. Setup: `conda create -n solweig -c conda-forge python=3.11 gdal numba netcdf4 xarray scipy pandas shapely timezonefinder matplotlib tqdm pytz`, then `pip install torch --index-url https://download.pytorch.org/whl/cu128` and `pip install solweig-gpu==2.0.1` in it.
 - **Data Science & Surrogate ML**: `pandas`, `numpy`, `matplotlib`, `scikit-learn`, `xgboost` (`XGBRegressor` trained on a 1,512-design parameter sweep).
 - **3D Geometry Input**: `rhino3dm` for reading room bounding boxes (`room` / `zone` / `flat` layers) and glazing areas (`window` / `glaz` / `opening` layers) from `.3dm` files.
 - **Interfaces (3 Front Ends)**:
   1. **Static HTML Tool** (`make_tool.py` + `tool/template.html` → `outputs/oasis_tool.html`): standalone lookup tool backed by the 1,512 pre-simulated sweep results for each outdoor-air case (airport / city centre / street AC, `oasis/scenario.py`).
   2. **Streamlit Local App** (`app.py`): interactive local UI supporting `.3dm` uploads and live EnergyPlus simulations, with the same outdoor-air and power-cut-hour scenario choices as the web tool.
-  3. **FastAPI + Vanilla JS Web Tool** (`run_server.py`, `backend/main.py`, `frontend/`): REST API (`/api/health`, `/api/options`, `/api/rhino`, `/api/assess`, `/api/predict`, `/api/urban`, `/api/urban/exposure`) and single-page web interface with live simulation, caching, and step-by-step intervention application. Two modes: **Home**, and **Neighbourhood** (`oasis/urban.py`, `frontend/urban.js`, `oasis/exposure.py`: heat exposure index 0–10 per building; `oasis/urban_heights.py`: Google Open Buildings 2.5D heights + OpenStreetMap footprints → urban form → Urban Weather Generator → outdoor air "Site" and neighbour shading for the Home tab).
+  3. **FastAPI + Vanilla JS Web Tool** (`run_server.py`, `backend/main.py`, `frontend/`): REST API (`/api/health`, `/api/options`, `/api/rhino`, `/api/assess`, `/api/predict`, `/api/urban`, `/api/urban/exposure`) and single-page web interface with live simulation, caching, and step-by-step intervention application. Three modes: **Climate** (`frontend/climate.js`, `oasis/climate.py`, `/api/projects/*`: climate analysis saved in the project file `oasis/project.py`), **Home**, and **Neighbourhood** (`oasis/urban.py`, `frontend/urban.js`, `oasis/exposure.py`: heat exposure index 0–10 per building; `oasis/urban_heights.py`: Google Open Buildings 2.5D heights + OpenStreetMap footprints → urban form → Urban Weather Generator → outdoor air "Site" and neighbour shading for the Home tab).
 
 ### How to Run
 Run all commands from the project root (`D:\IAAC\OASIS 2.0`) using the `.venv` Python environment (`.venv\Scripts\activate` or `.venv\Scripts\python.exe`):
@@ -54,8 +56,11 @@ Run all commands from the project root (`D:\IAAC\OASIS 2.0`) using the `.venv` P
 | Recorded heatwave: airport / city wind / city centre / street AC +1 °C × power cut 20–21 h / none / at peak heat / 20–06 h / no power all week | `python run_scenarios.py` (after `check_city_weather.py`) | `outputs/scenarios/` |
 | Progress deck (numbers from outputs) | `python docs/deck/collect.py` then `node docs/deck/build.js` (needs pptxgenjs, react-icons, sharp; `PPTX_SKILL` for the theme step) | `docs/OASIS_2.0_progress.pptx` |
 | Plot calibration charts | `python plot_calibration.py` | `outputs/calibration/calibration_daily_cycle.png`, `calibration_timeseries.png` |
+| Cross-checks against other tools (ASHRAE Handbook, pythermalcomfort, ISO 13790 5R1C) | `python run_crosscheck.py` | `outputs/crosscheck/crosscheck.json` (Validation view, Other tools) |
+| Climate analysis of a location, saved as a project (charts, suggestions) | `python run_climate.py --preset chennai` (or `--name X --lat .. --lon .. [--coastal]`) | `outputs/projects/<id>/project.json`, `climate/*.png`, `climate/climate.json` |
 | Start Streamlit app | `streamlit run app.py` | Local browser app (`http://localhost:8501`) |
 | Start FastAPI + Web UI server | `python run_server.py` | `http://127.0.0.1:8000` |
+| New simulation workspace (same server) | `python run_server.py` | `http://127.0.0.1:8000/sim/` (`frontend/sim/`) |
 
 ### How to Test & Verify
 There is no `pytest` suite yet; verification uses dedicated check scripts and API probes:

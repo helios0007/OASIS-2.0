@@ -1,0 +1,269 @@
+/* ==========================================================================
+   Exact Pixel Chennai (pixelchennai.com) Viewer Styles, scoped to #px-wrap
+   Charcoal chrome over the bright isometric pixel map; Chennai street-name
+   boards (green, cream rule, Tamil over English) carry place names.
+   ========================================================================== */
+
+#px-wrap {
+  --ink: #201e1c;
+  --ink-2: #2a2724;
+  --ink-3: #3a3530;
+  --line: rgba(241, 232, 210, .14);
+  --cream: #f1e8d2;
+  --cream-2: rgba(241, 232, 210, .72);
+  --cream-3: rgba(241, 232, 210, .5);
+  --terra: #c8452d;
+  --terra-2: #d9573e;
+  --green: #2d6a4f;
+  --green-2: #347a5b;
+  --gold: #e9c46a;
+  --chrome: rgba(32, 30, 28, .94);
+  --lift: 0 8px 24px rgba(10, 9, 8, .32), 0 1px 3px rgba(10, 9, 8, .38);
+  --f-text: 'Mukta Malar', 'Hind Madurai', system-ui, sans-serif;
+  --f-sign: 'Baloo Thambi 2', 'Mukta Malar', 'Hind Madurai', system-ui, sans-serif;
+  --f-pixel: 'Silkscreen', monospace;
+  --gap: 12px;
+  --dock-w: 0px;
+  --nav-w: 228px;
+  --ease: cubic-bezier(.16, 1, .3, 1);
+
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #201e1c;
+  color: var(--cream);
+  font: 400 14px/1.45 var(--f-text);
+  font-variant-numeric: lining-nums;
+  -webkit-font-smoothing: antialiased;
+  z-index: 3;
+}
+
+#px-wrap[hidden] { display: none !important; }
+#px-wrap * { box-sizing: border-box; }
+#px-wrap button, #px-wrap input { font: inherit; color: inherit; }
+#px-wrap button { background: none; border: 0; padding: 0; cursor: pointer; }
+#px-wrap a { color: var(--gold); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+#px-wrap .i { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+#px-wrap [lang="ta"] { font-family: var(--f-text); }
+
+#px-map { position: absolute; inset: 0; width: 100%; height: 100%; }
+#px-map canvas { image-rendering: pixelated; image-rendering: crisp-edges; }
+
+/* OASIS 250m circle & clickable building footprints overlay inside OpenSeadragon */
+#px-oasis-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 2;
+  overflow: visible;
+}
+#px-oasis-svg .px-bldg {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#px-oasis-svg .px-bldg:hover > polygon:last-child {
+  fill: #ff8533 !important;
+  stroke: #ffffff !important;
+  stroke-width: 1.8px !important;
+}
+
+/* Locator minimap: Greater Chennai laid flat, north up; gold outline = current viewport */
+#px-wrap .mini {
+  --mini-h: min(196px, 28vh);
+  position: absolute;
+  z-index: 5;
+  right: var(--gap);
+  bottom: 42px;
+  height: var(--mini-h);
+  aspect-ratio: 250 / 600;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--ink);
+  box-shadow: var(--lift);
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+#px-wrap .mini.dragging { cursor: grabbing; }
+#px-wrap .mini img { display: block; width: 100%; height: 100%; -webkit-user-drag: none; }
+#px-wrap .mini > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+#px-wrap .mini polygon { fill: color-mix(in srgb, var(--gold) 18%, transparent); stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+#px-wrap .mini circle { fill: none; stroke: var(--gold); stroke-width: 2; vector-effect: non-scaling-stroke; }
+#px-wrap .mini-n { position: absolute; top: 6px; left: 6px; display: flex; align-items: center; gap: 4px; padding: 4px 6px 3px; border-radius: 6px; background: var(--chrome); color: var(--cream); font: 400 10px/1 var(--f-pixel); }
+#px-wrap .mini-n svg { width: 7px; height: 9px; fill: var(--gold); }
+
+/* Top left: Pixel Chennai logotype */
+#px-wrap .brand { position: absolute; z-index: 6; top: var(--gap); left: var(--gap); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+#px-wrap .chip { background: var(--chrome); border: 1px solid var(--line); box-shadow: var(--lift); }
+#px-wrap .logo { display: flex; align-items: baseline; gap: 8px; padding: 7px 12px 6px; border-radius: 12px; text-decoration: none; color: var(--cream); cursor: pointer; }
+#px-wrap .logo-en { font: 400 15px/1 var(--f-pixel); letter-spacing: 0; text-transform: uppercase; }
+#px-wrap .logo-ta { font: 600 15px/1 var(--f-sign); color: var(--gold); }
+
+/* Top right: Search pill and labelled tool pill */
+#px-wrap .topright { position: absolute; z-index: 7; top: var(--gap); right: var(--gap); display: flex; align-items: flex-start; gap: 8px; max-width: calc(100% - 210px); }
+#px-wrap .search { position: relative; display: flex; align-items: center; gap: 7px; width: 220px; height: 42px; padding: 0 10px 0 12px; border-radius: 999px; }
+#px-wrap .search input { flex: 1; min-width: 0; height: 100%; background: none; border: 0; outline: 0; color: var(--cream); font-size: 13px; }
+#px-wrap .search input::placeholder { color: var(--cream-2); }
+#px-wrap .search input::-webkit-search-cancel-button { display: none; }
+#px-wrap .search kbd { font: 600 11px/1 var(--f-text); color: var(--cream-3); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+#px-wrap .search:focus-within { border-color: rgba(233, 196, 106, .55); }
+#px-wrap .search:focus-within kbd { visibility: hidden; }
+
+#px-wrap .tools { display: flex; align-items: stretch; height: 42px; padding: 3px; border-radius: 14px; }
+#px-wrap .tool { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 44px; padding: 0 5px; border-radius: 10px; color: var(--cream-2); font: 600 10px/1 var(--f-text); letter-spacing: .01em; transition: background .2s var(--ease), color .2s var(--ease); }
+#px-wrap .tool:hover { background: var(--ink-3); color: var(--cream); }
+#px-wrap .tool[aria-pressed="true"] { background: var(--terra); color: #fff8ec; }
+#px-wrap .tool[aria-pressed="true"]:hover { background: var(--terra-2); }
+#px-wrap .tool .i { width: 17px; height: 17px; }
+#px-wrap .tools .sep { width: 1px; margin: 8px 3px; background: var(--line); }
+#px-wrap .tools.collapsed .tool:not([data-tool="collapse"]), #px-wrap .tools.collapsed .sep { display: none; }
+#px-wrap .tools.collapsed [data-tool="collapse"] .i { transform: rotate(180deg); }
+#px-wrap .tool[data-tool="collapse"] { min-width: 28px; }
+#px-wrap .tool .sw { display: flex; align-items: center; gap: 1px; height: 18px; padding: 1px; border-radius: 6px; background: var(--ink-3); font: 700 9.5px/1 var(--f-text); letter-spacing: 0; }
+#px-wrap .tool .sw b { display: grid; place-items: center; min-width: 17px; height: 16px; padding: 0 3px; border-radius: 5px; color: var(--cream-2); }
+#px-wrap .tool .sw b.on { background: var(--gold); color: var(--ink); }
+#px-wrap .tool:hover .sw { background: var(--ink); }
+#px-wrap .tool-search { display: none; }
+
+/* Search results dropdown */
+#px-wrap .results { position: absolute; top: 48px; right: 0; width: 340px; max-height: min(420px, calc(100% - 110px)); overflow: auto; padding: 6px; border-radius: 16px; z-index: 10; }
+#px-wrap .results .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border-radius: 10px; text-align: left; }
+#px-wrap .results .row[aria-selected="true"], #px-wrap .results .row:hover { background: var(--ink-3); }
+#px-wrap .results .row .i { color: var(--cream-3); }
+#px-wrap .results .t { display: flex; flex-direction: column; min-width: 0; }
+#px-wrap .results .t b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--cream); }
+#px-wrap .results .t span { font-size: 12px; color: var(--cream-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#px-wrap .results .empty { padding: 12px; color: var(--cream-2); font-size: 13px; }
+
+/* Chennai Street-Name Boards & Numbered Map Pins */
+#px-wrap .num { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 5px; border-radius: 5px; background: var(--green); color: var(--cream); font: 700 12px/1 var(--f-text); outline: 1px solid rgba(241, 232, 210, .9); outline-offset: -3px; font-variant-numeric: tabular-nums; flex: none; }
+#px-wrap .pin { display: flex; flex-direction: column; align-items: center; cursor: pointer; transform-origin: 50% 100%; transition: transform .2s var(--ease), opacity .2s; }
+#px-wrap .pin .b { display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 25px; height: 21px; padding: 0 5px; border-radius: 4px; background: var(--green); color: var(--cream); font: 700 11.5px/1 var(--f-text); outline: 1px solid var(--cream); outline-offset: -3px; box-shadow: 0 3px 8px rgba(10, 9, 8, .4); font-variant-numeric: tabular-nums; }
+#px-wrap .pin.study-pin .b { background: #c8452d; }
+#px-wrap .pin i { display: block; width: 2px; height: 7px; background: var(--cream); box-shadow: 0 3px 8px rgba(10, 9, 8, .4); }
+#px-wrap .pin:hover, #px-wrap .pin.hint { transform: scale(1.15); z-index: 4; }
+#px-wrap .pin.on { transform: scale(1.25); z-index: 5; }
+#px-wrap .pin.on .b { background: var(--gold); color: var(--ink); outline-color: var(--ink); }
+#px-wrap .pin .nm { display: none; font: 600 11.5px/1 var(--f-text); font-style: normal; white-space: nowrap; padding-right: 2px; }
+#px-wrap .pin .nm[lang="ta"] { font: 600 12px/1.3 var(--f-sign); }
+#px-wrap.labels .pin .nm { display: block; }
+#px-wrap .pin.hide { visibility: hidden; pointer-events: none; }
+
+/* Main roads named along their course */
+#px-wrap .roads { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 2; }
+#px-wrap .road { position: absolute; left: 0; top: 0; padding: 3px 7px 2px; border-radius: 4px; background: rgba(32, 30, 28, .78); color: var(--cream); font: 700 10.5px/1 var(--f-text); letter-spacing: .09em; text-transform: uppercase; white-space: nowrap; box-shadow: 0 2px 6px rgba(10, 9, 8, .35); will-change: transform; }
+#px-wrap .road[lang="ta"] { font: 600 12px/1.35 var(--f-sign); letter-spacing: 0; text-transform: none; padding: 2px 7px 1px; }
+
+#px-wrap .spot { display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+#px-wrap .spot b, #px-wrap .spot i, #px-wrap .spot u { display: block; }
+#px-wrap .spot b { padding: 5px 10px; border-radius: 999px; background: var(--ink); color: var(--cream); font-weight: 600; font-size: 12.5px; white-space: nowrap; box-shadow: var(--lift); }
+#px-wrap .spot i { width: 2px; height: 10px; background: var(--ink); }
+#px-wrap .spot u { width: 14px; height: 14px; margin-top: -2px; border-radius: 50%; background: var(--gold); border: 2px solid var(--ink); }
+
+/* Left dock: About & Place Info */
+#px-wrap .dock { position: absolute; z-index: 8; top: 64px; left: var(--gap); bottom: 42px; width: 320px; display: flex; flex-direction: column; border-radius: 16px; overflow: hidden; transition: transform .35s var(--ease), opacity .25s var(--ease); }
+#px-wrap .dock.enter { transform: translateX(-16px); opacity: 0; }
+#px-wrap .dock-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 12px 10px 8px 16px; border-bottom: 1px solid var(--line); }
+#px-wrap .dock-h h2 { margin: 0; font: 700 15px/1.2 var(--f-text); color: var(--cream); }
+#px-wrap .dock-h h2 span { display: block; margin-top: 2px; font: 600 12px/1.2 var(--f-sign); color: var(--gold); }
+#px-wrap .icon-btn { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 10px; color: var(--cream-2); }
+#px-wrap .icon-btn:hover { background: var(--ink-3); color: var(--cream); }
+#px-wrap .dock-body { flex: 1; overflow: auto; padding: 12px 16px 18px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--ink-3) transparent; }
+#px-wrap .dock-body h3 { margin: 18px 0 8px; font: 700 11.5px/1.3 var(--f-text); letter-spacing: .08em; text-transform: uppercase; color: var(--cream-2); }
+#px-wrap .dock-body h3:first-of-type { margin-top: 4px; }
+#px-wrap .about p { margin: 0 0 11px; font-size: 13px; line-height: 1.55; color: var(--cream); }
+#px-wrap .about .by { margin-top: -4px; color: var(--cream-2); }
+#px-wrap .about .featured { display: block; width: 180px; margin: 2px 0 12px; border-radius: 8px; }
+#px-wrap .about .featured img { display: block; width: 100%; height: auto; }
+#px-wrap .about ul { margin: 0 0 12px; padding-left: 18px; font-size: 12.5px; line-height: 1.55; color: var(--cream-2); }
+#px-wrap .about kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 5px; font: 600 11px/1.4 var(--f-text); color: var(--cream); text-align: center; }
+#px-wrap .keys { display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; margin: 0 0 12px; font-size: 12.5px; color: var(--cream-2); }
+
+/* Bottom Places Carousel Strip */
+#px-wrap .strip { position: absolute; z-index: 8; left: var(--gap); right: calc(var(--gap) + min(196px, 28vh) * 250 / 600 + 8px); bottom: 42px; height: 142px; display: flex; align-items: stretch; gap: 2px; padding: 7px 4px; border-radius: 16px; transition: transform .35s var(--ease), opacity .25s; }
+#px-wrap .strip.enter { transform: translateY(16px); opacity: 0; }
+#px-wrap .strip-row { flex: 1; min-width: 0; display: flex; gap: 8px; margin: 0; padding: 2px; list-style: none; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; overscroll-behavior: contain; }
+#px-wrap .strip-row::-webkit-scrollbar { display: none; }
+#px-wrap .strip-row li { flex: none; scroll-snap-align: center; }
+#px-wrap .pc { display: flex; flex-direction: column; width: max-content; min-width: 148px; max-width: 224px; height: 100%; border-radius: 10px; overflow: hidden; text-align: left; color: var(--cream); background: var(--ink-2); outline: 2px solid transparent; transition: background .15s, outline-color .15s; }
+#px-wrap .pc img { display: block; width: 100%; flex: 1; min-height: 0; object-fit: cover; image-rendering: pixelated; background: var(--ink-3); -webkit-user-drag: none; }
+#px-wrap .pc-t { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 7px; row-gap: 1px; align-items: center; padding: 5px 8px 6px; }
+#px-wrap .pc-t .num { grid-row: 1 / 3; min-width: 22px; height: 20px; font-size: 11.5px; }
+#px-wrap .pc-t b { font: 700 12px/1.25 var(--f-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#px-wrap .pc-t [lang="ta"] { font: 600 11.5px/1.35 var(--f-sign); color: var(--cream-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#px-wrap .pc:hover { background: var(--ink-3); }
+#px-wrap .pc[aria-current="true"] { outline-color: var(--gold); }
+#px-wrap .pc[aria-current="true"] .num { background: var(--gold); color: var(--ink); outline-color: var(--ink); }
+#px-wrap .strip-go { flex: none; display: grid; place-items: center; width: 26px; border-radius: 10px; color: var(--cream-2); }
+#px-wrap .strip-go:hover { background: var(--ink-3); color: var(--cream); }
+
+#px-wrap .credit { position: absolute; z-index: 4; right: calc(var(--gap) + min(196px, 28vh) * 250 / 600 + 8px); bottom: 42px; padding: 4px 10px; border-radius: 999px; font-size: 11px; color: var(--cream-2); }
+#px-wrap.strip-open .credit { bottom: calc(42px + 142px + 8px); }
+#px-wrap .toast { position: absolute; z-index: 12; left: 50%; top: 68px; transform: translate(-50%, -8px); padding: 8px 14px; border-radius: 999px; background: var(--cream); color: var(--ink); font-weight: 600; font-size: 12.5px; box-shadow: var(--lift); opacity: 0; pointer-events: none; transition: opacity .25s var(--ease), transform .35s var(--ease); }
+#px-wrap .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Analysis area: the painted picture below is greyed and faded (clip-path set from px_viewer.js) */
+#px-veil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none; clip-path: polygon(0 0);
+  background: rgba(226, 226, 222, .55);
+  -webkit-backdrop-filter: grayscale(1) contrast(.55) brightness(1.2);
+  backdrop-filter: grayscale(1) contrast(.55) brightness(1.2);
+}
+
+/* Corrections drawn over the painting where the street map's height tag is wrong (px/fixes.json) */
+#px-fix-svg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; overflow: hidden; }
+
+/* ==========================================================================
+   OASIS look. The viewer above came with Pixel Chennai's own chrome (charcoal,
+   cream, pixel fonts). Inside the workspace it takes the workspace's tokens
+   (style.css) and the Home viewport's toolbar shapes, so both tabs read as one tool.
+   ========================================================================== */
+#px-wrap {
+  --ink: var(--card); --ink-2: var(--muted); --ink-3: var(--muted);
+  --line: var(--border);
+  --cream: var(--fg); --cream-2: var(--fg-2); --cream-3: var(--muted-fg);
+  --gold: var(--accent);
+  --chrome: color-mix(in oklab, var(--card) 86%, transparent);
+  --lift: var(--shadow);
+  --f-text: inherit; --f-pixel: var(--mono);
+  --gap: 10px;
+  background: var(--viewport);
+  font: inherit; font-size: 12px;
+}
+#px-wrap .chip { backdrop-filter: blur(10px); border-radius: 8px; }
+#px-wrap .brand { display: none; }                                   /* the title bar already carries the name */
+#px-wrap .topright { max-width: calc(100% - 250px); gap: 6px; }
+#px-wrap .search { width: 210px; height: 34px; border-radius: 8px; padding: 0 8px 0 10px; }
+#px-wrap .search input { font-size: 12px; }
+#px-wrap .search .i { width: 15px; height: 15px; color: var(--muted-fg); }
+#px-wrap .search kbd { font: 500 10.5px/1 var(--mono); border-radius: 4px; }
+#px-wrap .search:focus-within { border-color: var(--ring); }
+#px-wrap .tools { height: 34px; padding: 3px; gap: 2px; border-radius: 8px; align-items: center; }
+#px-wrap .tool { flex-direction: row; gap: 5px; min-width: 26px; height: 26px; padding: 0 8px; border-radius: 5px; color: var(--fg-2); font-size: 12px; font-weight: 500; }
+#px-wrap .tool .lbl { font: inherit; letter-spacing: 0; text-transform: none; }
+#px-wrap .tool .i { width: 14px; height: 14px; }
+#px-wrap .tool:hover { background: var(--muted); color: var(--fg); }
+#px-wrap .tool[aria-pressed="true"], #px-wrap .tool[aria-pressed="true"]:hover { background: var(--muted); color: var(--fg); box-shadow: inset 0 0 0 1px var(--border); }
+#px-wrap .tool[data-tool="mode3d"], #px-wrap .tool[data-tool="collapse"], #px-wrap .tool[data-tool="full"] { display: none; }   /* 3D is in the view switch */
+#px-wrap .tools .sep { height: 16px; margin: 0 3px; }
+#px-wrap .tool .sw { background: none; font: 600 10px/1 var(--mono); }
+#px-wrap .tool .sw b.on { background: var(--accent); color: #fff; }
+#px-wrap .results { top: 40px; border-radius: 8px; }
+#px-wrap .results .row { border-radius: 5px; }
+#px-wrap .dock { top: 50px; border-radius: 8px; }
+#px-wrap .dock-h h2, #px-wrap .dock-body h3 { font-family: inherit; }
+#px-wrap .strip { border-radius: 8px; bottom: 50px; }
+#px-wrap .pc { border-radius: 6px; }
+#px-wrap .mini { border-radius: 8px; bottom: 10px; }
+#px-wrap .mini-n { font: 500 10px/1 var(--mono); border-radius: 4px; }
+#px-wrap .credit { border-radius: 6px; bottom: 10px; font-size: 10.5px; color: var(--muted-fg); }
+#px-wrap .toast { border-radius: 8px; background: var(--primary); color: var(--primary-fg); font-size: 12px; }
+#px-wrap .spot b { border-radius: 6px; }
+#px-wrap .tool { white-space: nowrap; }
+#px-wrap .tool[data-tool="in"] .lbl, #px-wrap .tool[data-tool="out"] .lbl { display: none; }   /* + and - need no word */
+#px-wrap .topright { max-width: calc(100% - 240px); }
+#px-wrap .search { width: 180px; flex: 0 1 180px; min-width: 110px; }
+#px-wrap .credit { bottom: 50px; }                                    /* clear of the layer bar */

@@ -5,8 +5,8 @@ Design-stage costs for a new flat: the cost of a change is the cost of the new
 choice minus the cost of the choice it replaces (so AAC blocks in place of
 230 mm brick can cost less). Quantities come from the room's own geometry.
 
-Only two rates are from a published source; the rest are estimates that still
-have to be checked against the Tamil Nadu PWD Schedule of Rates. Every rate
+The roof rates are from the Tamil Nadu PWD Schedule of Rates 2024-25; wall, overhang
+and mesh rates are still estimates (Vol I has no finished rates for them). Every rate
 carries its status, and the tools show it. Safe hours stay the ranking; cost
 is a second column, not the verdict.
 """
@@ -21,14 +21,13 @@ RATES = {
     "roof_solar_absorptance": {
         0.7: (0, "roof_m2", SOURCED, "Bare concrete: no finish"),
         0.4: (50, "roof_m2", ESTIMATE, "Light-coloured roof finish, e.g. lime wash or cement paint (market rate, unchecked)"),
-        0.2: (300, "roof_m2", SOURCED, "Cool roof coating or tiles, Telangana Cool Roof Policy 2023-28"),
+        0.2: (297, "roof_m2", SOURCED, "Solar reflective roof paint, SRI > 90 %, 3 coats 1 mm, new surface (TN PWD SoR 2024-25, W-0354)"),
     },
     "roof": {
         "rcc_150": (0, "roof_m2", SOURCED, "Bare slab: nothing added"),
-        # CPWD lists the 50 mm board for cavity walls / under the slab (item 26.7 / 26.8),
-        # not above the slab; the screed that protects it on a roof is an estimate.
-        "rcc_150_insul_50": (1005 + 350, "roof_m2", ESTIMATE,
-                             "50 mm extruded polystyrene board ₹1,005/m² (CPWD DSR 2023, item 26.7) + protective screed ₹350/m² (unchecked)"),
+        # The SoR overdeck item includes the HDPE sheet, geotextile and 50 mm M20 protection screed.
+        "rcc_150_insul_50": (1715, "roof_m2", SOURCED,
+                             "Overdeck 50 mm XPS insulation with 50 mm M20 protection screed, U 0.58 (TN PWD SoR 2024-25, W-0333)"),
     },
     "wall": {
         "brick_230": (1480, "wall_m2", ESTIMATE, "230 mm brickwork in CM 1:6 (market rate, unchecked)"),

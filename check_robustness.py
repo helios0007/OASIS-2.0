@@ -92,7 +92,9 @@ def main():
     for row, epw, _ in files:
         start = pd.Timestamp(row["start"]) - pd.Timedelta(days=hw.SPINUP_DAYS)
         end = pd.Timestamp(row["end"])
-        dates = {"run_start": (start.month, start.day), "run_end": (end.month, end.day)}
+        week = pd.Timestamp(row["start"])
+        dates = {"run_start": (start.month, start.day), "run_end": (end.month, end.day),
+                 "score_from": (week.month, week.day)}
         for i, change in enumerate([{}] + [{key: level} for key, level in options]):
             tag = f"{row['year']}_{i}"
             idf = build_idf(dict(BASELINE, **change, **dates, name=tag), RUNS / f"{tag}.idf")

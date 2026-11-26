@@ -19,6 +19,7 @@ ROOM = "room"
 def geometry(p):
     L, W, H = p["length_m"], p["width_m"], p["height_m"]
     sizes = window_sizes(p)
+    shared = set(p.get("shared_walls", ()))      # walls against the next flat (the Flat step)
     lines = {"south": (0.0, L), "north": (W, L), "west": (0.0, W), "east": (L, W)}   # side: (fixed, length)
     walls, shades = [], []
     for side, (fixed, length) in lines.items():
@@ -31,8 +32,8 @@ def geometry(p):
             if p.get("shading_depth_m", 0) > 0:
                 shades.append({"side": side, "fixed": fixed, "lo": round(lo, 3), "hi": round(hi, 3),
                                "z": round(z1, 3), "depth": p["shading_depth_m"]})
-        walls.append({"room": ROOM, "other": None, "side": side, "fixed": fixed, "a0": 0.0, "a1": length,
-                      "kind": "exterior", "holes": holes})
+        walls.append({"room": ROOM, "other": "party" if side in shared else None, "side": side, "fixed": fixed,
+                      "a0": 0.0, "a1": length, "kind": "party" if side in shared else "exterior", "holes": holes})
     return {
         "name": "single room", "height_m": H, "orientation_deg": p.get("orientation_deg", 0.0),
         "rooms": {ROOM: {"type": "living", "fan": True, "rects": [[0.0, 0.0, L, W]]}},

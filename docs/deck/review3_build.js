@@ -1,5 +1,6 @@
-// Review 3 deck (visuals first), in the look of the earlier IAAC review decks:
-// black slides, Poppins, orange accent. Numbers come from deck_data.json (collect.py)
+// Review 3 deck (visuals first), in the palette of the Pixel Chennai map used in the
+// Neighbourhood tab (frontend/px_viewer.css): warm charcoal slides, cream text, terracotta
+// for danger, gold for safe, and green Chennai street-name boards for the slide labels. Numbers come from deck_data.json (collect.py)
 // and review3_data.json (review3_collect.py); paper figures from review3_figs/.
 // Run: node docs/deck/review3_build.js [output.pptx]   (needs pptxgenjs; PPTX_SKILL for the theme step)
 const fs = require("fs");
@@ -17,9 +18,9 @@ const THEME = {
   headFontFace: "Poppins",
   bodyFontFace: "Poppins",
   colors: {
-    dk1: "000000", lt1: "FFFFFF", dk2: "1C1C1C", lt2: "F2F2F2",
-    accent1: "C0531F", accent2: "E07B45", accent3: "F2CBB5", accent4: "8C8C8C",
-    accent5: "2E2E2E", accent6: "5B8DB8", hlink: "E07B45", folHlink: "8C8C8C",
+    dk1: "201E1C", lt1: "F1E8D2", dk2: "2A2724", lt2: "3A3530",
+    accent1: "C8452D", accent2: "D9573E", accent3: "E9C46A", accent4: "A39A88",
+    accent5: "3A3530", accent6: "2D6A4F", hlink: "E9C46A", folHlink: "A39A88",
   },
 };
 const H = THEME.colors;
@@ -30,20 +31,29 @@ pres.title = "OASIS 2.0: Review 3";
 pres.author = "Nithik Vairamuthu";
 const C = pres.SchemeColor;
 const WHITE = C.background1, ORANGE = C.accent1, GREY = C.accent4;
+// Hex-only spots (chart frames, label colours) read the same palette.
+const INK = H.dk1, CREAM = H.lt1, MUTED = "B5AC98", FAINT = "7A7266", SIGN = H.accent6;
 
-// One frame for every slide: black, small italic label top left, IAAC logo bottom right.
+// One frame for every slide: charcoal, label on a green street-name board top left, IAAC logo bottom right.
 pres.defineSlideMaster({
   title: "FRAME",
   background: { color: H.dk1 },
   objects: [
     { image: { path: path.join(FIGS, "iaac_logo.png"), x: 11.55, y: 6.85, w: 1.3, h: 0.264 } },
-    { placeholder: { options: { name: "title", type: "title", x: 0.3, y: 0.15, w: 9, h: 0.45, fontSize: 14, italic: true, color: WHITE, align: "left", valign: "middle", margin: 0 }, text: "" } },
+    { placeholder: { options: { name: "title", type: "title", x: 0.5, y: 0.17, w: 12.3, h: 0.44, fontSize: 13, bold: true, color: WHITE, align: "left", valign: "middle", margin: 0 }, text: "" } },
   ],
 });
 
 // ---- helpers ---------------------------------------------------------------
+// Chennai street-name board: green plate, thin cream rule inset, sized to the label.
+function signBoard(s, x, y, w, h) {
+  s.addShape(pres.ShapeType.roundRect, { x, y, w, h, rectRadius: 0.07, fill: { color: SIGN }, line: { type: "none" } });
+  s.addShape(pres.ShapeType.roundRect, { x: x + 0.05, y: y + 0.05, w: w - 0.1, h: h - 0.1, rectRadius: 0.05,
+    fill: { type: "none" }, line: { color: CREAM, width: 0.75 } });
+}
 function frame(label, notes) {
   const s = pres.addSlide({ masterName: "FRAME" });
+  signBoard(s, 0.3, 0.12, Math.min(12.7, 0.5 + label.length * 0.106), 0.54);
   s.addText(label, { placeholder: "title" });
   if (notes) s.addNotes(notes);
   return s;
@@ -79,15 +89,23 @@ function stat(s, x, y, w, h, big, caption) {
   text(s, caption, { x: x + 0.25, y: y + 0.98, w: w - 0.5, h: h - 1.1, fontSize: 13, italic: true, color: WHITE });
 }
 const CHART = {
-  catAxisLabelColor: "BFBFBF", valAxisLabelColor: "BFBFBF",
+  catAxisLabelColor: MUTED, valAxisLabelColor: MUTED,
   catAxisLabelFontFace: "Poppins", valAxisLabelFontFace: "Poppins",
   catAxisLabelFontSize: 11, valAxisLabelFontSize: 11,
-  valGridLine: { color: "2E2E2E", size: 0.75 }, catGridLine: { style: "none" },
+  valGridLine: { color: H.lt2, size: 0.75 }, catGridLine: { style: "none" },
   catAxisLineShow: false, valAxisLineShow: false,
-  legendColor: "FFFFFF", legendFontFace: "Poppins", legendFontSize: 12,
+  legendColor: CREAM, legendFontFace: "Poppins", legendFontSize: 12,
   dataLabelFontFace: "Poppins",
 };
 const one = v => (v > 0 ? "+" : "") + v.toFixed(1);
+// react-icons (Font Awesome) rendered to PNG data in one synchronous child run (sharp is async).
+function icons(names, hex, px = 256) {
+  const js = `const R=require("react"),S=require("react-dom/server"),sharp=require("sharp"),fa=require("react-icons/fa");
+    Promise.all(${JSON.stringify(names)}.map(n=>sharp(Buffer.from(S.renderToStaticMarkup(R.createElement(fa[n],{color:"#${hex}",size:${px}}))))
+      .resize(${px},${px}).png().toBuffer().then(b=>[n,"image/png;base64,"+b.toString("base64")])))
+      .then(r=>process.stdout.write(JSON.stringify(Object.fromEntries(r))));`;
+  return JSON.parse(require("child_process").execFileSync(process.execPath, ["-e", js], { maxBuffer: 1 << 26 }).toString());
+}
 
 // ---- numbers ---------------------------------------------------------------
 const hw = (weather, design) => D.heatwave.find(r => r.weather.startsWith(weather) && r.design === design);
@@ -105,22 +123,123 @@ const hours = [...Array(24).keys()].map(h => String(h).padStart(2, "0"));
     { x: 0.9, y: 2.3, w: 11.5, h: 1.3, fontSize: 80, bold: true, valign: "middle" });
   text(s, "Overheating Assessment System for Intervention Strategies", { x: 0.95, y: 3.7, w: 11.5, h: 0.5, fontSize: 22 });
   text(s, "Safe hours in new Chennai flats during a recorded heatwave", { x: 0.95, y: 4.3, w: 11.5, h: 0.45, fontSize: 16, italic: true, color: GREY });
+  // Street-name board, Tamil over English, as on Chennai signs
+  signBoard(s, 0.95, 5.15, 3.3, 1.2);
+  text(s, "சென்னை", { x: 0.95, y: 5.27, w: 3.3, h: 0.5, fontSize: 22, bold: true, fontFace: "Nirmala UI", align: "center", valign: "middle" });
+  text(s, "CHENNAI · 1–7 MAY 2024", { x: 0.95, y: 5.77, w: 3.3, h: 0.4, fontSize: 13, bold: true, charSpacing: 2, align: "center", valign: "middle" });
 }
 
-// ---- 2 the idea in one sentence -------------------------------------------
+// ---- 2-4 the problem, then the reason (review feedback: both within three slides) ----
+// Icon in a charcoal circle, the motif of the opening slides.
+function iconCircle(s, data, cx, y, d) {
+  s.addShape(pres.ShapeType.ellipse, { x: cx - d / 2, y, w: d, h: d, fill: { color: H.lt2 }, line: { color: GREY, width: 0.75 } });
+  s.addImage({ data, x: cx - d * 0.245, y: y + d * 0.255, w: d * 0.49, h: d * 0.49 });
+}
+function source(s, t) {
+  text(s, t, { x: 0.6, y: 6.65, w: 10.6, h: 0.3, fontSize: 11, italic: true, color: GREY });
+}
+const OPEN_ICONS = icons(["FaHeartbeat", "FaSnowflake", "FaFan", "FaTint", "FaTemperatureHigh", "FaBolt", "FaHome",
+  "FaBook", "FaSun", "FaLaptopCode"], CREAM);
+
+// 2 the problem, world and India
+{
+  const s = frame("The problem · world and India",
+    "546,000: Lancet Countdown 2025, mean heat-related deaths a year 2012-2021 (+23 % per 100,000 since the 1990s). " +
+    "1 billion: SEforALL Chilling Prospects 2025, people at high risk from lack of access to cooling (695 M urban poor, 309 M rural poor). " +
+    "8 %: Carbon Brief from NSS 2020-21 (4.9 %) and 2024 estimates (about 8 %) of Indian households with an AC.");
+  headline(s, "Heat kills, and most homes have only a fan");
+  const cols = [
+    ["FaHeartbeat", "546,000", "heat deaths a year, worldwide"],
+    ["FaSnowflake", "1 billion", "people at high risk, without cooling"],
+    ["FaFan", "8 %", "of Indian homes have AC"],
+  ];
+  const colW = 12.1 / cols.length;
+  cols.forEach(([ic, big, cap], i) => {
+    const cx = 0.6 + colW * (i + 0.5);
+    iconCircle(s, OPEN_ICONS[ic], cx, 1.95, 1.2);
+    text(s, big, { x: cx - colW / 2, y: 3.3, w: colW, h: 0.85, fontSize: 48, bold: true, color: ORANGE, align: "center", valign: "middle" });
+    text(s, cap, { x: cx - colW / 2 + 0.3, y: 4.15, w: colW - 0.6, h: 0.45, fontSize: 15, align: "center" });
+  });
+  card(s, 0.6, 5.0, 12.1, 1.15, null, GREY);
+  text(s, [{ text: "THE PROBLEM   ", options: { bold: true, color: ORANGE, fontSize: 13 } },
+           { text: "New homes are designed without checking whether they keep people safe in a heatwave, when the power goes out", options: { fontSize: 18 } }],
+    { x: 0.9, y: 5.0, w: 11.5, h: 1.15, valign: "middle" });
+  source(s, "Lancet Countdown 2025 · SEforALL Chilling Prospects 2025 · Carbon Brief (NSS 2020–21, 2024)");
+}
+
+// 3 the problem, Chennai
+{
+  const s = frame("The problem · Chennai",
+    "+6.9 C and 3x: CSE (2024), Decoding the urban heat stress among Indian cities: humidity adds about 6.9 C to Chennai's summer heat index, " +
+    "the highest of the six megacities; days above the 41 C danger mark tripled against 2001-10. " +
+    "36 %: this project, Prayas ESMI voltage monitors around Chennai, April-June 2015-2018, 2,137 monitor-days (outputs/outages/summary.json). " +
+    "670,000: Lok Sabha reply, August 2025: 6,70,425 PMAY-U dwelling units sanctioned in Tamil Nadu since inception.");
+  headline(s, "India's most humid megacity heat, and power cuts on top");
+  const cells = [
+    ["FaTint", "+6.9 °C", "humidity adds to felt heat, the most of India's megacities"],
+    ["FaTemperatureHigh", "3×", "more days above the 41 °C danger mark than in 2001–10"],
+    ["FaBolt", "36 %", "of hot-season days have a power cut (measured)"],
+    ["FaHome", "670,000", "PMAY homes sanctioned in Tamil Nadu, lived in for decades"],
+  ];
+  cells.forEach(([ic, big, cap], i) => {
+    const x = 0.6 + (i % 2) * 6.2, y = 1.95 + Math.floor(i / 2) * 2.15, w = 5.9, h = 1.9;
+    card(s, x, y, w, h, null, GREY);
+    iconCircle(s, OPEN_ICONS[ic], x + 0.95, y + (h - 1.2) / 2, 1.2);
+    text(s, big, { x: x + 1.85, y: y + 0.25, w: w - 2.1, h: 0.8, fontSize: 40, bold: true, color: ORANGE, valign: "middle" });
+    text(s, cap, { x: x + 1.85, y: y + 1.05, w: w - 2.1, h: 0.7, fontSize: 14, italic: true });
+  });
+  source(s, "CSE 2024, urban heat stress in Indian megacities · Prayas ESMI monitors, Apr–Jun 2015–18 (this project) · Lok Sabha, Aug 2025");
+}
+
+// 4 the reason: why nobody solves this yet ------------------------------------------
+{
+  const s = frame("The reason · why nobody checks the home",
+    "Building code: ENS grades the envelope by RETV (heat gain), not indoor safety (CEPT; CSE). " +
+    "PMAY-U: unit cost, area and speed decide the design; no budget for comfort studies (ACEEE 2026). " +
+    "Heat action plans: only Rajkot and Bhubaneswar of 10 reviewed name indoor heat (PLOS Climate review). " +
+    "Power cuts: named as a vulnerability of low-income homes, but no Indian study models indoor heat during outages (quick search, not exhaustive). " +
+    "Simulation: rarely used by architects in daily practice (Soebarto et al. 2015, incl. India).");
+  headline(s, "Everyone holds one piece. Nobody joins them");
+  const I = OPEN_ICONS;
+  const cols = [
+    ["FaBook", "Building code", "counts energy, not safety"],
+    ["FaHome", "PMAY housing", "built fast and cheap"],
+    ["FaSun", "Heat action plans", "advice for outdoors"],
+    ["FaBolt", "Power cuts", "never in the model"],
+    ["FaLaptopCode", "Simulation", "rarely reaches architects"],
+  ];
+  const colW = 12.1 / cols.length, d = 1.35, mid = 0.6 + 12.1 / 2;
+  const line = (x, y, w, h) => s.addShape(pres.ShapeType.line, { x, y, w, h, line: { color: H.accent1, width: 1.5 } });
+  cols.forEach(([ic, name, miss], i) => {
+    const cx = 0.6 + colW * (i + 0.5);
+    s.addShape(pres.ShapeType.ellipse, { x: cx - d / 2, y: 2.05, w: d, h: d, fill: { color: H.lt2 }, line: { color: GREY, width: 0.75 } });
+    s.addImage({ data: I[ic], x: cx - 0.33, y: 2.05 + d / 2 - 0.33, w: 0.66, h: 0.66 });
+    text(s, name, { x: cx - colW / 2, y: 3.55, w: colW, h: 0.4, fontSize: 16, bold: true, align: "center" });
+    text(s, miss, { x: cx - colW / 2, y: 3.95, w: colW, h: 0.35, fontSize: 13, italic: true, color: GREY, align: "center" });
+    line(cx, 4.5, 0, 0.4);
+  });
+  line(0.6 + colW / 2, 4.9, 12.1 - colW, 0);
+  line(mid, 4.9, 0, 0.35);
+  s.addShape(pres.ShapeType.roundRect, { x: mid - 4.6, y: 5.25, w: 9.2, h: 0.95, rectRadius: 0.15, fill: { color: H.accent1 }, line: { type: "none" } });
+  text(s, [{ text: "OASIS  ", options: { bold: true, fontSize: 22 } }, { text: "safe hours of a new flat in a heatwave with a power cut, before it is built", options: { fontSize: 15 } }],
+    { x: mid - 4.4, y: 5.25, w: 8.8, h: 0.95, align: "center", valign: "middle" });
+}
+
+// ---- 5 the idea in one sentence -------------------------------------------
 {
   const s = frame("The idea in one sentence");
   const o = { color: ORANGE, bold: true };
   text(s, [
-    { text: "Architects designing new flats in Chennai", options: o },
-    { text: " cannot tell whether a home will stay safe in a heatwave, so OASIS " },
-    { text: "predicts its safe hours from the plan", options: o },
-    { text: " at design stage, checked against measured homes." },
+    { text: "OASIS tests a new Chennai flat against a real heatwave and power cut " },
+    { text: "while it is still a drawing", options: o },
+    { text: ", and " },
+    { text: "ranks the design changes", options: o },
+    { text: " that keep its residents safe the longest." },
   ], { x: 0.9, y: 1.3, w: 11.5, h: 2.9, fontSize: 32, valign: "middle" });
   const chips = [
     ["PROBLEM", "Homes become dangerous indoors in a heatwave, and nobody checks at design stage"],
     ["USER", "Architects and developers of new flats in Chennai"],
-    ["WHAT I BUILD", "A tool that reads a plan and returns safe hours: indoor heat index below 41 °C"],
+    ["WHAT I BUILD", "Reads a plan, simulates heatwave and power cut, ranks design fixes by safe hours gained"],
   ];
   chips.forEach(([k, v], i) => {
     const x = 0.9 + i * 3.95;
@@ -130,7 +249,7 @@ const hours = [...Array(24).keys()].map(h => String(h).padStart(2, "0"));
   });
 }
 
-// ---- 3 measured evidence ---------------------------------------------------
+// ---- 6 measured evidence ---------------------------------------------------
 {
   const s = frame("The problem, measured · Dhaka homes (no Chennai loggers yet)",
     "Source: Tasgaonkar et al. 2022 loggers, outputs/evidence/model_evening_hourly.csv (check_evening.py).");
@@ -142,7 +261,7 @@ const hours = [...Array(24).keys()].map(h => String(h).padStart(2, "0"));
     x: 0.5, y: 2.0, w: 8.4, h: 4.55, chartColors: [H.accent2, H.accent4], lineSize: 3, lineDataSymbol: "none",
     valAxisMinVal: 26, valAxisMaxVal: 33, valAxisMajorUnit: 1, catAxisLabelFrequency: 4,
     showLegend: true, legendPos: "b", showValAxisTitle: true, valAxisTitle: "Air temperature (°C)",
-    valAxisTitleColor: "BFBFBF", valAxisTitleFontFace: "Poppins", valAxisTitleFontSize: 11,
+    valAxisTitleColor: MUTED, valAxisTitleFontFace: "Poppins", valAxisTitleFontSize: 11,
   }));
   stat(s, 9.2, 2.1, 3.5, 1.95, `${R.measured_peak_hour}:00`, `Indoor peak. Outdoors peaks at ${R.outdoor_peak_hour}:00, three hours earlier`);
   stat(s, 9.2, 4.3, 3.5, 1.95, `${one(R.excess_at_20h_c)} °C`, "Indoors above outdoors at 20:00, when Chennai's evening power cuts fall");
@@ -159,17 +278,21 @@ const hours = [...Array(24).keys()].map(h => String(h).padStart(2, "0"));
     [`Recorded heatwave, 1–7 May 2024 · ${D.weather.recorded.mean_rh_pct} % humidity`, recorded.safe_hours],
   ];
   rows.forEach(([label, safe], i) => {
-    const y = 2.2 + i * 2.0, W = 9.0, x = 0.6, ws = W * safe / 168;
+    const y = 2.05 + i * 1.85, W = 9.0, x = 0.6, ws = W * safe / 168;
     text(s, label, { x, y, w: 9, h: 0.4, fontSize: 16, bold: true });
-    s.addShape(pres.ShapeType.rect, { x, y: y + 0.5, w: ws, h: 0.75, fill: { color: C.accent3 }, line: { type: "none" } });
-    s.addShape(pres.ShapeType.rect, { x: x + ws, y: y + 0.5, w: W - ws, h: 0.75, fill: { color: ORANGE }, line: { type: "none" } });
+    // 168 pixels, one per hour of the week (42 columns x 4 rows), safe hours counted first
+    const cols = 42, cell = W / cols, sq = cell - 0.04;
+    for (let k = 0; k < 168; k++) {
+      const cx = x + Math.floor(k / 4) * cell, cy = y + 0.45 + (k % 4) * cell;
+      s.addShape(pres.ShapeType.rect, { x: cx, y: cy, w: sq, h: sq, fill: { color: k < safe ? C.accent3 : ORANGE }, line: { type: "none" } });
+    }
     text(s, [{ text: `${safe}`, options: { fontSize: 44, bold: true, color: ORANGE } }, { text: "  safe hours", options: { fontSize: 16 } }],
       { x: 9.9, y: y + 0.35, w: 3.2, h: 1.0, valign: "middle" });
   });
   s.addShape(pres.ShapeType.rect, { x: 0.6, y: 6.12, w: 0.25, h: 0.25, fill: { color: C.accent3 }, line: { type: "none" } });
-  text(s, "safe: felt heat below 41 °C", { x: 0.95, y: 6.08, w: 3, h: 0.33, fontSize: 12, italic: true, valign: "middle" });
+  text(s, "safe hour: felt heat below 41 °C", { x: 0.95, y: 6.08, w: 3, h: 0.33, fontSize: 12, italic: true, valign: "middle" });
   s.addShape(pres.ShapeType.rect, { x: 4.0, y: 6.12, w: 0.25, h: 0.25, fill: { color: ORANGE }, line: { type: "none" } });
-  text(s, "in danger, of 168 hours in the week", { x: 4.35, y: 6.08, w: 4, h: 0.33, fontSize: 12, italic: true, valign: "middle" });
+  text(s, "hour in danger · one square = one hour of the week", { x: 4.35, y: 6.08, w: 5.2, h: 0.33, fontSize: 12, italic: true, valign: "middle" });
   text(s, `Same home, same air temperature (${D.weather.typical.mean_temp_c} vs ${D.weather.recorded.mean_temp_c} °C). Station: Meenambakkam.`,
     { x: 0.6, y: 6.6, w: 9.5, h: 0.3, fontSize: 11, italic: true, color: GREY });
   // Second headline: power cuts only as often as measured (Prayas ESMI, Chennai, April-June)
@@ -190,7 +313,7 @@ const hours = [...Array(24).keys()].map(h => String(h).padStart(2, "0"));
     { name: "Outdoors, heat index", labels, values: D.strip_out },
     { name: "41 °C limit", labels, values: D.strip.map(() => 41) },
   ], Object.assign({}, CHART, {
-    x: 0.5, y: 1.95, w: 12.3, h: 4.05, chartColors: [H.accent2, "6E6E6E", "FFFFFF"], lineSize: 2, lineDataSymbol: "none",
+    x: 0.5, y: 1.95, w: 12.3, h: 4.05, chartColors: [H.accent2, FAINT, CREAM], lineSize: 2, lineDataSymbol: "none",
     valAxisMinVal: 36, valAxisMaxVal: 58, valAxisMajorUnit: 4, catAxisLabelFrequency: 24,
     showLegend: true, legendPos: "b",
   }));
@@ -210,7 +333,7 @@ const hours = [...Array(24).keys()].map(h => String(h).padStart(2, "0"));
     { name: "Model", labels: hours, values: R.dhaka_profile.t_sim },
     { name: "Outdoors", labels: hours, values: R.dhaka_profile.t_out },
   ], Object.assign({}, CHART, {
-    x: 0.5, y: 2.0, w: 8.4, h: 4.55, chartColors: [H.accent2, "FFFFFF", "6E6E6E"], lineSize: 3, lineDataSymbol: "none",
+    x: 0.5, y: 2.0, w: 8.4, h: 4.55, chartColors: [H.accent2, CREAM, FAINT], lineSize: 3, lineDataSymbol: "none",
     valAxisMinVal: 26, valAxisMaxVal: 33, valAxisMajorUnit: 1, catAxisLabelFrequency: 4,
     showLegend: true, legendPos: "b",
   }));
@@ -255,8 +378,8 @@ papers.forEach(p => {
 
 // ---- 12-15 what the papers changed in the tool ------------------------------
 const dayHour = h => `${Math.floor((h - 1) / 24) + 1} May, ${String((h - 1) % 24).padStart(2, "0")}:00`;
-const axisTitle = t => ({ showValAxisTitle: true, valAxisTitle: t, valAxisTitleColor: "BFBFBF", valAxisTitleFontFace: "Poppins", valAxisTitleFontSize: 11 });
-const barLabels = { showValue: true, dataLabelPosition: "outEnd", dataLabelColor: "FFFFFF", dataLabelFontSize: 14, dataLabelFontBold: true };
+const axisTitle = t => ({ showValAxisTitle: true, valAxisTitle: t, valAxisTitleColor: MUTED, valAxisTitleFontFace: "Poppins", valAxisTitleFontSize: 11 });
+const barLabels = { showValue: true, dataLabelPosition: "outEnd", dataLabelColor: CREAM, dataLabelFontSize: 14, dataLabelFontBold: true };
 
 // 12 heat dose (Chen)
 {
@@ -270,7 +393,7 @@ const barLabels = { showValue: true, dataLabelPosition: "outEnd", dataLabelColor
     { name: `Elderly limit, ${d.elderly_ch} °C·h`, labels, values: d.running_ch.map(() => d.elderly_ch) },
     { name: `Young adult limit, ${d.young_ch.toLocaleString("en-GB")} °C·h`, labels, values: d.running_ch.map(() => d.young_ch) },
   ], Object.assign({}, CHART, axisTitle("Felt heat above 27 °C, summed (°C·h)"), {
-    x: 0.5, y: 2.0, w: 8.4, h: 4.55, chartColors: [H.accent2, "FFFFFF", "8C8C8C"], lineSize: 3, lineDataSymbol: "none",
+    x: 0.5, y: 2.0, w: 8.4, h: 4.55, chartColors: [H.accent2, CREAM, H.accent4], lineSize: 3, lineDataSymbol: "none",
     valAxisMinVal: 0, valAxisMaxVal: 2800, valAxisMajorUnit: 400, catAxisLabelFrequency: 24,
     showLegend: true, legendPos: "b",
   }));
@@ -358,10 +481,10 @@ const barLabels = { showValue: true, dataLabelPosition: "outEnd", dataLabelColor
     { name: "Middle floor", labels, values: mid },
   ], Object.assign({}, CHART, {
     x: 0.5, y: 1.95, w: 12.3, h: 4.6, barDir: "col", barGapWidthPct: 60, chartColors: [H.accent1, H.accent3],
-    showValue: true, dataLabelPosition: "outEnd", dataLabelColor: "FFFFFF", dataLabelFontSize: 14, dataLabelFontBold: true,
+    showValue: true, dataLabelPosition: "outEnd", dataLabelColor: CREAM, dataLabelFontSize: 14, dataLabelFontBold: true,
     valAxisMinVal: 0, valAxisMaxVal: 140, valAxisMajorUnit: 20, catAxisLabelFontSize: 12,
     showLegend: true, legendPos: "b", showValAxisTitle: true, valAxisTitle: "Safe hours of 168",
-    valAxisTitleColor: "BFBFBF", valAxisTitleFontFace: "Poppins", valAxisTitleFontSize: 11,
+    valAxisTitleColor: MUTED, valAxisTitleFontFace: "Poppins", valAxisTitleFontSize: 11,
   }));
 }
 

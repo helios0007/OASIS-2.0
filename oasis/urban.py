@@ -248,9 +248,12 @@ def free_running(model):
     model.alb_wall_total = HOME_ALBEDO
 
 
-def urban_air(form, tree_cover, grass_cover, epw_out, homes=DEFAULT_HOMES, street_heat=SENS_ANTH_W_M2):
+def urban_air(form, tree_cover, grass_cover, epw_out, homes=DEFAULT_HOMES, street_heat=SENS_ANTH_W_M2,
+              extra_heat_w_m2=None):
     """Run UWG on the airport heatwave file for the spin-up + scored days and write
     epw_out: the airport file with street-canyon temperature and humidity in those days.
+    extra_heat_w_m2: 24 values (hour of the day, W per m2 of site) added to the street heat,
+    e.g. the heat thrown out by the neighbours' AC units (oasis/block.py).
     Returns the mean urban minus airport air temperature for each hour of the day, 1-7 May."""
     from uwg import UWG      # imported here: only the urban tab needs it
 
@@ -267,6 +270,12 @@ def urban_air(form, tree_cover, grass_cover, epw_out, homes=DEFAULT_HOMES, stree
         model.generate()
         if homes == "no_ac":
             free_running(model)
+        if extra_heat_w_m2 is not None:     # UWG scales one street-heat value by an hourly 0-1 schedule
+            # plain floats: UWG checks its temperatures with "is not True", which numpy booleans fail
+            total = [[float(street_heat * f + extra_heat_w_m2[h]) for h, f in enumerate(day)] for day in model.schtraffic]
+            peak = max(max(day) for day in total) or 1.0
+            model.sensanth = float(peak)
+            model.schtraffic = [[v / peak for v in day] for day in total]
         model.simulate()
         model.write_epw()
         urban = (work / "urban.epw").read_text().splitlines()
@@ -372,11 +381,20 @@ def surroundings_for_home():
 
 
 def site():
-    """The saved site, or None (also None if its weather file has been deleted)."""
+    """The site the Home tab uses: the current project's street air (oasis/project.py, site
+    stage, with its own copy of the weather file), else the last site saved here. None if
+    neither exists or its weather file is gone. 'epw_path' is the file to run."""
+    from oasis import project
+    p = project.current()
+    s = (project.get(p, "site") or {}).get("street_air") if p else None
+    path = project.file_of(p, "site", "street_air_epw") if s else None
+    if s and path:
+        return dict(s, epw_path=str(path), project=p["id"])
     if not SITE.exists():
         return None
     s = json.loads(SITE.read_text())
-    return s if (config.OUT / "weather_cases" / s["epw"]).exists() else None
+    path = config.OUT / "weather_cases" / s["epw"]
+    return dict(s, epw_path=str(path)) if path.exists() else None
 
 
 def site_weather():

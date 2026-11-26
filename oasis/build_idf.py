@@ -23,13 +23,13 @@ ZONE = "ZONE ONE"
 # The values below are those, rounded; mortar/screed use plaster's specific heat (840, table 920) and
 # the tile uses burnt brick. Kept as they are so the calibration and sweeps stay consistent:
 # exact table values change safe hours by 0-1 h (baseline 59 -> 58, screed and coba roofs unchanged).
-# AAC is NOT in SP 41 and its source is not confirmed (SP 41 has cellular concrete 704 / 0.188 / 1.05).
-# Tested 0.149-0.24 W/m.K, 642-750 kg/m3: the AAC wall stays at 64 safe hours, so it does not matter here.
+# AAC is not in SP 41; it is from Eco-Niwas Samhita 2018 Table 7 row 9 (CARBSE 2017): 642 / 0.184 / 1240.
+# (Specific heat was 794 until 2026-11-24.) Tested 0.149-0.24 W/m.K, 642-750 kg/m3: little effect.
 MATERIALS = {
     "plaster": (0.015, 0.72, 1760, 840),    # cement plaster
     "brick":   (0.230, 0.81, 1820, 880),    # burnt clay brick
     "brick_115": (0.115, 0.81, 1820, 880),  # half-brick wall
-    "aac":     (0.200, 0.184, 642, 794),    # autoclaved aerated concrete block
+    "aac":     (0.200, 0.184, 642, 1240),    # autoclaved aerated concrete block
     "rcc":     (0.150, 1.58, 2288, 880),    # RCC slab
     "eps":     (0.050, 0.035, 24, 1340),    # EPS insulation
     # Roof finishes (SP 41, see the note above)
@@ -53,10 +53,43 @@ ROOFS = {
     "rcc_150_coba": ["tile", "mortar", "coba", "rcc", "plaster"],
 }
 FLOOR = ["plaster", "rcc"]   # slab shared with the flat below
+GROUND_DEPTH_M = 0.5         # storey 1: the slab sits on the ground at the weather file's 0.5 m ground temperature
+
+
+def on_ground(p):
+    """Storey 1 of the building (the Flat step): the floor touches the ground, not a flat below."""
+    return p.get("storey") == 1
+
+
+def ground_temperatures(epw=config.TMYX_EPW, depth=GROUND_DEPTH_M):
+    """Twelve monthly ground temperatures (°C) at the depth nearest `depth`, from the EPW
+    header (GROUND TEMPERATURES line: count, then per depth: depth, 3 soil fields, 12 months)."""
+    with open(epw, encoding="latin-1") as f:
+        line = next(l for l in f if l.startswith("GROUND TEMPERATURES"))
+    v = line.strip().split(",")[1:]
+    rows, i = [], 1
+    for _ in range(int(v[0])):
+        rows.append((float(v[i]), [float(x) for x in v[i + 4:i + 16]]))
+        i += 16
+    return min(rows, key=lambda r: abs(r[0] - depth))[1]
+
+
+def add_ground(idf, p):
+    """Ground temperatures under the slab, only when the flat is on the ground."""
+    if not on_ground(p):
+        return
+    months = ["January", "February", "March", "April", "May", "June", "July",
+              "August", "September", "October", "November", "December"]
+    g = idf.newidfobject("SITE:GROUNDTEMPERATURE:BUILDINGSURFACE")
+    for m, t in zip(months, ground_temperatures()):
+        setattr(g, f"{m}_Ground_Temperature", t)
 
 # Windows: single clear glass
 GLASS_U = 5.8        # W/m2.K
 GLASS_SHGC = 0.8
+GLASS_VT = 0.88      # visible transmittance of single clear glass (typical 4-6 mm float glass; daylight only)
+DAYLIGHT_POINT_Z = 0.8   # m above the floor: the work plane of the daylight reference point (EN 17037 uses 0.85)
+DAYLIGHT_TARGET_LUX = 300  # EN 17037 target illuminance (also the dimming set-point; the model has no lights to dim)
 
 # Occupants and air. Values marked "calibrated" come from calibration round 4
 # (calibrate_homes.py --airflow afn: 12 measured Dhaka homes, mean RMSE 1.1 C;
@@ -102,8 +135,10 @@ def build_idf(p: dict, out_path: Path) -> Path:
 
     add_settings(idf, p)
     add_constructions(idf, p)
+    add_ground(idf, p)
     add_room(idf, p)
     add_windows(idf, p)
+    add_daylight(idf, p)
     add_neighbours(idf, p)
     add_people(idf, p)
     add_appliances(idf, p)
@@ -137,11 +172,14 @@ def add_settings(idf, p):
     idf.newidfobject("SCHEDULETYPELIMITS", Name="any_number")   # used by all schedules
     # Default: the heatwave week plus spin-up days before it (dropped again
     # by simulate.run). Calibration runs set their own dates.
+    # A user-chosen period (oasis/period.py) gives run_start, run_end and score_from.
+    # The RunPeriod name carries the first scored day: simulate.run drops the rows before it.
     start = p.get("run_start", config.SPINUP_START)
     end = p.get("run_end", config.RUN_END)
+    score_from = p.get("score_from", config.RUN_START if "run_start" not in p else None)
     idf.newidfobject(
         "RUNPERIOD",
-        Name="Heatwave week",
+        Name=f"OASIS score from {score_from[0]:02d}/{score_from[1]:02d}" if score_from else "Run",
         Begin_Month=start[0],
         Begin_Day_of_Month=start[1],
         End_Month=end[0],
@@ -243,10 +281,10 @@ def add_room(idf, p):
     else:
         # Middle floor: a flat above at a similar temperature, no sun on the slab.
         add_surface(idf, "roof", "Ceiling", "ceiling", top, boundary="Adiabatic")
-    # Floor is adiabatic: there is a flat below at a similar temperature.
+    # Floor: adiabatic over a flat below at a similar temperature; on storey 1, on the ground.
     add_surface(idf, "floor", "Floor", "floor",
                 [(0, W, 0), (L, W, 0), (L, 0, 0), (0, 0, 0)],
-                boundary="Adiabatic")
+                boundary="Ground" if on_ground(p) else "Adiabatic")
 
 
 # Neighbouring buildings across a lane (used when p["shaded_walls"] lists
@@ -259,8 +297,10 @@ NEIGHBOUR_EXTRA_M = 5.0    # neighbour extends this far past each wall end
 def add_neighbours(idf, p):
     """A neighbouring building facing each wall in p["shaded_walls"]: a
     vertical shading plane across a lane. It blocks direct sun and part of the
-    sky, as for a flat in a dense street. EnergyPlus shades from both faces."""
+    sky, as for a flat in a dense street. EnergyPlus shades from both faces.
+    p["box_origin"] (x, y) moves the box off (0, 0): a plan's outline (build_layout.py)."""
     L, W, H = p["length_m"], p["width_m"], p["height_m"]
+    x0, y0 = p.get("box_origin", (0.0, 0.0))
     g, e = p.get("neighbour_gap_m", NEIGHBOUR_GAP_M), NEIGHBOUR_EXTRA_M
     top = p.get("height_above_ground_m", 0.0) + H + NEIGHBOUR_RISE_M   # from the ground up
     planes = {
@@ -273,8 +313,8 @@ def add_neighbours(idf, p):
         s = idf.newidfobject("SHADING:BUILDING:DETAILED", Name=f"neighbour_{side}",
                              Number_of_Vertices=4)
         for i, (x, y, z) in enumerate(vertices, start=1):
-            setattr(s, f"Vertex_{i}_Xcoordinate", x)
-            setattr(s, f"Vertex_{i}_Ycoordinate", y)
+            setattr(s, f"Vertex_{i}_Xcoordinate", x + x0)
+            setattr(s, f"Vertex_{i}_Ycoordinate", y + y0)
             setattr(s, f"Vertex_{i}_Zcoordinate", z)
 
     for side in p.get("shaded_walls", ()):
@@ -288,7 +328,10 @@ def add_neighbours(idf, p):
     if not around:
         return
     top_floor = p.get("floor", "top") == "top"
-    floor_z = max(around["building_m"] - H, 0) * (1.0 if top_floor else 0.5)
+    if p.get("storey"):                  # placed by the user (Flat step): storey 1 = ground level
+        floor_z = (p["storey"] - 1) * H
+    else:                                # guessed: top = building height minus one storey, middle = half way
+        floor_z = max(around["building_m"] - H, 0) * (1.0 if top_floor else 0.5)
     for side, facing in FACING.items():
         if side in p.get("shared_walls", ()) or side in p.get("shaded_walls", ()):
             continue
@@ -364,6 +407,7 @@ def add_windows(idf, p):
         Name="single_glass",
         UFactor=GLASS_U,
         Solar_Heat_Gain_Coefficient=GLASS_SHGC,
+        Visible_Transmittance=GLASS_VT,
     )
     add_construction(idf, "window", ["single_glass"])
 
@@ -403,6 +447,35 @@ def add_day_schedule(idf, name, steps):
     fields = ["Through: 12/31", "For: AllDays"]
     for until_hour, value in steps:
         fields += [f"Until: {until_hour:02d}:00", value]
+    for i, field in enumerate(fields, start=1):
+        setattr(s, f"Field_{i}", field)
+
+
+def run_days(p):
+    """The calendar days of the run, spin-up included, as (month, day) in order."""
+    from datetime import date, timedelta
+    (m0, d0), (m1, d1) = p.get("run_start", config.SPINUP_START), p.get("run_end", config.RUN_END)
+    day, last, out = date(2023, m0, d0), date(2023, m1, d1), []   # 2023: any non-leap year (TMYx has no 29 Feb)
+    while day <= last:
+        out.append((day.month, day.day))
+        day += timedelta(days=1)
+    return out
+
+
+def add_dated_schedule(idf, name, p, hourly):
+    """A schedule that changes day by day: hourly = one value per hour of the run (run_days(p) x 24,
+    spin-up first). Days before the run take the first day's values, days after it the last day's."""
+    days = run_days(p)
+    if len(hourly) != len(days) * 24:
+        raise ValueError(f"{name}: {len(hourly)} hourly values for {len(days)} run days")
+    s = idf.newidfobject("SCHEDULE:COMPACT", Name=name, Schedule_Type_Limits_Name="any_number")
+    fields = []
+    for k, (m, d) in enumerate(days):
+        fields += [f"Through: {'12/31' if k == len(days) - 1 else f'{m:02d}/{d:02d}'}", "For: AllDays"]
+        day = list(hourly[k * 24:(k + 1) * 24])
+        for h in range(24):
+            if h == 23 or day[h + 1] != day[h]:
+                fields += [f"Until: {h + 1:02d}:00", float(day[h])]
     for i, field in enumerate(fields, start=1):
         setattr(s, f"Field_{i}", field)
 
@@ -558,6 +631,20 @@ def add_airflow_network(idf, p):
         add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", f"wall_{side}", f"leak_{side}", "", 1.0)
 
 
+def add_daylight(idf, p):
+    """A daylight reference point at the centre of the room (EnergyPlus split-flux method).
+    The model has no Lights object, so the dimming control changes nothing thermally: it is
+    only there because EnergyPlus reports daylight through it."""
+    if not window_sizes(p):
+        return
+    add_obj(idf, "DAYLIGHTING:REFERENCEPOINT", "daylight_centre", ZONE,
+            p["length_m"] / 2, p["width_m"] / 2, DAYLIGHT_POINT_Z)
+    values = ("daylight", ZONE, "SplitFlux", "", "Continuous", 0.3, 0.2, 1, 1.0,
+              "daylight_centre", 0, 22, "", "daylight_centre", 1.0, DAYLIGHT_TARGET_LUX)
+    obj = add_obj(idf, "DAYLIGHTING:CONTROLS", *values)
+    obj.obj = obj.obj[:len(values) + 1]        # eppy pads nine empty reference-point groups; EnergyPlus rejects them
+
+
 def add_outputs(idf):
     """Hourly outputs used by metrics.py."""
     for variable in ("Zone Mean Air Temperature",
@@ -568,7 +655,8 @@ def add_outputs(idf):
                      "Zone Ventilation Current Density Air Change Rate",
                      "Zone Infiltration Current Density Air Change Rate",
                      "AFN Zone Ventilation Air Change Rate",
-                     "AFN Zone Infiltration Air Change Rate"):
+                     "AFN Zone Infiltration Air Change Rate",
+                     "Daylighting Reference Point 1 Illuminance"):
         idf.newidfobject(
             "OUTPUT:VARIABLE",
             Key_Value="*",

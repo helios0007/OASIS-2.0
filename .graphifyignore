@@ -1,0 +1,12 @@
+# Graphify code-only trial: index our own code, skip data, results and copied code
+.venv/
+outputs/
+data/
+docs/
+reports/
+research_notes/
+frontend/px/
+frontend/px_viewer.js
+frontend/px_viewer.css
+carto_key.txt
+graphify-out/

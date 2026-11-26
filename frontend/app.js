@@ -12,14 +12,14 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const clamp01 = x => Math.max(0, Math.min(1, x));
 const pad = n => String(n).padStart(2, "0");
-const HOURS = 168;
+let HOURS = 168;           // hours in the tested period; set from each result (oasis/period.py)
 const TOP_CHANGES = 6;   // changes shown before "Show all"
 
 // Which control each design choice uses, and which panel section holds it
 const ORIENTATION = { key: "orientation_deg", title: "Windows face",
   options: [{ value: 0, label: "North & South" }, { value: 90, label: "East & West" }] };
 const SECTIONS = {
-  "ctl-geometry": [["floor", "seg"], ["orientation_deg", "seg"]],
+  "ctl-geometry": [["orientation_deg", "seg"]],          // the floor level is set by the storey (steps.js)
   "ctl-envelope": [["wall", "select"], ["roof", "select"], ["roof_solar_absorptance", "swatch"], ["shading_depth_m", "seg"]],
   "ctl-use": [["night_vent", "switch"], ["occupants", "seg"]],
 };
@@ -70,7 +70,18 @@ const weatherChoice = () => ({ key: "weather", title: "Outdoor air",
 const choice = key => key === ORIENTATION.key ? ORIENTATION : key === "weather" ? weatherChoice() : OPT.choices.find(c => c.key === key);
 const labelOf = (key, value) => (choice(key)?.options.find(o => o.value === value) || {}).label ?? String(value);
 const isCut = h => !!result?.cut?.[h];
-const dayName = d => `${OPT.scenario.first_day + d} ${OPT.scenario.month}`;
+// The first scored day of the result (or of the chosen period before any run)
+const firstDay = () => new Date((result?.scenario?.period?.start || state.period?.start || OPT.scenario.period.default.start) + "T00:00:00");
+const dayDate = d => { const t = firstDay(); t.setDate(t.getDate() + d); return t; };
+const dayName = d => dayDate(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+const dayNum = d => dayDate(d).getDate();
+window.OASIS_DAY = dayName;          // the 3D view's clock (viewer3d.js)
+// The period as words: "1 May–7 May 2024, recorded"
+function periodText(pr = state.period) {
+  pr = pr || OPT.scenario.period.default;
+  const f = x => new Date(x + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return `${f(pr.start)}–${f(pr.end)}${pr.source === "typical" ? ", typical year" : " " + pr.start.slice(0, 4) + ", recorded"}`;
+}
 const hourName = h => `${dayName(Math.floor(h / 24))} · ${pad(h % 24)}:00`;
 const signed = n => (n > 0 ? "+" : "") + n;
 const cutLabel = (start, len = 1) => start === null || start === undefined ? "no power cut"
@@ -210,10 +221,26 @@ function outageHint() {
   return text ? `<p class="hint sm muted" style="margin-top:6px;line-height:1.45"><span class="tagline measured">Measured</span>${esc(text)} A cut every evening is the stress case.</p>` : "";
 }
 
-function buildForm() {
-  for (const [id, controls] of Object.entries(SECTIONS)) $(id).innerHTML = controls.map(controlHtml).join("");
+// The scenario block on its own, so the Climate tab can refresh it when it adds weather
+// (future 2030 / 2050, an uploaded file) without binding the form's listeners twice.
+function renderScenario() {
+  const site = OPT.site;
+  const nb = site?.shading ? `<div class="control switch-row">
+      <span class="control-label">Neighbour shading<small>${esc(site.name)}, from the Neighbourhood zone</small></span>
+      <span class="switch"><input type="checkbox" name="neighbours" aria-label="Neighbour shading" ${state.neighbours !== false ? "checked" : ""}><span></span></span></div>` : "";
+  const P = OPT.scenario.period, pr = state.period || P.default;
   $("ctl-scenario").innerHTML = `
-    ${controlHtml(["weather", "seg"])}
+    <label class="control"><span class="control-label">Period tested</span>
+      <select class="select" id="period-preset"><option value="">Your own dates</option>${PERIOD_PRESETS.map(([l], i) =>
+        `<option value="${i}">${esc(l)}</option>`).join("")}</select></label>
+    <div class="control" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+      <select class="select" id="period-source" aria-label="Weather of the period" style="grid-column:1 / -1">${P.sources.map(x =>
+        `<option value="${x.key}">${esc(x.label)}</option>`).join("")}</select>
+      <input class="select" type="date" id="period-start" aria-label="First day">
+      <input class="select" type="date" id="period-end" aria-label="Last day">
+    </div>
+    <p class="hint sm muted" id="period-hint" style="margin:-4px 0 12px;line-height:1.45"></p>
+    ${controlHtml(["weather", "select"])}${nb}
     <p class="hint sm muted" id="weather-hint" style="margin:-4px 0 12px;line-height:1.45"></p>
     <label class="control"><span class="control-label">Power cut (fans off)</span>
       <select class="select" id="cut_start_hour">${cutOptionsHtml()}</select></label>
@@ -221,13 +248,39 @@ function buildForm() {
       <select class="select" id="cut_length_h">${OPT.scenario.cut_lengths.map(c =>
         `<option value="${c.hours}">${esc(c.label)} · ${esc(c.note)}</option>`).join("")}</select></label>
     ${outageHint()}
-    <p class="hint sm muted" style="margin-top:6px;line-height:1.45">Recorded heatwave, ${OPT.scenario.first_day}–${OPT.scenario.last_day} ${OPT.scenario.month} 2024, after ${OPT.scenario.spinup_days} warm-up days.</p>`;
+    <p class="hint sm muted" style="margin-top:6px;line-height:1.45">Every run starts ${OPT.scenario.spinup_days} warm-up days before the first day tested.</p>`;
+}
+
+// Quick choices for the period (typical year: the year 2001 is a placeholder, only month and day count)
+const PERIOD_PRESETS = [["Heatwave, 1–7 May 2024", { source: "recorded", start: "2024-05-01", end: "2024-05-07" }],
+  ["Typical hot week, 10–16 May", { source: "typical", start: "2001-05-10", end: "2001-05-16" }],
+  ["Hot season 2024, April–June", { source: "recorded", start: "2024-04-01", end: "2024-06-30" }],
+  ["Typical hot season, April–June", { source: "typical", start: "2001-04-01", end: "2001-06-30" }]];
+
+// Read the period controls into state.period
+function readPeriod(t) {
+  if (t.id === "period-preset") {
+    if (t.value !== "") state.period = { ...PERIOD_PRESETS[+t.value][1] };
+    return;
+  }
+  const source = $("period-source").value;
+  let start = $("period-start").value, end = $("period-end").value;
+  if (!start || !end) return;
+  if (source === "typical") { start = "2001" + start.slice(4); end = "2001" + end.slice(4); }
+  else if (start.startsWith("2001")) { start = "2024" + start.slice(4); end = "2024" + end.slice(4); }   // typical -> recorded: a real year
+  state.period = { source, start, end };
+}
+
+function buildForm() {
+  for (const [id, controls] of Object.entries(SECTIONS)) $(id).innerHTML = controls.map(controlHtml).join("");
+  renderScenario();
 
   $("form").addEventListener("change", e => {
     const t = e.target, key = t.name;
-    if (t.id === "cut_start_hour") state.cut_start_hour = t.value === "" ? null : +t.value;
+    if (t.id.startsWith("period-")) readPeriod(t);
+    else if (t.id === "cut_start_hour") state.cut_start_hour = t.value === "" ? null : +t.value;
     else if (t.id === "cut_length_h") state.cut_length_h = +t.value;
-    else if (t.id === "party") return;
+    else if (t.id === "party" || t.closest("#ctl-flat")) return;     // the Flat section has its own handler (steps.js)
     else if (key && t.type === "radio") state[key] = choice(key).options[+t.value].value;
     else if (key && t.type === "checkbox") state[key] = t.checked;
     else if (key && t.tagName === "SELECT") state[key] = choice(key).options[+t.value].value;
@@ -264,6 +317,21 @@ function syncForm() {
   $("cut_start_hour").value = state.cut_start_hour === null ? "" : String(state.cut_start_hour);
   $("cut_length_h").value = String(state.cut_length_h);
   $("cut_length_h").disabled = state.cut_start_hour === null;
+  const pr = state.period || OPT.scenario.period.default, P = OPT.scenario.period;
+  const src = P.sources.find(x => x.key === pr.source);
+  $("period-source").value = pr.source;
+  $("period-start").value = pr.start; $("period-end").value = pr.end;
+  for (const id of ["period-start", "period-end"]) {      // recorded: the station's record; typical: one year
+    $(id).min = pr.source === "typical" ? "2001-01-01" : P.first_recorded;
+    $(id).max = pr.source === "typical" ? "2001-12-31" : (P.last_recorded || "");
+  }
+  const i = PERIOD_PRESETS.findIndex(([, v]) => v.source === pr.source && v.start === pr.start && v.end === pr.end);
+  $("period-preset").value = i < 0 ? "" : String(i);
+  const nd = Math.round((new Date(pr.end) - new Date(pr.start)) / 864e5) + 1;
+  $("period-hint").innerHTML = `<span class="tagline ${src.source.toLowerCase()}">${esc(src.source)}</span>${nd} days (${nd * 24} h). ${esc(src.note)}`
+    + (pr.source === "typical" ? " The year shown is not used." : "")
+    + (nd > P.max_days ? ` <b>At most ${P.max_days} days can be run.</b>` : "")
+    + (nd > 14 ? " Long periods take longer to run." : "");
   const w = weatherOf(state.weather);
   $("weather-hint").innerHTML = `<span class="tagline ${w.source.toLowerCase()}">${esc(w.source)}</span>${esc(w.note)}`;
 
@@ -290,13 +358,14 @@ function syncForm() {
   $("doc-name").textContent = model
     ? `${model.report.file}${model.plan_id ? ` · ${model.report.rooms} rooms` : " · single room"}`
     : `Single room · ${state.length_m.toFixed(1)} × ${state.width_m.toFixed(1)} × ${state.height_m.toFixed(1)} m`;
-  $("scenario").textContent = `${OPT.scenario.city} · ${OPT.scenario.first_day}–${OPT.scenario.last_day} ${OPT.scenario.month} 2024 · ${w.label.toLowerCase()} air · ${cutLabel(state.cut_start_hour, state.cut_length_h)}`;
+  $("scenario").textContent = `${OPT.scenario.city} · ${periodText()} · ${w.label.toLowerCase()} air · ${cutLabel(state.cut_start_hour, state.cut_length_h)}`;
 
   const stale = result && JSON.stringify(payload()) !== ranFor;
   $("run").classList.toggle("stale", !!stale);
   refreshEstimate(!!stale);
   if (!$("run").disabled) $("run-text").textContent = stale ? "Update results" : "Run simulation";
   $("undo").disabled = trail.length < 2 || $("run").disabled;
+  if (typeof renderContext === "function") renderContext();
 }
 
 // Instant surrogate estimate for a design that has not been simulated yet
@@ -321,10 +390,12 @@ function refreshEstimate(stale) {
 
 function payload() {
   const keys = ["length_m", "width_m", "height_m", "orientation_deg", "floor", "wall", "roof",
-    "roof_solar_absorptance", "wwr", "shading_depth_m", "night_vent", "occupants", "weather", "cut_start_hour", "cut_length_h"];
+    "roof_solar_absorptance", "wwr", "shading_depth_m", "night_vent", "occupants", "weather", "cut_start_hour", "cut_length_h", "neighbours", "period"];
   const p = Object.fromEntries(keys.map(k => [k, state[k]]));
   if (model) Object.assign(p, model.geometry);   // dims, orientation and glass per wall
   if (model?.plan_id) { p.plan_id = model.plan_id; if (model.party) p.party_walls = model.party; }
+  if (state.storey) p.storey = state.storey;                         // the Flat step (steps.js)
+  if (!model?.plan_id && state.shared_walls?.length) p.shared_walls = state.shared_walls;
   p.agents = roster;
   return p;
 }
@@ -432,15 +503,20 @@ function setModel(data, quiet) {
     <div class="model-head"><span>${esc(r.file)}</span><button type="button" class="link" id="unload">Remove</button></div>
     <span class="muted">${esc(r.size)}</span>
     <span class="muted">Glass: ${esc(glass)} (${r.window_to_wall_pct} % of walls)</span>
+    ${data.unit && block ? `<span class="muted">Flat ${esc(data.unit.id)} of ${block.units.length}, ${esc(data.unit.position)}: ${data.unit.shared.length
+      ? `walls shared with ${esc([...new Set(data.unit.shared.map(s => s.with))].join(" and "))} (${esc(data.unit.shared.map(s => `${s.room.replace(/_/g, " ")} ${s.wall}`).join(", "))})`
+      : "no walls shared"}. Click another flat to switch.</span>${blockPlanHtml(block, data.unit.id)}` : ""}
     ${data.plan_id ? `<span class="muted">Simulated room by room (one zone per room, AirflowNetwork)</span>
     <label class="control"><span class="control-label">Shared walls</span>
       <select class="select" id="party">
-        <option value="">As drawn (none marked = all face outside)</option>
+        <option value="">${data.unit ? "From the block (walls next to other flats)" : "As drawn (none marked = all face outside)"}</option>
         <option value="windowless">Every wall without a window is shared</option>
       </select></label>` : ""}
     ${(r.warnings || []).map(w => `<span class="warn">${esc(w)}</span>`).join("")}`;
   $("model").hidden = false;
-  $("unload").onclick = () => { clearModel(); pendingLabel = "Back to the single room"; syncForm(); simulate(); };
+  $("unload").onclick = () => { block = null; clearModel(); pendingLabel = "Back to the single room"; syncForm(); simulate(); };
+  if (data.unit && block) bindBlockPlan(block);
+  else block = null;
   if (data.plan_id) {
     $("party").value = data.party || "";
     $("party").onchange = e => { model = { ...model, party: e.target.value || null }; syncForm(); };
@@ -455,8 +531,65 @@ function setModel(data, quiet) {
 function clearModel() { model = null; $("model").hidden = true; }
 
 async function loadRhino(promise) {
-  try { setModel(await promise); }
-  catch (err) { toast("Could not read the model", { type: "error", detail: err.message, duration: 6000 }); }
+  try {
+    const data = await promise;
+    if (data.block) return showBlock(data.block);
+    setModel(data);
+  } catch (err) { toast("Could not read the model", { type: "error", detail: err.message, duration: 6000 }); }
+}
+
+// A block file (a whole floor, several flats): draw the floor, the user picks the flat
+let block = null;
+function blockPlanHtml(b, chosen) {
+  const pts = b.units.flatMap(u => u.outline);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs) - 0.5, x1 = Math.max(...xs) + 0.5, y0 = Math.min(...ys) - 0.5, y1 = Math.max(...ys) + 0.5;
+  const shapes = b.units.map(u => {
+    const poly = u.outline.map(([x, y]) => `${(x - x0).toFixed(2)},${(y1 - y).toFixed(2)}`).join(" ");
+    const cx = u.outline.reduce((s, p) => s + p[0], 0) / u.outline.length - x0;
+    const tip = `${u.id}: ${u.position}, ${u.floor_area_m2} m² of rooms${u.next_to.length ? `, shares walls with ${u.next_to.join(" and ")}` : ""}`;
+    return `<g class="unit-shape${u.id === chosen ? " on" : ""}" data-unit="${esc(u.id)}" tabindex="0" role="button" aria-label="${esc(tip)}">
+      <title>${esc(tip)}</title><polygon points="${poly}"/>
+      <text x="${cx.toFixed(2)}" y="${((y1 - y0) / 2).toFixed(2)}">${esc(u.id)}</text></g>`;
+  }).join("");
+  return `<svg class="block-pick" viewBox="0 0 ${(x1 - x0).toFixed(2)} ${(y1 - y0).toFixed(2)}" aria-label="Floor plan: pick a flat">${shapes}</svg>`;
+}
+function bindBlockPlan(b) {
+  $("model").querySelectorAll(".unit-shape").forEach(g => {
+    const go = () => pickUnit(b, g.dataset.unit);
+    g.addEventListener("click", go);
+    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  });
+}
+function showBlock(b) {
+  block = b;
+  model = null;
+  $("model").innerHTML = `
+    <div class="model-head"><span>${esc(b.file)}</span><button type="button" class="link" id="unload">Remove</button></div>
+    <span class="muted">A whole floor with ${b.units.length} flats. Pick the flat to assess: click it on the plan or choose it below.</span>
+    ${blockPlanHtml(b, null)}
+    <label class="control"><span class="control-label">Flat</span>
+      <select class="select" id="unit-pick"><option value="">Choose a flat…</option>
+        ${b.units.map(u => `<option value="${esc(u.id)}">${esc(u.id)} · ${esc(u.position)}${u.next_to.length ? ` · next to ${esc(u.next_to.join(", "))}` : ""}</option>`).join("")}
+      </select></label>`;
+  $("model").hidden = false;
+  $("unload").onclick = () => { block = null; clearModel(); };
+  $("unit-pick").onchange = e => { if (e.target.value) pickUnit(b, e.target.value); };
+  bindBlockPlan(b);
+  toast(`${b.file}: ${b.units.length} flats`, { type: "success", detail: "Pick the flat to assess." });
+}
+async function pickUnit(b, unit) {
+  try {
+    const data = await api("/api/rhino/unit", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ block_id: b.id, unit, file: b.file }) });
+    if (data.unit?.storeys && typeof flat !== "undefined") {     // the block's storeys go to the Flat step
+      flat.storeys = data.unit.storeys;
+      flat.from.storeys = "plan";
+      setStorey(Math.min(state.storey || flat.storeys, flat.storeys), state.storey ? flat.from.storey : "assumed");
+    }
+    setModel(data);
+    if (typeof renderFlat === "function") renderFlat();
+  } catch (err) { toast(`Could not use flat ${unit}`, { type: "error", detail: err.message, duration: 6000 }); }
 }
 function upload(file) {
   const form = new FormData();
@@ -482,7 +615,7 @@ function bindRhino() {
   document.addEventListener("click", close);
   document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
   api("/api/samples").then(list => {
-    menu.innerHTML = `<button type="button" data-sample="">Single room (default)</button>` + list.map(s =>
+    menu.innerHTML = `<button type="button" data-sample="">Single test room</button>` + list.map(s =>
       `<button type="button" data-sample="${esc(s.id)}">${esc(s.name)}</button>`).join("");
     menu.querySelectorAll("[data-sample]").forEach(b => b.addEventListener("click", () => {
       if (b.dataset.sample) return loadRhino(api(`/api/rhino/sample?name=${encodeURIComponent(b.dataset.sample)}`, { method: "POST" }));
@@ -518,6 +651,7 @@ async function simulate() {
     if (no !== requestNo) return;
     result = res;
     ranFor = text;
+    if (typeof stepRan === "function") stepRan(res, text);       // steps.js: the step's own result
     if (preview) preview = res.changes.find(c => c.parameter === preview.parameter && c.value === preview.value) || null;
     const label = pendingLabel || (trail.length ? "Edited inputs" : "Starting design");
     trail.push({ label, safe: res.summary.safe_hours, snapshot: { state: { ...state }, model, roster: JSON.stringify(roster) } });
@@ -527,7 +661,7 @@ async function simulate() {
     status("Ready", "ok");
     $("sb-time").textContent = `last run ${secs} s`;
     const d = before === undefined ? null : res.summary.safe_hours - before;
-    if (toasts.has("sim")) toast(`${res.summary.safe_hours} of 168 hours safe`, {
+    if (toasts.has("sim")) toast(`${res.summary.safe_hours} of ${res.summary.hours_total} hours safe`, {
       id: "sim", type: "success",
       detail: (d === null ? label : `${label} · ${signed(d)} h`) + ` · ${secs} s`,
       action: trail.length > 1 ? { label: "Undo", onClick: undo } : null,
@@ -607,9 +741,12 @@ function pickHour() {
 function render() {
   $("loading").hidden = true;
   const p = JSON.parse(ranFor);
-  const key = JSON.stringify([p.plan_id || "box", p.weather, p.cut_start_hour, p.cut_length_h]);
+  HOURS = result.heat_index.length;                 // the tested period (7 days by default)
+  if (hour >= HOURS) hour = 0;
+  const key = JSON.stringify([p.plan_id || "box", p.weather, p.cut_start_hour, p.cut_length_h, p.period]);
   const fresh = key !== hourFor;                    // a new model or scenario: jump to its critical hour
   if (fresh) { hour = pickHour(); hourFor = key; }
+  if (typeof flat !== "undefined") result.unit.context = { ...(result.unit.context || {}), storeys: flat.storeys };   // steps.js
   const draw = () => window.OASIS3D.show(result.unit, { keepView: true, hour });
   if (window.OASIS3D) draw(); else window.addEventListener("oasis3d-ready", draw, { once: true });
 
@@ -628,6 +765,8 @@ function render() {
   renderCompare();
   renderCheck();
   renderBasis();
+  if (typeof renderSun === "function") renderSun();
+  if (typeof renderDiagrams === "function") renderDiagrams();
   renderStrip();
   renderChart();
   setTab(tab);
@@ -646,6 +785,7 @@ function cellColour(hi) {
 function renderScore() {
   const s = result.summary, lim = limit();
   $("score").textContent = s.safe_hours;
+  $("score-of").textContent = `/ ${s.hours_total} h safe`;
   // Model error band: the same run scored with the room warmer and cooler by the home-to-home error
   const band = $("score-range"), err = OPT.scenario.temp_error_c;
   band.hidden = s.safe_hours_low === undefined;
@@ -838,15 +978,16 @@ function renderCompare() {
 // ----- Week grid (Summary) -------------------------------------------------
 function renderWeek() {
   const week = $("week");
-  if (!week.dataset.built) {
+  const built = `${HOURS}@${firstDay().toDateString()}`;      // rebuilt when the period changes
+  if (week.dataset.built !== built) {
     let html = `<span></span>`;
     for (let h = 0; h < 24; h++) html += `<span class="hr">${pad(h)}</span>`;
-    for (let d = 0; d < 7; d++) {
+    for (let d = 0; d < Math.ceil(HOURS / 24); d++) {
       html += `<span class="day">${dayName(d)}</span>`;
       for (let h = 0; h < 24; h++) html += `<span class="cell" data-h="${d * 24 + h}"></span>`;
     }
     week.innerHTML = html;
-    week.dataset.built = "1";
+    week.dataset.built = built;
     const pick = e => { if (e.target.dataset.h && (e.type === "click" || e.buttons === 1)) setHour(+e.target.dataset.h); };
     week.addEventListener("click", pick);
     week.addEventListener("mouseover", pick);
@@ -895,10 +1036,13 @@ function weekFrame(W, H, L, R, T, B, lo, top) {
   let g = "";
   const cw = (W - L - R) / HOURS;
   for (let h = 0; h < HOURS; h++) if (isCut(h)) g += `<rect class="cutband" x="${x(h) - cw / 2}" y="${T}" width="${Math.max(cw, 1.5)}" height="${H - T - B}"/>`;
-  for (let d = 0; d < 7; d++) {
-    const xd = L + d * 24 / HOURS * (W - L - R);
-    g += `<line class="grid" x1="${xd}" x2="${xd}" y1="${T}" y2="${H - B}"/>`;
-    g += `<text x="${xd + 4}" y="${H - 6}">${W - L - R > 420 ? dayName(d) : OPT.scenario.first_day + d}</text>`;
+  // One line a day; a label every day for a week, fewer for longer periods (about 60 px apart)
+  const nDays = Math.ceil(HOURS / 24), dayW = (W - L - R) / nDays;
+  const every = Math.max(1, Math.ceil(60 / dayW));
+  for (let d = 0; d < nDays; d++) {
+    const xd = L + d * dayW;
+    if (dayW >= 6 || d % every === 0) g += `<line class="grid" x1="${xd}" x2="${xd}" y1="${T}" y2="${H - B}"/>`;
+    if (d % every === 0) g += `<text x="${xd + 4}" y="${H - 6}">${dayW > 60 || every > 1 ? dayName(d) : dayNum(d)}</text>`;
   }
   return { x, y, path, g };
 }
@@ -973,6 +1117,7 @@ function setHour(h) {
   }
   if (tab === "people") renderAgentCards(h);
   window.OASIS3D?.setHour(h);
+  if (typeof renderDiagrams === "function") renderDiagrams();
 }
 
 function togglePlay() {
@@ -998,7 +1143,7 @@ function selectAgent(i, fromViewer) {
 function renderCheck() {
   const c = result.check;
   if (!c) { $("check").textContent = "No adults in the household, so the body check did not run."; return; }
-  $("check").innerHTML = `Everyone modelled stays below ${c.core_limit_c.toFixed(1)} °C core in <b>${c.household_safe_hours}</b> of 168 h.
+  $("check").innerHTML = `Everyone modelled stays below ${c.core_limit_c.toFixed(1)} °C core in <b>${c.household_safe_hours}</b> of ${HOURS} h.
     The body model agrees with the heat index in ${c.hours_agree} h; in ${c.hi_safe_but_body_over_limit} h the heat index says safe while someone
     is over the limit (most affected: ${esc(c.most_affected)}).`;
 }
@@ -1070,7 +1215,7 @@ function renderBasis() {
     <div class="val">${val}</div><div class="src">${src}</div></div>`;
   const ph = OPT.physics, wall = ph.walls[p.wall], roof = ph.roofs[p.roof];
   const rows = [
-    row("Outdoor weather", w.source, `${esc(w.label)} air · ${sc.first_day}–${sc.last_day} ${sc.month} 2024`,
+    row("Outdoor weather", w.source, `${esc(w.label)} air · ${esc(result.scenario.period_label || periodText())}`,
       esc(w.note) + (hw ? ` Week mean outdoor heat index ${hw.week_stats.mean_heat_index_c} °C (typical-year file: ${hw.typical_year_week.mean_heat_index_c} °C). ${hw.hours_from_station}/${hw.hours_needed} hours from the station; sunlight from ERA5.` : "")),
     row("Building physics", "Calibrated", cal ? `Internal mass ${cal.adopted.internal_mass_m2} m², appliances ${cal.adopted.appliances_peak_w} W, AirflowNetwork` : "Calibrated defaults",
       cal ? `Fitted on ${cal.homes} monitored Dhaka homes: hourly error ${cal.adopted_scores.fit_rmse} °C (check period ${cal.adopted_scores.check_rmse} °C). Checked on Delhi homes without refitting.` : ""),
@@ -1113,6 +1258,15 @@ function bindTimeline() {
   $("step-fwd").addEventListener("click", () => setHour((hour + 1) % HOURS));
   $("show-all").addEventListener("click", () => { showAll = !showAll; renderChanges(); });
   $("undo").addEventListener("click", undo);
+  // A flat clicked in the 3D block: that flat on that storey becomes the model, and it runs
+  window.addEventListener("oasis3d-pick-flat", async e => {
+    const { unit, storey } = e.detail;
+    if (!block) return;
+    if (typeof setStorey === "function") setStorey(storey, "you");
+    pendingLabel = `${unit}, storey ${storey}`;
+    if (model?.unit?.id === unit) { syncForm(); if (typeof renderFlat === "function") renderFlat(); simulate(); }
+    else await pickUnit(block, unit);
+  });
   window.addEventListener("oasis3d-focus", e => {
     const i = (result?.agents || []).findIndex(a => a.id === e.detail);
     if (i >= 0 && result.agents[i].modelled) selectAgent(i, true);
@@ -1158,11 +1312,11 @@ async function start() {
     return;
   }
   const sc = OPT.scenario;
-  $("intro-scenario").textContent = `${sc.city} · ${sc.first_day}–${sc.last_day} ${sc.month} 2024 recorded heatwave · power cut ${pad(sc.cut_start_hour)}:00–${pad(sc.cut_end_hour)}:00`;
+  $("intro-scenario").textContent = `${sc.city} · ${periodText(sc.period.default)} heatwave · power cut ${pad(sc.cut_start_hour)}:00–${pad(sc.cut_end_hour)}:00`;
   const cal = OPT.calibration;
   $("sb-cal").textContent = cal ? `Calibrated on ${cal.homes} monitored homes · error ${cal.adopted_scores.fit_rmse} °C` : "";
 
-  state = { ...OPT.baseline };
+  state = { ...OPT.baseline, period: { ...OPT.scenario.period.default } };
   roster = JSON.parse(JSON.stringify(OPT.default_agents || []));
   buildForm();
   bindHousehold();
@@ -1173,7 +1327,23 @@ async function start() {
   $("run").addEventListener("click", simulate);
   syncForm();
   status("Ready", "ok");
-  simulate();                 // the baseline runs while the intro is showing
+  openDefaultFlat();          // runs while the intro is showing
+}
+
+// The tool opens on the study block: Sengulam Colony (TNUHDB, G+3), flat U3 in the middle of the row,
+// on the top storey. Without the block file it falls back to the single test room.
+const DEFAULT_BLOCK = "sengulam_block", DEFAULT_UNIT = "U3";
+async function openDefaultFlat() {
+  try {
+    const data = await api(`/api/rhino/sample?name=${DEFAULT_BLOCK}`, { method: "POST" });
+    if (!data.block) throw new Error("not a block file");
+    showBlockQuiet(data.block);
+    await pickUnit(data.block, DEFAULT_UNIT);
+  } catch (_) { simulate(); }
+}
+function showBlockQuiet(b) {                     // showBlock without the "pick a flat" toast
+  const t = window.toast; window.toast = () => {};
+  try { showBlock(b); } finally { window.toast = t; }
 }
 
 start();

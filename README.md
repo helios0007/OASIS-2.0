@@ -133,9 +133,6 @@ the glass area per wall (`oasis/from_rhino.py`), locks the geometry inputs, and 
 | `POST /api/rhino/sample` | load `data/rhino/sample_flat.3dm` |
 | `POST /api/assess` | building parameters → summary, 168 h series, ranked changes |
 
-The previous "workbench" UI (3D twin, psychrometric chart, matrix modal) is kept in
-`frontend/legacy/` for reference. It is not served.
-
 ---
 
 ## Other interfaces
@@ -173,7 +170,7 @@ Checks: `python test_run.py` (EnergyPlus smoke test) and `python check_baseline.
 config.py            paths, run period, power-cut hours
 oasis/               model builder, simulation runner, metrics, assessment, Rhino reader, labels
 backend/main.py      FastAPI server
-frontend/            web tool (index.html, style.css, app.js); legacy/ = previous UI
+frontend/            web tool (index.html, style.css, app.js)
 tool/template.html   template for the static HTML tool
 data/                weather, Rhino sample, measured logger data
 outputs/             generated, safe to delete and regenerate
