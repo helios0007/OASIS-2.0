@@ -23,6 +23,7 @@ import base64
 import hashlib
 import json
 import math
+import os
 import subprocess
 import time
 from pathlib import Path
@@ -144,11 +145,14 @@ def run(lat, lon, radius_m, zone, epw, label):
     met = met_file(epw, folder / "met.txt")
     with_lc = (folder / "Landcover.tif").exists()
     log = folder / "solweig.log"
-    with open(log, "w") as fh:
+    # UTF-8 output: SOLWEIG-GPU logs characters such as "→", which Windows' default cp1252 cannot
+    # write to a redirected stdout (the wind-coefficient step then fails with UnicodeEncodeError)
+    env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+    with open(log, "w", encoding="utf-8") as fh:
         proc = subprocess.run([config.SOLWEIG_PYTHON, str(WORKER), str(folder), DATE, "1" if with_lc else "0", str(Z0_REF_M)],
-                              cwd=folder, stdout=fh, stderr=subprocess.STDOUT, timeout=3600)
+                              cwd=folder, stdout=fh, stderr=subprocess.STDOUT, timeout=3600, env=env)
     if proc.returncode != 0:
-        raise RuntimeError(f"SOLWEIG-GPU failed (see {log}): " + log.read_text()[-400:].replace("\n", " "))
+        raise RuntimeError(f"SOLWEIG-GPU failed (see {log}): " + log.read_text(encoding="utf-8", errors="replace")[-400:].replace("\n", " "))
     import rasterio
     utci_f = sorted(folder.glob("output_folder/**/UTCI_*.tif"))
     tmrt_f = sorted(folder.glob("output_folder/**/TMRT_*.tif"))

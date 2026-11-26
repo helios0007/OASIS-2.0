@@ -1,0 +1,377 @@
+{
+ "01may_13h": {
+  "hour": 13,
+  "cut": false,
+  "sun": {
+   "alt": 67.83483849914425,
+   "az": 277.67295212043905,
+   "dni": 592.5625,
+   "delta_mrt": 13.5
+  },
+  "outdoor": {
+   "t": 39.625,
+   "wind_ms": 4.5125,
+   "wind_deg": 160.0
+  },
+  "rooms": {
+   "bedroom_1": {
+    "t": 37.92,
+    "rh": 53.51,
+    "mrt_room": 37.0,
+    "mrt_mean": 38.01,
+    "mrt_min": 36.93,
+    "mrt_max": 50.88,
+    "speed_mean": 0.41,
+    "felt_mean": 46.62,
+    "felt_min": 42.42,
+    "felt_max": 69.45
+   },
+   "toilet_1": {
+    "t": 37.85,
+    "rh": 53.91,
+    "mrt_room": 37.36,
+    "mrt_mean": 37.05,
+    "mrt_min": 36.93,
+    "mrt_max": 37.24,
+    "speed_mean": 0.07,
+    "felt_mean": 49.85,
+    "felt_min": 48.76,
+    "felt_max": 50.28
+   },
+   "kitchen": {
+    "t": 39.02,
+    "rh": 49.79,
+    "mrt_room": 38.62,
+    "mrt_mean": 39.11,
+    "mrt_min": 38.29,
+    "mrt_max": 52.49,
+    "speed_mean": 0.07,
+    "felt_mean": 51.71,
+    "felt_min": 48.69,
+    "felt_max": 77.11
+   },
+   "toilet_2": {
+    "t": 38.8,
+    "rh": 50.32,
+    "mrt_room": 38.43,
+    "mrt_mean": 38.43,
+    "mrt_min": 37.94,
+    "mrt_max": 39.27,
+    "speed_mean": 0.04,
+    "felt_mean": 51.19,
+    "felt_min": 50.38,
+    "felt_max": 52.5
+   },
+   "bedroom_2": {
+    "t": 38.99,
+    "rh": 49.63,
+    "mrt_room": 37.93,
+    "mrt_mean": 38.4,
+    "mrt_min": 37.75,
+    "mrt_max": 39.19,
+    "speed_mean": 0.41,
+    "felt_mean": 46.56,
+    "felt_min": 43.49,
+    "felt_max": 49.2
+   },
+   "living": {
+    "t": 38.26,
+    "rh": 52.43,
+    "mrt_room": 37.39,
+    "mrt_mean": 38.3,
+    "mrt_min": 37.2,
+    "mrt_max": 51.66,
+    "speed_mean": 0.47,
+    "felt_mean": 46.13,
+    "felt_min": 42.28,
+    "felt_max": 68.6
+   },
+   "pooja": {
+    "t": 37.79,
+    "rh": 54.03,
+    "mrt_room": 36.95,
+    "mrt_mean": 37.43,
+    "mrt_min": 36.45,
+    "mrt_max": 50.14,
+    "speed_mean": 0.04,
+    "felt_mean": 51.36,
+    "felt_min": 49.37,
+    "felt_max": 75.32
+   },
+   "bedroom_3": {
+    "t": 38.64,
+    "rh": 50.76,
+    "mrt_room": 37.83,
+    "mrt_mean": 38.03,
+    "mrt_min": 37.49,
+    "mrt_max": 38.65,
+    "speed_mean": 0.43,
+    "felt_mean": 45.68,
+    "felt_min": 42.56,
+    "felt_max": 48.68
+   },
+   "toilet_3": {
+    "t": 38.85,
+    "rh": 49.94,
+    "mrt_room": 37.3,
+    "mrt_mean": 37.16,
+    "mrt_min": 36.75,
+    "mrt_max": 37.55,
+    "speed_mean": 0.21,
+    "felt_mean": 48.41,
+    "felt_min": 44.02,
+    "felt_max": 51.48
+   }
+  }
+ },
+ "01may_20h": {
+  "hour": 20,
+  "cut": true,
+  "sun": {
+   "alt": -31.245723036679887,
+   "az": 296.7259077615473,
+   "dni": 0.0,
+   "delta_mrt": 0.0
+  },
+  "outdoor": {
+   "t": 32.375,
+   "wind_ms": 5.95,
+   "wind_deg": 170.0
+  },
+  "rooms": {
+   "bedroom_1": {
+    "t": 35.93,
+    "rh": 61.87,
+    "mrt_room": 37.85,
+    "mrt_mean": 37.87,
+    "mrt_min": 37.3,
+    "mrt_max": 38.31,
+    "speed_mean": 0.07,
+    "felt_mean": 48.71,
+    "felt_min": 45.22,
+    "felt_max": 49.73
+   },
+   "toilet_1": {
+    "t": 37.08,
+    "rh": 57.67,
+    "mrt_room": 38.15,
+    "mrt_mean": 37.97,
+    "mrt_min": 37.82,
+    "mrt_max": 38.21,
+    "speed_mean": 0.06,
+    "felt_mean": 49.94,
+    "felt_min": 49.05,
+    "felt_max": 50.38
+   },
+   "kitchen": {
+    "t": 35.99,
+    "rh": 62.37,
+    "mrt_room": 38.91,
+    "mrt_mean": 38.9,
+    "mrt_min": 38.59,
+    "mrt_max": 39.52,
+    "speed_mean": 0.06,
+    "felt_mean": 49.02,
+    "felt_min": 46.55,
+    "felt_max": 50.48
+   },
+   "toilet_2": {
+    "t": 36.46,
+    "rh": 59.85,
+    "mrt_room": 38.85,
+    "mrt_mean": 38.78,
+    "mrt_min": 38.43,
+    "mrt_max": 39.49,
+    "speed_mean": 0.05,
+    "felt_mean": 49.41,
+    "felt_min": 47.95,
+    "felt_max": 50.62
+   },
+   "bedroom_2": {
+    "t": 34.64,
+    "rh": 67.2,
+    "mrt_room": 38.13,
+    "mrt_mean": 38.19,
+    "mrt_min": 37.53,
+    "mrt_max": 38.8,
+    "speed_mean": 0.06,
+    "felt_mean": 47.46,
+    "felt_min": 44.49,
+    "felt_max": 48.65
+   },
+   "living": {
+    "t": 36.36,
+    "rh": 60.5,
+    "mrt_room": 38.12,
+    "mrt_mean": 38.27,
+    "mrt_min": 37.59,
+    "mrt_max": 38.91,
+    "speed_mean": 0.19,
+    "felt_mean": 47.6,
+    "felt_min": 39.45,
+    "felt_max": 50.92
+   },
+   "pooja": {
+    "t": 36.84,
+    "rh": 58.48,
+    "mrt_room": 38.04,
+    "mrt_mean": 37.98,
+    "mrt_min": 37.77,
+    "mrt_max": 38.27,
+    "speed_mean": 0.03,
+    "felt_mean": 49.9,
+    "felt_min": 49.56,
+    "felt_max": 50.38
+   },
+   "bedroom_3": {
+    "t": 35.52,
+    "rh": 63.49,
+    "mrt_room": 38.28,
+    "mrt_mean": 38.37,
+    "mrt_min": 38.02,
+    "mrt_max": 38.81,
+    "speed_mean": 0.08,
+    "felt_mean": 47.99,
+    "felt_min": 37.84,
+    "felt_max": 49.33
+   },
+   "toilet_3": {
+    "t": 34.07,
+    "rh": 69.47,
+    "mrt_room": 37.82,
+    "mrt_mean": 37.74,
+    "mrt_min": 37.52,
+    "mrt_max": 38.08,
+    "speed_mean": 0.3,
+    "felt_mean": 42.55,
+    "felt_min": 36.53,
+    "felt_max": 47.21
+   }
+  }
+ },
+ "02may_02h": {
+  "hour": 26,
+  "cut": false,
+  "sun": {
+   "alt": -43.125644072663434,
+   "az": 54.01486258252882,
+   "dni": 0.0,
+   "delta_mrt": 0.0
+  },
+  "outdoor": {
+   "t": 31.0,
+   "wind_ms": 4.3875,
+   "wind_deg": 216.25
+  },
+  "rooms": {
+   "bedroom_1": {
+    "t": 32.46,
+    "rh": 77.5,
+    "mrt_room": 36.16,
+    "mrt_mean": 36.04,
+    "mrt_min": 35.36,
+    "mrt_max": 36.32,
+    "speed_mean": 0.43,
+    "felt_mean": 38.13,
+    "felt_min": 34.53,
+    "felt_max": 41.3
+   },
+   "toilet_1": {
+    "t": 35.05,
+    "rh": 67.02,
+    "mrt_room": 37.19,
+    "mrt_mean": 37.16,
+    "mrt_min": 37.02,
+    "mrt_max": 37.26,
+    "speed_mean": 0.09,
+    "felt_mean": 48.25,
+    "felt_min": 45.39,
+    "felt_max": 48.96
+   },
+   "kitchen": {
+    "t": 35.22,
+    "rh": 66.41,
+    "mrt_room": 37.61,
+    "mrt_mean": 37.48,
+    "mrt_min": 37.22,
+    "mrt_max": 37.83,
+    "speed_mean": 0.11,
+    "felt_mean": 47.65,
+    "felt_min": 41.23,
+    "felt_max": 49.46
+   },
+   "toilet_2": {
+    "t": 35.74,
+    "rh": 64.69,
+    "mrt_room": 37.78,
+    "mrt_mean": 37.81,
+    "mrt_min": 37.58,
+    "mrt_max": 38.06,
+    "speed_mean": 0.03,
+    "felt_mean": 49.97,
+    "felt_min": 49.58,
+    "felt_max": 50.41
+   },
+   "bedroom_2": {
+    "t": 34.45,
+    "rh": 69.47,
+    "mrt_room": 36.88,
+    "mrt_mean": 36.78,
+    "mrt_min": 36.01,
+    "mrt_max": 37.2,
+    "speed_mean": 0.44,
+    "felt_mean": 41.44,
+    "felt_min": 38.21,
+    "felt_max": 44.86
+   },
+   "living": {
+    "t": 33.87,
+    "rh": 71.55,
+    "mrt_room": 36.84,
+    "mrt_mean": 36.7,
+    "mrt_min": 35.94,
+    "mrt_max": 36.97,
+    "speed_mean": 0.46,
+    "felt_mean": 40.11,
+    "felt_min": 36.09,
+    "felt_max": 42.46
+   },
+   "pooja": {
+    "t": 33.54,
+    "rh": 72.8,
+    "mrt_room": 36.77,
+    "mrt_mean": 36.76,
+    "mrt_min": 36.62,
+    "mrt_max": 36.92,
+    "speed_mean": 0.14,
+    "felt_mean": 44.68,
+    "felt_min": 39.79,
+    "felt_max": 46.83
+   },
+   "bedroom_3": {
+    "t": 35.03,
+    "rh": 67.5,
+    "mrt_room": 37.16,
+    "mrt_mean": 37.09,
+    "mrt_min": 36.9,
+    "mrt_max": 37.27,
+    "speed_mean": 0.43,
+    "felt_mean": 42.72,
+    "felt_min": 39.49,
+    "felt_max": 45.63
+   },
+   "toilet_3": {
+    "t": 33.53,
+    "rh": 73.0,
+    "mrt_room": 36.45,
+    "mrt_mean": 36.47,
+    "mrt_min": 36.34,
+    "mrt_max": 36.62,
+    "speed_mean": 0.19,
+    "felt_mean": 44.04,
+    "felt_min": 38.91,
+    "felt_max": 46.94
+   }
+  }
+ }
+}

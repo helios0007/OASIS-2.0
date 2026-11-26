@@ -140,6 +140,9 @@ function cTabs() {
     `<button type="button" role="tab" class="c-tab" data-ctab="${key}" aria-selected="${key === climate.tab}">${label}</button>`).join("");
 }
 
+// charts drawn with several panels side by side take the full row; the others sit two to a row on wide screens
+const C_WIDE = new Set(["annual", "wind", "sun", "rain", "heatwaves", "hot_nights", "sources", "future"]);
+
 function cGallery() {
   const a = cData();
   if (!a) return;
@@ -147,7 +150,7 @@ function cGallery() {
   const group = C_TABS.find(t => t[0] === climate.tab) || C_TABS[0];
   const cards = group[2].filter(([key]) => files[key]).map(([key, caption]) => {
     const src = cFile(files[key].replace(/^climate\//, ""));
-    return `<figure class="c-fig"><a href="${src}" target="_blank" rel="noopener" title="Open full size"><img src="${src}" alt="${esc(caption)}" loading="lazy"></a>
+    return `<figure class="c-fig${C_WIDE.has(key) ? " wide" : ""}"><a href="${src}" target="_blank" rel="noopener" title="Open full size"><img src="${src}" alt="${esc(caption)}" loading="lazy"></a>
       <figcaption class="sm muted">${esc(caption)}</figcaption></figure>`;
   });
   $("c-gallery").innerHTML = cards.join("") || `<p class="c-empty muted">No chart for this part.</p>`;

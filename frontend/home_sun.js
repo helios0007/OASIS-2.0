@@ -54,14 +54,10 @@ function daylightHtml() {
   if (lux) {                                          // average day, 06-19 h
     const day = Array.from({ length: 24 }, (_, h) => { const v = lux.filter((_, i) => i % 24 === h); return v.reduce((a, b) => a + b, 0) / v.length; });
     const hours = day.map((v, h) => [h, v]).filter(([h]) => h >= 6 && h <= 19);
-    const max = Math.max(d.target_lux * 2, ...hours.map(([, v]) => v));
-    const W = 340, H = 90, bw = (W - 30) / hours.length, y = v => 8 + (H - 26) * (1 - v / max);
-    bars = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Daylight at the room centre by hour">
-      <line x1="28" x2="${W}" y1="${y(d.target_lux)}" y2="${y(d.target_lux)}" stroke="var(--accent)" stroke-dasharray="3 3"/>
-      <text x="26" y="${y(d.target_lux) + 3}" text-anchor="end" font-size="9" fill="var(--muted-fg)">${d.target_lux}</text>
-      ${hours.map(([h, v], i) => `<rect x="${30 + i * bw + 1}" y="${y(v)}" width="${bw - 2}" height="${Math.max(0, H - 18 - y(v))}" fill="var(--safe-warm)"><title>${pad(h)}:00 ${Math.round(v)} lux</title></rect>
-        ${h % 3 === 0 ? `<text x="${30 + i * bw + bw / 2}" y="${H - 5}" text-anchor="middle" font-size="9" fill="var(--muted-fg)">${pad(h)}</text>` : ""}`).join("")}
-    </svg>`;
+    bars = Viz.barsMarkup({ w: 340, h: 110, unit: "lux", valueName: "daylight", aria: "Daylight at the room centre by hour", xLabels: true,
+      hi: Math.max(d.target_lux * 2, ...hours.map(([, v]) => v)) * 1.05, yFmt: v => v >= 1000 ? `${v / 1000}k` : String(v),
+      items: hours.map(([h, v]) => ({ label: `${pad(h)}:00`, short: h % 3 === 0 ? pad(h) : "", value: Math.round(v), color: Viz.slot(4) })),
+      refs: [{ value: d.target_lux, label: `${d.target_lux} lux target`, status: "target" }] }).svg;
   }
   return `<div class="stats">
       <div class="stat"><span>Mean daylight, 08-18 h</span><b>${Math.round(d.mean_lux).toLocaleString()}<small> lux</small></b><em>room centre, 0.8 m</em></div>
@@ -69,7 +65,7 @@ function daylightHtml() {
       <div class="stat"><span>Useful daylight</span><b>${Math.round(d.udi_useful * 100)}<small> %</small></b><em>100-3,000 lux</em></div>
       <div class="stat"><span>Too bright / too dark</span><b>${Math.round(d.udi_too_bright * 100)} / ${Math.round(d.udi_too_dark * 100)}<small> %</small></b><em>above 3,000 / below 100 lux</em></div>
     </div>
-    <h3 class="h">Average day <span class="muted">dashed: ${d.target_lux} lux target</span></h3>${bars}
+    <h3 class="h">Average day <span class="muted">room centre, lux</span></h3><div class="viz-box">${bars}</div>
     <p class="muted sm">EnergyPlus split-flux daylight at one point in the middle of the room, single clear glass (visible transmittance 0.88). The Radiance map below covers the whole floor.</p>
     ${radianceHtml()}`;
 }

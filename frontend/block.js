@@ -122,18 +122,17 @@ function renderDemand() {
     lines.push({ key: `heatwave|${bcase.cut}|${today}`, cls: "b-l-ref", label: `Heatwave, AC in ${Math.round(S.shares.ac_today * 100)} % of flats` });
   const el = $("b-demand");
   if (!lines.length) { el.innerHTML = `<p class="muted sm">Not run for this case.</p>`; return; }
-  const W = el.clientWidth || 800, H = 170, L = 40, R = 10, T = 10, B = 22;
-  const n = D[lines[0].key].length, top = Math.max(...lines.flatMap(l => D[l.key])) * 1.1 || 1;
-  const x = i => L + (i + 0.5) / n * (W - L - R), yv = v => T + (1 - v / top) * (H - T - B);
-  let g = "";
-  const cut = new Set(bCutHours(bcase.weather, bcase.cut, n));
-  for (let i = 0; i < n; i++) if (cut.has(i)) g += `<rect class="cutband" x="${x(i) - (W - L - R) / n / 2}" y="${T}" width="${(W - L - R) / n}" height="${H - T - B}"/>`;
-  for (let v = 0; v <= top; v += Math.max(1, Math.ceil(top / 4))) g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${yv(v)}" y2="${yv(v)}"/><text x="${L - 6}" y="${yv(v) + 4}" text-anchor="end">${v}</text>`;
-  for (let d = 0; d < n / 24; d++) g += `<text x="${x(d * 24)}" y="${H - 6}">day ${d + 1}</text>`;
-  for (const l of lines) g += `<path class="${l.cls}" d="${D[l.key].map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${yv(v).toFixed(1)}`).join("")}"/>`;
-  el.innerHTML = `<svg width="${W}" height="${H}">${g}<text x="${L}" y="${T + 2}" class="b-unit">kW</text></svg>
-    <div class="legend">${lines.map(l => `<span><i class="${l.cls}"></i>${esc(l.label)}</span>`).join("")}<span><i class="cutband"></i>power cut</span></div>
-    ${transformerSvg(W, n, x, cut)}`;
+  // the chart kit (viz.js): this case in orange, the reference week in context grey, power-cut bands
+  const n = D[lines[0].key].length, cut = bCutHours(bcase.weather, bcase.cut, n), bands = [];
+  [...new Set(cut)].sort((p, q) => p - q).forEach(h => { const last = bands[bands.length - 1]; if (last && last[1] === h - 1) last[1] = h; else bands.push([h, h]); });
+  const days = Math.ceil(n / 24);
+  const common = { xTicks: Array.from({ length: days }, (_, d) => ({ at: d * 24 + 12, center: true, label: `day ${d + 1}` })),
+                   xGrid: Array.from({ length: days - 1 }, (_, d) => (d + 1) * 24), bands, xLabel: i => `day ${Math.floor(i / 24) + 1}, ${String(i % 24).padStart(2, "0")}:00` };
+  el.innerHTML = `<div id="b-demand-chart"></div><div id="b-trafo"></div>`;
+  Viz.line($("b-demand-chart"), { ...common, h: 190, lo: 0, unit: "kW", digits: 1, aria: "Electricity the block draws",
+    series: lines.map(l => ({ label: l.label, values: D[l.key], color: l.cls === "b-l-main" ? Viz.slot(2) : "var(--viz-context)", context: l.cls !== "b-l-main" })),
+    extraLegend: bands.length ? [{ label: "power cut", kind: "band" }] : [], endLabels: false });
+  transformerChart(common);
   $("b-demand-sub").textContent = ` · ${S.flats} flats, AC in ${bcase.weather.startsWith("heatwave_ac") ? bcase.weather.split("_ac")[1] : Math.round(S.shares.ac_today * 100)} % of them, inverters in ${Math.round(S.shares.inverter * 100)} %`;
 }
 
@@ -214,18 +213,15 @@ function renderBlockSide(rows, hours) {
 }
 
 // The transformer under the load (oasis/grid.py): hot spot hour by hour, the 120 / 140 °C limits
-function transformerSvg(W, n, x, cut) {
-  const G = blockData.summary.grid?.cases?.[bcase.weather];
-  if (!G || bcase.cut !== "grid") return "";
-  const H = 120, T = 8, B = 20, th = G.hot_spot_c, top = Math.max(150, ...th) + 5, lo = Math.min(...th) - 5;
-  const y = v => T + (1 - (v - lo) / (top - lo)) * (H - T - B);
-  let g = "";
-  for (let i = 0; i < n; i++) if (cut.has(i)) g += `<rect class="cutband" x="${x(i) - (W - 50) / n / 2}" y="${T}" width="${(W - 50) / n}" height="${H - T - B}"/>`;
-  for (const [v, cls, lab] of [[blockData.summary.grid.limit_fail_c, "b-lim-fail", "fails"], [blockData.summary.grid.limit_risk_c, "b-lim-risk", "at risk"]])
-    if (v < top && v > lo) g += `<line class="${cls}" x1="40" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}"/><text x="${W - 12}" y="${y(v) - 3}" text-anchor="end">${v} °C ${lab}</text>`;
-  g += `<path class="b-l-main" d="${th.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("")}"/>`;
-  return `<h4 class="b-h" style="margin-top:12px">Transformer hot spot <span class="muted">· up to ${G.max_hot_spot_c} °C, loading up to ${Math.round(G.max_loading * 100)} % · ${G.outage_hours} h without power</span></h4>
-    <svg width="${W}" height="${H}">${g}<text x="40" y="${T + 8}" class="b-unit">°C</text></svg>`;
+function transformerChart(common) {
+  const G = blockData.summary.grid?.cases?.[bcase.weather], box = $("b-trafo");
+  if (!G || bcase.cut !== "grid") { box.innerHTML = ""; return; }
+  const grid = blockData.summary.grid, th = G.hot_spot_c;
+  box.innerHTML = `<h4 class="b-h" style="margin-top:12px">Transformer hot spot <span class="muted">· up to ${G.max_hot_spot_c} °C, loading up to ${Math.round(G.max_loading * 100)} % · ${G.outage_hours} h without power</span></h4><div id="b-trafo-chart"></div>`;
+  Viz.line($("b-trafo-chart"), { ...common, h: 150, lo: Math.floor(Math.min(...th) / 10) * 10, hi: Math.max(150, Math.ceil(Math.max(...th) / 10) * 10),
+    unit: "°C", digits: 1, aria: "Transformer hot spot", endLabels: false,
+    series: [{ label: "Hot spot", values: th, color: Viz.slot(2) }],
+    refs: [{ value: grid.limit_fail_c, label: `${grid.limit_fail_c} °C fails` }, { value: grid.limit_risk_c, label: `${grid.limit_risk_c} °C at risk`, status: "serious" }] });
 }
 
 // Part 2 as a loop: AC share -> street air -> load -> transformer -> cut -> safe hours (run_block.py)

@@ -8,7 +8,8 @@
 // Uses app.js ($, esc, api, result, HOURS, model, state, limit, pad), steps.js (stepRuns,
 // stepOf, flat, siteName), plan_diagrams.js (planSvg, roomName) and block.js (blockData).
 
-const R_RUNS = [["normal", 1, "Normal week", "#4575b4"], ["heatwave", 3, "Heatwave", "#f46d43"], ["test", 4, "Heatwave + cut", "#a50026"]];
+// the chart kit's first three categorical slots (they pass the all-pairs colour checks in both themes)
+const R_RUNS = [["normal", 1, "Normal week", "var(--viz-s1)"], ["heatwave", 3, "Heatwave", "var(--viz-s2)"], ["test", 4, "Heatwave + cut", "var(--viz-s3)"]];
 
 // planSvg and the other helpers read the global result: draw with another run's for a moment
 function withRun(res, fn) {
@@ -104,27 +105,22 @@ function rCompare(runs) {
     </tbody></table>`;
 }
 
-// Felt heat where the household is, hour by hour, one line per part
+// Felt heat where the household is, hour by hour, one line per part (chart kit; light in the file)
 function rChart(runs, print) {
   if (!runs.length) return "";
-  const W = 900, H = 240, L = 44, R = 12, T = 14, B = 28;
-  const n = Math.max(...runs.map(([k]) => rRun(k).heat_index.length));
-  const all = runs.flatMap(([k]) => rRun(k).heat_index);
-  const lo = Math.floor(Math.min(25, ...all)), hi = Math.ceil(Math.max(limit() + 4, ...all));
-  const x = h => L + (h / (n - 1)) * (W - L - R), y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-  const ink = print ? "#374151" : "var(--muted-fg)", grid = print ? "#e5e7eb" : "var(--border)";
-  const cutRun = rRun("test");
-  const bands = cutRun ? cutRun.cut.map((c, h) => c ? `<rect x="${x(h).toFixed(1)}" y="${T}" width="${((W - L - R) / (n - 1)).toFixed(1)}" height="${H - T - B}" style="fill:${print ? "#111827" : "var(--fg)"};opacity:.08"/>` : "").join("") : "";
-  const ticks = [];
-  for (let v = Math.ceil(lo / 5) * 5; v <= hi; v += 5) ticks.push(`<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" style="stroke:${grid}"/><text x="${L - 6}" y="${y(v) + 4}" style="fill:${ink};font-size:11px;text-anchor:end">${v}</text>`);
-  for (let d = 0; d * 24 < n; d++) ticks.push(`<text x="${x(d * 24 + 12)}" y="${H - 8}" style="fill:${ink};font-size:11px;text-anchor:middle">day ${d + 1}</text>`);
-  const lines = runs.map(([k, , , col]) => `<polyline points="${rRun(k).heat_index.map((v, h) => `${x(h).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}" style="fill:none;stroke:${col};stroke-width:1.6"/>`).join("");
-  const lim = `<line x1="${L}" x2="${W - R}" y1="${y(limit())}" y2="${y(limit())}" style="stroke:${print ? "#111827" : "var(--fg)"};stroke-dasharray:5 4"/><text x="${W - R}" y="${y(limit()) - 5}" style="fill:${ink};font-size:11px;text-anchor:end">${limit()} °C safe limit</text>`;
-  const key = runs.map(([, p, t, col]) => `<span style="margin-right:14px"><i style="display:inline-block;width:14px;height:3px;background:${col};vertical-align:middle;margin-right:5px"></i>Part ${p} · ${esc(t)}</span>`).join("")
-    + (cutRun ? `<span><i style="display:inline-block;width:12px;height:10px;background:${print ? "#111827" : "var(--fg)"};opacity:.15;vertical-align:middle;margin-right:5px"></i>power cut (Part 4)</span>` : "");
+  const n = Math.max(...runs.map(([k]) => rRun(k).heat_index.length)), days = Math.ceil(n / 24);
+  const cutRun = rRun("test"), bands = [];
+  if (cutRun) cutRun.cut.forEach((c, h) => { if (!c) return; const last = bands[bands.length - 1]; if (last && last[1] === h - 1) last[1] = h; else bands.push([h, h]); });
+  const m = Viz.lineMarkup({
+    w: 900, h: 250, unit: "°C", digits: 1, endLabels: false, aria: "Felt heat over the period for each part",
+    series: runs.map(([k, p, t, col]) => ({ label: `Part ${p} · ${t}`, values: rRun(k).heat_index, color: col })),
+    refs: [{ value: limit(), label: `${limit()} °C safe limit` }], bands,
+    extraLegend: cutRun ? [{ label: "power cut (Part 4)", kind: "band" }] : [],
+    xTicks: Array.from({ length: days }, (_, d) => ({ at: d * 24 + 12, center: true, label: `day ${d + 1}` })),
+    xGrid: Array.from({ length: days - 1 }, (_, d) => (d + 1) * 24), xLabel: h => hourName(h),
+  });
   return `<h3>Felt heat where the household is, hour by hour <span class="muted" style="font-weight:400">°C</span></h3>
-    <div class="r-figs" style="grid-template-columns:1fr"><figure><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Felt heat over the period for each part">${bands}${ticks.join("")}${lim}${lines}</svg>
-    <figcaption>${key}</figcaption></figure></div>`;
+    <div class="r-figs" style="grid-template-columns:1fr"><figure class="${print ? "viz viz-light" : ""}">${m.legend}${m.svg}</figure></div>`;
 }
 
 // The plan diagrams of each part: hours unsafe in each room, and felt heat at the hottest hour
@@ -254,8 +250,11 @@ function reportFile() {
     figure svg{width:100%;height:auto;display:block}figcaption{font-size:11px;color:#6b7280;padding:4px 2px 0}
     table{width:100%;border-collapse:collapse;font-size:12px;break-inside:avoid}th,td{padding:5px 7px;border-bottom:1px solid #e5e7eb;text-align:left}th{color:#6b7280;font-weight:500}td.n{text-align:right;font-variant-numeric:tabular-nums}
     @page{size:A4;margin:14mm}@media print{main{padding:0}}`;
+  // the chart kit's styles, copied from the page (the file's charts use the light tokens)
+  const vizCss = [...document.styleSheets].filter(sh => (sh.href || "").includes("viz.css"))
+    .flatMap(sh => { try { return [...sh.cssRules].map(r => r.cssText); } catch { return []; } }).join("\n");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>OASIS 2.0 report</title><style>${css}</style></head><body><main>${reportBody(true)}
+    <title>OASIS 2.0 report</title><style>${css}\n${vizCss}</style></head><body><main>${reportBody(true)}
     <p class="sm muted" style="margin-top:28px">Made with OASIS 2.0 (Overheating Assessment System for Intervention Strategies), IAAC Master in AI for Architecture and the Built Environment.</p></main></body></html>`;
 }
 

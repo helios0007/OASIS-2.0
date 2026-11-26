@@ -11,7 +11,8 @@ function chMonthly(c, span){
   let s = axisY(W, L, R, Y, [20, 30, 40, 50]);
   s += `<line x1="${L}" x2="${W - R}" y1="${Y(41)}" y2="${Y(41)}" stroke="#e31a1c" stroke-dasharray="4 4"/><text x="${W - R - 2}" y="${Y(41) - 4}" text-anchor="end" font-size="10" fill="#f87171" font-family="JetBrains Mono">41 °C felt</text>`;
   m.forEach((x, i) => { const cx = L + (i + .5) * bw, hot = c.hot_season.months.includes(x.month);
-    s += `<rect x="${cx - bw * .28}" y="${Y(x.mean_daily_max_c)}" width="${bw * .56}" height="${Y(x.mean_daily_min_c) - Y(x.mean_daily_max_c)}" rx="3" fill="${hot ? "#fd8d3c" : "#475569"}" opacity=".75"><title>${x.name}: ${x.mean_daily_min_c}–${x.mean_daily_max_c} °C</title></rect>
+    const bwid = Math.min(bw * .56, 28);   // bars stay bars on a wide screen
+    s += `<rect x="${cx - bwid / 2}" y="${Y(x.mean_daily_max_c)}" width="${bwid}" height="${Y(x.mean_daily_min_c) - Y(x.mean_daily_max_c)}" rx="3" fill="${hot ? "#fd8d3c" : "#475569"}" opacity=".75"><title>${x.name}: ${x.mean_daily_min_c}–${x.mean_daily_max_c} °C</title></rect>
       <text x="${cx}" y="${CH - 9}" text-anchor="middle" font-size="10.5" fill="${hot ? "#e8edf4" : "#64748b"}" font-family="JetBrains Mono">${x.name}</text>`; });
   s += `<polyline points="${m.map((x, i) => `${L + (i + .5) * bw},${Y(x.mean_heat_index_c)}`).join(" ")}" fill="none" stroke="#e8edf4" stroke-width="2"/>${m.map((x, i) => `<circle cx="${L + (i + .5) * bw}" cy="${Y(x.mean_heat_index_c)}" r="3" fill="#e8edf4"/>`).join("")}`;
   return svgWrap(W, s, "Monthly temperature range and felt heat");
@@ -19,7 +20,7 @@ function chMonthly(c, span){
 function chComfortMonths(c, span){
   const W = cw(span), L = 30, R = 6, T = 10, B = 26, bw = (W - L - R) / 12, Y = v => T + (CH - T - B) * (1 - v);
   let s = axisY(W, L, R, Y, [0, .5, 1], v => `${v * 100}%`);
-  c.comfort.by_month.forEach((x, i) => { let acc = 0; Object.keys(COMFORT).forEach(k => { const v = x[k] || 0; s += `<rect x="${L + i * bw + 2}" y="${Y(acc + v)}" width="${bw - 4}" height="${Y(acc) - Y(acc + v)}" fill="${COMFORT[k][1]}"><title>${MON[i]} ${COMFORT[k][0]}: ${Math.round(v * 100)} %</title></rect>`; acc += v; });
+  c.comfort.by_month.forEach((x, i) => { let acc = 0; Object.keys(COMFORT).forEach(k => { const v = x[k] || 0; const sw = Math.min(bw - 4, 36); s += `<rect x="${L + i * bw + (bw - sw) / 2}" y="${Y(acc + v)}" width="${sw}" height="${Y(acc) - Y(acc + v)}" fill="${COMFORT[k][1]}"><title>${MON[i]} ${COMFORT[k][0]}: ${Math.round(v * 100)} %</title></rect>`; acc += v; });
     s += `<text x="${L + (i + .5) * bw}" y="${CH - 9}" text-anchor="middle" font-size="10" fill="#8592a8" font-family="JetBrains Mono">${MON[i]}</text>`; });
   return svgWrap(W, s, "Comfort by month");
 }
@@ -96,18 +97,18 @@ function renderClimate(){
       ${kpi("Hours felt 41 °C or more", danger.danger_hours_per_year ?? Math.round(c.comfort.year.danger * 8760), "h a year", `${Math.round((danger.hot_season_danger_share ?? c.comfort.hot_season.danger) * 100)} % of the hot season (${c.hot_season.names.join(", ")}), in the shade`)}
       ${kpi("Hot nights", Math.round(hn.per_year_mean), "a year", `nights not below ${hn.threshold_c} °C · ${Object.values(hn.by_year).slice(-1)[0]} in ${Object.keys(hn.by_year).slice(-1)[0]}`)}
       ${kpi("Design day (0.4 %)", dc["0.4%"].dry_bulb_c, "°C", `wet bulb ${dc["0.4%"].wet_bulb_c} °C · ${Math.round(dc.hours_wet_bulb_over_28c_per_year)} h a year above 28 °C wet bulb`)}
-      <div class="panel s8"><h4>Each month: daily low to high (bars) and mean felt heat (line)</h4>${chMonthly(c, 8)}${legendHtml([["#fd8d3c", "Hot season, daily range"], ["#475569", "Other months"], ["#e8edf4", "Mean felt heat (NWS heat index)"]])}</div>
-      <div class="panel s4"><h4>Comfort through the year</h4>${chComfortMonths(c, 4)}${legendHtml(Object.values(COMFORT).map(([t, c]) => [c, t]))}</div>
-      <div class="panel s8"><h4>Felt heat by month and hour of the day</h4>${chHeatmap(c, 8)}<div class="lramp" style="margin-top:6px"><span>27 °C</span><i style="background:linear-gradient(90deg,#ffffcc,#feb24c,#fc4e2a,#b10026,#800026)"></i><span>52 °C felt</span></div></div>
+      <div class="panel s8"><h4>Each month: daily low to high (bars) and mean felt heat (line)</h4>${fitChart(() => chMonthly(c, 8))}${legendHtml([["#fd8d3c", "Hot season, daily range"], ["#475569", "Other months"], ["#e8edf4", "Mean felt heat (NWS heat index)"]])}</div>
+      <div class="panel s4"><h4>Comfort through the year</h4>${fitChart(() => chComfortMonths(c, 4))}${legendHtml(Object.values(COMFORT).map(([t, c]) => [c, t]))}</div>
+      <div class="panel s8"><h4>Felt heat by month and hour of the day</h4>${fitChart(() => chHeatmap(c, 8))}<div class="lramp" style="margin-top:6px"><span>27 °C</span><i style="background:linear-gradient(90deg,#ffffcc,#feb24c,#fc4e2a,#b10026,#800026)"></i><span>52 °C felt</span></div></div>
       <div class="panel s4"><h4>Wind · ${windKey === "year" ? "whole year" : windKey === "hot_season_day" ? "hot-season days" : "hot-season nights"}</h4>
         <div class="seg" role="group" style="margin-bottom:6px">${[["hot_season_day", "Hot days"], ["hot_season_night", "Hot nights"], ["year", "Year"]].map(([k, l]) => `<button class="${windKey === k ? "on" : ""}" data-cwind="${k}">${l}</button>`).join("")}</div>
-        ${chWind(c, 4, windKey)}<p class="sub">from the ${w.prevailing}, ${Math.round(w.prevailing_share * 100)} % of hours · ${w.mean_speed_ms} m/s mean · calm ${Math.round(w.calm_share * 100)} %</p></div>
-      <div class="panel s6"><h4>Hot nights each year</h4>${chHotNights(c, 6)}</div>
-      <div class="panel s6"><h4>The hottest week of each year (mean felt heat)</h4>${chHeatwaves(c, 6)}<p class="sub">hottest: ${hw.hottest.start} to ${hw.hottest.end}, the week OASIS tests · IMD heatwave days ${hw.imd_days_per_year_mean} a year</p></div>
-      <div class="panel s4"><h4>Sun on each face, hot season (kWh/m² a day)</h4>${chFacades(c, 4)}</div>
-      <div class="panel s4"><h4>Sun path · ${loc.lat} °N</h4>${chSunPath(c, 4)}<p class="sub">${Math.round(c.sun.hot_season_sun_north_share * 100)} % of hot-season sun hours from the north side</p></div>
-      <div class="panel s4"><h4>Outdoor heat stress, hot season (UTCI)</h4>${chStress(c, 4)}<p class="sub">up to ${c.outdoor_stress.sun.hot_season_max_c} °C in the sun, ${c.outdoor_stress.shade.hot_season_max_c} °C in the shade</p></div>
-      <div class="panel s6"><h4>The tested heatwave week, today and warmer</h4>${chFuture(c, 6)}<p class="sub">${esc(c.future.method)}</p></div>
+        ${fitChart(() => chWind(c, 4, windKey))}<p class="sub">from the ${w.prevailing}, ${Math.round(w.prevailing_share * 100)} % of hours · ${w.mean_speed_ms} m/s mean · calm ${Math.round(w.calm_share * 100)} %</p></div>
+      <div class="panel s6"><h4>Hot nights each year</h4>${fitChart(() => chHotNights(c, 6))}</div>
+      <div class="panel s6"><h4>The hottest week of each year (mean felt heat)</h4>${fitChart(() => chHeatwaves(c, 6))}<p class="sub">hottest: ${hw.hottest.start} to ${hw.hottest.end}, the week OASIS tests · IMD heatwave days ${hw.imd_days_per_year_mean} a year</p></div>
+      <div class="panel s4"><h4>Sun on each face, hot season (kWh/m² a day)</h4>${fitChart(() => chFacades(c, 4))}</div>
+      <div class="panel s4"><h4>Sun path · ${loc.lat} °N</h4>${fitChart(() => chSunPath(c, 4))}<p class="sub">${Math.round(c.sun.hot_season_sun_north_share * 100)} % of hot-season sun hours from the north side</p></div>
+      <div class="panel s4"><h4>Outdoor heat stress, hot season (UTCI)</h4>${fitChart(() => chStress(c, 4))}<p class="sub">up to ${c.outdoor_stress.sun.hot_season_max_c} °C in the sun, ${c.outdoor_stress.shade.hot_season_max_c} °C in the shade</p></div>
+      <div class="panel s6"><h4>The tested heatwave week, today and warmer</h4>${fitChart(() => chFuture(c, 6))}<p class="sub">${esc(c.future.method)}</p></div>
       <div class="panel s6"><h4>Design conditions</h4><table><tr><th></th><th>Dry bulb</th><th>Coincident wet bulb</th><th>Wet bulb</th><th>Dew point</th></tr>
         ${["0.4%", "1%", "2%"].map(p => `<tr><td>${p} of hours above</td><td class="n">${dc[p].dry_bulb_c} °C</td><td class="n">${dc[p].mean_coincident_wet_bulb_c} °C</td><td class="n">${dc[p].wet_bulb_c} °C</td><td class="n">${dc[p].dew_point_c} °C</td></tr>`).join("")}
         <tr><td>Hottest day of the year</td><td class="n">${dc.extreme_annual_max_c.mean} ± ${dc.extreme_annual_max_c.sd} °C</td><td></td><td class="n">max ${dc.max_wet_bulb_c} °C</td><td></td></tr></table>

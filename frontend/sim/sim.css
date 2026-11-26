@@ -182,7 +182,12 @@ tr.on td{background:rgba(239,106,77,.08)}
 .vars{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px}
 .vars .field{margin:0}
 .grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px}
-.page>*{max-width:1280px;margin-inline:auto}  /* charts are drawn for ~1,100 px: on wider screens the text would blow up */
+.page>*{max-width:none}  /* full width: charts are drawn at their panel's real width (fitChart, viz.js), text stays 11 px */
+.fitc{min-width:0}.fitc svg{width:100%;height:auto;display:block}
+/* drawings that are not charts keep a sensible size on wide screens */
+.panel svg.gauge{width:100%;max-width:230px;margin:auto}
+.elev svg{max-height:340px;width:100%}
+.elevrow{grid-template-columns:minmax(0,640px) minmax(240px,1fr)}
 .panel{background:var(--bg2);border:1px solid var(--bd);border-radius:var(--r);padding:14px;min-width:0}
 .panel h4{margin:0 0 10px;font-size:13px;font-weight:600}
 .panel svg{width:100%;height:auto;display:block}
@@ -271,3 +276,7 @@ tr.on td{background:rgba(239,106,77,.08)}
 .sugg b{font-size:13px} .sugg p{margin:4px 0;font-size:12px;color:var(--tx2)} .sugg small{color:var(--tx3);font-size:11px}
 .stat.ok-t{color:var(--ok)} .stat.bad-t{color:var(--warn)}
 @media (max-width:1100px){.elevrow,.cmprow{grid-template-columns:minmax(0,1fr)}}
+
+/* Compare: the selected flat's plan under each column's elevation */
+.cmp-plan-h{margin:14px 0 6px;font-size:12.5px}
+.cmp-plan svg{max-height:380px}

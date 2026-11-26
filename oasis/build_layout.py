@@ -301,7 +301,7 @@ def build_layout_idf(lay, p, out_path):
     add_afn(idf, p, lay, segs, vents, inner)
     if p.get("ac_rooms"):
         add_ac(idf, p, [n for n in p["ac_rooms"] if n in rooms])
-    add_outputs(idf)
+    add_outputs(idf, fields=p.get("field_outputs", False))
 
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
@@ -434,7 +434,7 @@ def add_ac(idf, p, ac_rooms):
         idf.newidfobject("ZONEHVAC:IDEALLOADSAIRSYSTEM", Name=f"ac_{z}", Zone_Supply_Air_Node_Name=f"{z}_supply", Zone_Exhaust_Air_Node_Name=f"{z}_return",
                          Heating_Limit="LimitCapacity", Maximum_Sensible_Heating_Capacity=0.0,
                          Cooling_Limit="LimitCapacity", Maximum_Total_Cooling_Capacity=AC_COOL_CAPACITY_W,
-                         Dehumidification_Control_Type="ConstantSensibleHeatRatio", Cooling_Sensible_Heat_Ratio=0.7)
+                         Dehumidification_Control_Type="ConstantSensibleHeatRatio", Cooling_Sensible_Heat_Ratio=p.get("ac_shr", 0.7))
         idf.newidfobject("ZONEHVAC:EQUIPMENTLIST", Name=f"eq_{z}", Load_Distribution_Scheme="SequentialLoad",
                          Zone_Equipment_1_Object_Type="ZoneHVAC:IdealLoadsAirSystem", Zone_Equipment_1_Name=f"ac_{z}",
                          Zone_Equipment_1_Cooling_Sequence=1, Zone_Equipment_1_Heating_or_NoLoad_Sequence=1)
@@ -445,9 +445,19 @@ def add_ac(idf, p, ac_rooms):
                      Reporting_Frequency="Hourly")
 
 
-def add_outputs(idf):
+# Extra outputs for the plan field maps (oasis/plan_fields.py): each surface's inside face
+# temperature (radiant temperature at each point), each opening's air flow (the plan's air
+# flow field) and the sun (sun patches on people).
+FIELD_OUTPUTS = ("Surface Inside Face Temperature", "AFN Linkage Node 1 to Node 2 Volume Flow Rate",
+                 "AFN Linkage Node 2 to Node 1 Volume Flow Rate", "Site Solar Altitude Angle",
+                 "Site Solar Azimuth Angle", "Site Direct Solar Radiation Rate per Area")
+
+
+def add_outputs(idf, fields=False):
     for variable in ("Zone Mean Air Temperature", "Zone Mean Radiant Temperature",
                      "Zone Air Relative Humidity", "Site Outdoor Air Drybulb Temperature",
                      "Site Outdoor Air Relative Humidity", "AFN Zone Ventilation Air Change Rate",
                      "AFN Zone Infiltration Air Change Rate", "Site Wind Speed", "Site Wind Direction"):
+        idf.newidfobject("OUTPUT:VARIABLE", Key_Value="*", Variable_Name=variable, Reporting_Frequency="Hourly")
+    for variable in FIELD_OUTPUTS if fields else ():
         idf.newidfobject("OUTPUT:VARIABLE", Key_Value="*", Variable_Name=variable, Reporting_Frequency="Hourly")

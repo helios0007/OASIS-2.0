@@ -56,7 +56,9 @@ Run all commands from the project root (`D:\IAAC\OASIS 2.0`) using the `.venv` P
 | Recorded heatwave: airport / city wind / city centre / street AC +1 °C × power cut 20–21 h / none / at peak heat / 20–06 h / no power all week | `python run_scenarios.py` (after `check_city_weather.py`) | `outputs/scenarios/` |
 | Progress deck (numbers from outputs) | `python docs/deck/collect.py` then `node docs/deck/build.js` (needs pptxgenjs, react-icons, sharp; `PPTX_SKILL` for the theme step) | `docs/OASIS_2.0_progress.pptx` |
 | Plot calibration charts | `python plot_calibration.py` | `outputs/calibration/calibration_daily_cycle.png`, `calibration_timeseries.png` |
-| Cross-checks against other tools (ASHRAE Handbook, pythermalcomfort, ISO 13790 5R1C) | `python run_crosscheck.py` | `outputs/crosscheck/crosscheck.json` (Validation view, Other tools) |
+| Cross-checks against other tools (ASHRAE Handbook, pythermalcomfort, ISO 13790 5R1C, ASHRAE 140 BESTEST 600FF/900FF) | `python run_crosscheck.py` | `outputs/crosscheck/crosscheck.json` (Validation view, Other tools) |
+| Plan field maps (radiant temperature, wind + fans, felt heat at each point; CFD-style PNGs) | `python run_plan_fields.py data/layouts/amudha_3bhk.json [--hours 111 116]` | `outputs/plan_fields/<plan>/*.png`, `fields.json` |
+| AC draw vs Prayas 1.16 kW (set-point, room size, leakage, floor) | `python check_ac_gap.py` | `outputs/ac_gap/ac_gap.csv` |
 | Climate analysis of a location, saved as a project (charts, suggestions) | `python run_climate.py --preset chennai` (or `--name X --lat .. --lon .. [--coastal]`) | `outputs/projects/<id>/project.json`, `climate/*.png`, `climate/climate.json` |
 | Start Streamlit app | `streamlit run app.py` | Local browser app (`http://localhost:8501`) |
 | Start FastAPI + Web UI server | `python run_server.py` | `http://127.0.0.1:8000` |

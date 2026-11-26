@@ -1,0 +1,116 @@
+{
+ "measured_draw_kw": 1.16,
+ "rated_cop": 3.0,
+ "weather": "recorded heatwave 1-7 May 2024 (airport)",
+ "unit": "U3",
+ "rows": [
+  {
+   "case": "base: top floor, 24 C, 6.9 m2",
+   "bedroom_m2": 6.9,
+   "cooling_kw": 2.75,
+   "draw_kw": 0.91,
+   "kwh_per_night": 7.32,
+   "cop_for_1_16_kw": 2.37,
+   "draw_vs_measured": 0.79
+  },
+  {
+   "case": "set-point 21 C",
+   "bedroom_m2": 6.9,
+   "cooling_kw": 3.34,
+   "draw_kw": 1.09,
+   "kwh_per_night": 8.74,
+   "cop_for_1_16_kw": 2.88,
+   "draw_vs_measured": 0.94
+  },
+  {
+   "case": "set-point 22 C",
+   "bedroom_m2": 6.9,
+   "cooling_kw": 3.14,
+   "draw_kw": 1.03,
+   "kwh_per_night": 8.26,
+   "cop_for_1_16_kw": 2.71,
+   "draw_vs_measured": 0.89
+  },
+  {
+   "case": "set-point 26 C",
+   "bedroom_m2": 6.9,
+   "cooling_kw": 2.36,
+   "draw_kw": 0.79,
+   "kwh_per_night": 6.35,
+   "cop_for_1_16_kw": 2.03,
+   "draw_vs_measured": 0.68
+  },
+  {
+   "case": "bedroom 10 m2 (flat scaled)",
+   "bedroom_m2": 10.0,
+   "cooling_kw": 3.67,
+   "draw_kw": 1.19,
+   "kwh_per_night": 9.5,
+   "cop_for_1_16_kw": 3.16,
+   "draw_vs_measured": 1.02
+  },
+  {
+   "case": "bedroom 12 m2 (flat scaled)",
+   "bedroom_m2": 12.0,
+   "cooling_kw": 4.22,
+   "draw_kw": 1.34,
+   "kwh_per_night": 10.76,
+   "cop_for_1_16_kw": 3.63,
+   "draw_vs_measured": 1.16
+  },
+  {
+   "case": "bedroom 14 m2 (flat scaled)",
+   "bedroom_m2": 14.0,
+   "cooling_kw": 4.69,
+   "draw_kw": 1.48,
+   "kwh_per_night": 11.83,
+   "cop_for_1_16_kw": 4.05,
+   "draw_vs_measured": 1.27
+  },
+  {
+   "case": "leakage x2",
+   "bedroom_m2": 6.9,
+   "cooling_kw": 2.78,
+   "draw_kw": 0.93,
+   "kwh_per_night": 7.4,
+   "cop_for_1_16_kw": 2.4,
+   "draw_vs_measured": 0.8
+  },
+  {
+   "case": "middle floor",
+   "bedroom_m2": 6.9,
+   "cooling_kw": 2.3,
+   "draw_kw": 0.78,
+   "kwh_per_night": 6.22,
+   "cop_for_1_16_kw": 1.99,
+   "draw_vs_measured": 0.67
+  },
+  {
+   "case": "sensible heat ratio 0.6",
+   "bedroom_m2": 6.9,
+   "cooling_kw": 2.74,
+   "draw_kw": 0.91,
+   "kwh_per_night": 7.3,
+   "cop_for_1_16_kw": 2.37,
+   "draw_vs_measured": 0.79
+  },
+  {
+   "case": "bedroom 12 m2 + 22 C",
+   "bedroom_m2": 12.0,
+   "cooling_kw": 4.76,
+   "draw_kw": 1.5,
+   "kwh_per_night": 11.97,
+   "cop_for_1_16_kw": 4.1,
+   "draw_vs_measured": 1.29
+  },
+  {
+   "case": "bedroom 12 m2 + 22 C + SHR 0.6",
+   "bedroom_m2": 12.0,
+   "cooling_kw": 4.73,
+   "draw_kw": 1.49,
+   "kwh_per_night": 11.91,
+   "cop_for_1_16_kw": 4.08,
+   "draw_vs_measured": 1.28
+  }
+ ]
+}

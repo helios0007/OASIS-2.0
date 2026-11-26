@@ -74,7 +74,7 @@ def run_one(job):
 def main():
     from oasis import scenario
     n = int(sys.argv[1]) if len(sys.argv) > 1 else 1500
-    weathers = scenario.available()
+    weathers = list(scenario.WEATHERS)      # the three fixed cases the sweeps cover (not a project's future files)
     epws = {w: scenario.weather_file(w) for w in weathers}      # written once, before the workers start
     jobs = [(p, w, epws[w]) for p, w in random_designs(n, weathers)]
     print(f"{n} random designs to simulate ({', '.join(weathers)} air)")

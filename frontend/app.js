@@ -403,7 +403,8 @@ function payload() {
 // ---------------------------------------------------------------------------
 // Household: compact list in the panel, editor in a drawer
 // ---------------------------------------------------------------------------
-const AGENT_COLORS = ["#c2410c", "#2563eb", "#15803d", "#7c3aed", "#b91c1c", "#0d9488"];
+// Categorical slots of the chart kit (viz.css), in fixed order: the same person keeps the same colour
+const AGENT_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(i => `var(--viz-s${i})`);
 const ROLES = { elderly: "Elderly, at home", homemaker: "Homemaker, cooks", worker: "Worker, away by day", child: "Child" };
 const adult = a => a.age >= (OPT.body_model?.min_age ?? 18);
 
@@ -1028,69 +1029,37 @@ function bindStrip() {
   });
 }
 
-// Shared SVG frame for the week-long line charts (W in real pixels)
-function weekFrame(W, H, L, R, T, B, lo, top) {
-  const x = h => L + (h + 0.5) / HOURS * (W - L - R);
-  const y = v => T + (top - Math.max(lo, Math.min(top, v))) / (top - lo) * (H - T - B);
-  const path = s => s.map((v, h) => `${h ? "L" : "M"}${x(h).toFixed(1)},${y(v).toFixed(1)}`).join("");
-  let g = "";
-  const cw = (W - L - R) / HOURS;
-  for (let h = 0; h < HOURS; h++) if (isCut(h)) g += `<rect class="cutband" x="${x(h) - cw / 2}" y="${T}" width="${Math.max(cw, 1.5)}" height="${H - T - B}"/>`;
-  // One line a day; a label every day for a week, fewer for longer periods (about 60 px apart)
-  const nDays = Math.ceil(HOURS / 24), dayW = (W - L - R) / nDays;
-  const every = Math.max(1, Math.ceil(60 / dayW));
+// Power-cut hours as runs [from, to] (the chart's bands), and the day ticks of the period
+function cutBands() {
+  const b = [];
+  for (let h = 0; h < HOURS; h++) if (isCut(h)) { const last = b[b.length - 1]; if (last && last[1] === h - 1) last[1] = h; else b.push([h, h]); }
+  return b;
+}
+function dayAxis(plotW) {
+  const nDays = Math.ceil(HOURS / 24), dayW = plotW / nDays, every = Math.max(1, Math.ceil(60 / dayW));
+  const ticks = [], grid = [];
   for (let d = 0; d < nDays; d++) {
-    const xd = L + d * dayW;
-    if (dayW >= 6 || d % every === 0) g += `<line class="grid" x1="${xd}" x2="${xd}" y1="${T}" y2="${H - B}"/>`;
-    if (d % every === 0) g += `<text x="${xd + 4}" y="${H - 6}">${dayW > 60 || every > 1 ? dayName(d) : dayNum(d)}</text>`;
+    if (d && (dayW >= 6 || d % every === 0)) grid.push(d * 24);
+    if (d % every === 0) ticks.push({ at: d * 24, label: dayW > 60 || every > 1 ? dayName(d) : dayNum(d) });
   }
-  return { x, y, path, g };
+  return { ticks, grid };
 }
 
-function bindDrag(wrap, hitId, L, plotW) {
-  const svg = wrap.querySelector("svg"), hit = $(hitId);
-  svg.dataset.l = L; svg.dataset.w = plotW;
-  const at = e => {
-    const r = svg.getBoundingClientRect();
-    setHour(Math.max(0, Math.min(HOURS - 1, Math.floor((e.clientX - r.left - L) / plotW * HOURS))));
-  };
-  hit.style.cursor = "ew-resize";
-  hit.addEventListener("pointerdown", e => { hit.setPointerCapture(e.pointerId); at(e); });
-  hit.addEventListener("pointermove", e => { if (e.buttons === 1) at(e); });
-}
-
-function keyRow(items, L, y = 10) {
-  let kx = L;
-  return items.map(([attrs, txt]) => {
-    const s = `<g class="key"><line ${attrs} x1="${kx}" x2="${kx + 16}" y1="${y - 4}" y2="${y - 4}"/><text x="${kx + 21}" y="${y}">${esc(txt)}</text></g>`;
-    kx += 36 + txt.length * 5.9;
-    return s;
-  }).join("");
-}
-
+// The week's felt heat (viz.js): indoors, with the previewed change, outdoor air; the safe limit,
+// the power-cut hours; drag to pick the hour, hover for the values.
 function renderChart() {
-  const W = Math.floor($("chart").clientWidth);
-  if (!W || !result) return;
-  const H = 132, { L, R } = CHART, T = 20, B = 20;
-  const hi = result.heat_index, out = result.outdoor_temp, alt = preview?.heat_index;
-  const all = hi.concat(out, alt || [], [limit()]);
-  const lo = Math.floor(Math.min(...all) / 5) * 5, top = Math.ceil(Math.max(...all) / 5) * 5;
-  const f = weekFrame(W, H, L, R, T, B, lo, top);
-  let g = f.g;
-  for (let v = lo; v <= top; v += 5) {
-    g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${f.y(v)}" y2="${f.y(v)}"/>`;
-    g += `<text x="${L - 6}" y="${f.y(v) + 4}" text-anchor="end">${v}</text>`;
-  }
-  g += `<line class="limit" x1="${L}" x2="${W - R}" y1="${f.y(limit())}" y2="${f.y(limit())}"/>`;
-  g += `<text class="limit-label" x="${W - R + 6}" y="${f.y(limit()) + 4}">${limit()} °C limit</text>`;
-  g += `<path class="out" d="${f.path(out)}"/><path class="hi" d="${f.path(hi)}"/>`;
-  if (alt) g += `<path class="alt" d="${f.path(alt)}"/>`;
-  g += `<line class="cursor" id="cursor" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>`;
-  g += `<rect id="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
-  const keys = [[`class="hi"`, "felt heat indoors (°C)"], [`class="out"`, "outdoor air"]];
-  if (alt) keys.splice(1, 0, [`class="alt"`, `with ${preview.label.toLowerCase()}`]);
-  $("chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Felt heat through the week against the ${limit()} °C limit">${keyRow(keys, L)}${g}</svg>`;
-  bindDrag($("chart"), "hit", L, W - L - R);
+  if (!result || !$("chart").clientWidth) return;
+  const { L, R } = CHART, ax = dayAxis($("chart").clientWidth - L - R);
+  const series = [{ label: "Felt heat indoors", short: "indoors", values: result.heat_index, color: Viz.slot(2) }];
+  if (preview) series.push({ label: `With ${preview.label.toLowerCase()}`, short: "with change", values: preview.heat_index, color: Viz.slot(1) });
+  series.push({ label: "Outdoor air", short: "outdoor", values: result.outdoor_temp, color: "var(--viz-context)", context: true });
+  Viz.line($("chart"), {
+    series, h: 150, L, R, unit: "°C", digits: 1,
+    refs: [{ value: limit(), label: `${limit()} °C safe limit` }],
+    bands: cutBands(), extraLegend: cutBands().length ? [{ label: "power cut (fans off)", kind: "band" }] : [],
+    xTicks: ax.ticks, xGrid: ax.grid, xLabel: h => hourName(h) + (isCut(h) ? " · power cut" : ""),
+    onScrub: setHour, cursor: hour, aria: `Felt heat through the period against the ${limit()} °C limit`,
+  });
 }
 
 // One current hour everywhere: readout, strip, week grid, chart cursors, people, 3D
@@ -1109,12 +1078,8 @@ function setHour(h) {
   $("strip").children[h]?.classList.add("on");
   document.querySelectorAll(".week .cell.on").forEach(c => c.classList.remove("on"));
   document.querySelector(`.week .cell[data-h="${h}"]`)?.classList.add("on");
-  for (const [chartId, curId] of [["chart", "cursor"], ["agent-chart", "agent-cursor"]]) {
-    const svg = $(chartId).querySelector("svg"), cur = $(curId);
-    if (!svg || !cur) continue;
-    const cx = +svg.dataset.l + (h + 0.5) / HOURS * +svg.dataset.w;
-    cur.setAttribute("x1", cx); cur.setAttribute("x2", cx); cur.setAttribute("visibility", "visible");
-  }
+  $("chart")._viz?.setCursor(h);
+  $("agent-chart")._viz?.setCursor(h);
   if (tab === "people") renderAgentCards(h);
   window.OASIS3D?.setHour(h);
   if (typeof renderDiagrams === "function") renderDiagrams();
@@ -1183,28 +1148,19 @@ function renderAgentCards(h) {
 
 function renderAgentChart() {
   const wrap = $("agent-chart");
-  const W = Math.floor(wrap.clientWidth);
-  if (!W || !result.agents?.some(a => a.modelled)) { if (W) wrap.innerHTML = ""; return; }
-  const H = 180, L = 34, R = 10, T = 22, B = 20;
-  const f = weekFrame(W, H, L, R, T, B, 36.4, 39.0);
-  let g = f.g;
-  for (const v of [36.5, 37.0, 37.5, 38.0, 38.5]) {
-    g += `<line class="grid" x1="${L}" x2="${W - R}" y1="${f.y(v)}" y2="${f.y(v)}"/>`;
-    g += `<text x="${L - 5}" y="${f.y(v) + 4}" text-anchor="end">${v.toFixed(1)}</text>`;
-  }
-  const lim = BODY().core_limit_c;
-  g += `<line class="limit" x1="${L}" x2="${W - R}" y1="${f.y(lim)}" y2="${f.y(lim)}"/>`;
-  const keys = [];
-  result.agents.forEach((ag, idx) => {
-    if (!ag.modelled) return;
-    const col = AGENT_COLORS[idx % AGENT_COLORS.length], on = idx === activeIdx;
-    g += `<path fill="none" stroke="${col}" stroke-width="${on ? 2.2 : 1.2}" opacity="${on ? 1 : 0.55}" d="${f.path(ag.hourly.t_core)}"/>`;
-    keys.push([`stroke="${col}" stroke-width="${on ? 2.2 : 1.2}"`, ag.name.split(" ")[0]]);
+  if (!wrap.clientWidth) return;
+  if (!result.agents?.some(a => a.modelled)) { wrap.innerHTML = ""; return; }
+  const ax = dayAxis(wrap.clientWidth - 46), lim = BODY().core_limit_c;
+  const series = result.agents.map((ag, idx) => ag.modelled ? {
+    label: ag.name, short: ag.name.split(" ")[0], values: ag.hourly.t_core,
+    color: AGENT_COLORS[idx % AGENT_COLORS.length], dim: activeIdx !== null && activeIdx !== undefined && idx !== activeIdx,
+  } : null).filter(Boolean);
+  Viz.line(wrap, {
+    series, h: 190, lo: 36.4, hi: Math.max(39.0, lim + 0.2), unit: "°C", digits: 2, yDigits: 1,
+    refs: [{ value: lim, label: `${lim} °C core limit` }], bands: cutBands(),
+    xTicks: ax.ticks, xGrid: ax.grid, xLabel: h => hourName(h) + (isCut(h) ? " · power cut" : ""),
+    onScrub: setHour, cursor: hour, aria: "JOS-3 core temperature for each person",
   });
-  g += `<line class="cursor" id="agent-cursor" x1="0" x2="0" y1="${T}" y2="${H - B}" visibility="hidden"/>`;
-  g += `<rect id="agent-hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
-  wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="JOS-3 core temperature for each person">${keyRow(keys, L)}${g}</svg>`;
-  bindDrag(wrap, "agent-hit", L, W - L - R);
 }
 
 // ----- Basis: what the result rests on -------------------------------------

@@ -1,0 +1,78 @@
+/* OASIS chart kit (viz.js): one look for every chart in both front ends.
+   Colours by the job they do (dataviz method): categorical slots in fixed order (validated with the
+   skill's validate_palette.js on the OASIS dark card #1a212c and on white: all checks pass), one
+   context grey for the outdoor air, status red reserved for the safe limit and the power cut.
+   Dark is the default (the tool opens dark); light follows the theme toggle and .viz-light (report). */
+:root {
+  --viz-surface: #1a212c;
+  --viz-text: #e8edf4;
+  --viz-text-2: #94a3b8;
+  --viz-grid: #263041;
+  --viz-axis: #3a4658;
+  --viz-s1: #338ced; --viz-s2: #e76624; --viz-s3: #00a888; --viz-s4: #d28e05;
+  --viz-s5: #e24d8b; --viz-s6: #0aac23; --viz-s7: #9887ef; --viz-s8: #eb6263;
+  --viz-context: #7b8799;          /* outdoor air and other reference series: recessive */
+  --viz-critical: #dc3c3d;         /* status: the safe limit, failure */
+  --viz-serious: #f18a59;          /* status: near the limit */
+  --viz-band: rgba(220, 60, 61, .13);   /* power-cut hours */
+  --viz-playhead: #ef6a4d;         /* the hour shown everywhere (OASIS accent) */
+  --viz-tip-bg: #0f141c;
+  --viz-tip-border: rgba(255, 255, 255, .10);
+}
+:root[data-theme="light"], .viz-light {
+  --viz-surface: #ffffff;
+  --viz-text: #191919;
+  --viz-text-2: #5f6670;
+  --viz-grid: #e7e7e7;
+  --viz-axis: #c2c2c2;
+  --viz-s1: #257de0; --viz-s2: #f47230; --viz-s3: #00b894; --viz-s4: #f2a600;
+  --viz-s5: #ee7fac; --viz-s6: #008a17; --viz-s7: #6a4ce2; --viz-s8: #ec4647;
+  --viz-context: #8a919b;
+  --viz-band: rgba(220, 60, 61, .10);
+  --viz-tip-bg: #ffffff;
+  --viz-tip-border: rgba(11, 11, 11, .12);
+}
+
+.viz { position: relative; color: var(--viz-text); font-variant-numeric: tabular-nums; }
+.viz svg { display: block; overflow: visible; }
+.viz text { font-family: inherit; font-size: 11px; fill: var(--viz-text-2); }
+.viz .v-grid { stroke: var(--viz-grid); stroke-width: 1; shape-rendering: crispEdges; }
+.viz .v-axis { stroke: var(--viz-axis); stroke-width: 1; shape-rendering: crispEdges; }
+.viz .v-band { fill: var(--viz-band); }
+.viz .v-ref { stroke: var(--viz-critical); stroke-width: 1.5; shape-rendering: crispEdges; }
+.viz .v-ref.serious { stroke: var(--viz-serious); }
+.viz .v-ref.target { stroke: var(--viz-text-2); }
+.viz .v-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.viz .v-line.context { stroke-width: 1.5; }
+.viz .v-line.dim { opacity: .45; stroke-width: 1.5; }
+.viz .v-area { stroke: none; opacity: .10; }
+.viz .v-play { stroke: var(--viz-playhead); stroke-width: 1.5; }
+.viz .v-hover { stroke: var(--viz-text-2); stroke-width: 1; }
+.viz .v-dot { stroke: var(--viz-surface); stroke-width: 2; }
+.viz .v-end { font-size: 11px; fill: var(--viz-text); font-weight: 500; }
+.viz .v-hit { fill: transparent; cursor: crosshair; }
+.viz .v-hit.scrub { cursor: ew-resize; }
+.viz .v-bar { transition: opacity .12s; }
+.viz .v-bar.dim { opacity: .35; }
+.viz .v-val { font-size: 11px; fill: var(--viz-text); font-weight: 600; }
+
+.viz-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 6px; font-size: 11.5px; color: var(--viz-text-2); line-height: 1.4; }
+.viz-legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.viz-legend i { display: inline-block; flex: none; }
+.viz-legend i.k-line { width: 16px; height: 2px; border-radius: 1px; }
+.viz-legend i.k-dot { width: 8px; height: 8px; border-radius: 50%; }
+.viz-legend i.k-band { width: 12px; height: 10px; border-radius: 2px; background: var(--viz-band); outline: 1px solid rgba(220, 60, 61, .35); outline-offset: -1px; }
+.viz-legend i.k-ref { width: 16px; height: 0; border-top: 1.5px solid var(--viz-critical); }
+.viz-legend i.k-play { width: 2px; height: 11px; background: var(--viz-playhead); }
+
+.viz-tip { position: absolute; z-index: 30; pointer-events: none; min-width: 120px; max-width: 260px;
+  background: var(--viz-tip-bg); border: 1px solid var(--viz-tip-border); border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .28); padding: 7px 9px; font-size: 11.5px; line-height: 1.45;
+  color: var(--viz-text); opacity: 0; transition: opacity .08s; }
+.viz-tip.on { opacity: 1; }
+.viz-tip b { display: block; font-weight: 600; margin-bottom: 3px; }
+.viz-tip .r { display: flex; align-items: center; gap: 7px; justify-content: space-between; }
+.viz-tip .r span { display: inline-flex; align-items: center; gap: 6px; color: var(--viz-text-2); }
+.viz-tip .r em { font-style: normal; font-weight: 600; color: var(--viz-text); }
+.viz-tip .r i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.viz-tip .note { color: var(--viz-text-2); margin-top: 3px; }

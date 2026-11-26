@@ -43,7 +43,7 @@ from oasis.agents import (
     V_IN_ROOM, V_STILL, V_UNDER_FAN, compare_with_heat_index, simulate_household,
 )
 from oasis import period, scenario
-from oasis import building_sun, climate, daylight_rad, flat_geometry, project, zone_maps
+from oasis import building_sun, climate, daylight_rad, flat_geometry, plan_fields, project, zone_maps
 from oasis.assess import assess, assess_packages, single_changes
 from oasis import costs
 from oasis import outages
@@ -837,6 +837,79 @@ def assess_plan_building(p, plan_id, party, roster, epw, scen):
         CACHE[key] = response(*out, p, scen, areas)
     return CACHE[key]
 
+
+
+# ---------------------------------------------------------------- plan fields
+class FieldRequest(Building):
+    hour: int = Field(0, ge=0, le=24 * 60)          # hour of the tested period (0 = 00:00 on day one)
+    kind: Optional[str] = None                      # for /api/plan_fields/png: speed, wind, mrt, felt, air, rh
+
+
+FIELD_CACHE = {}
+
+
+def field_inputs(b: FieldRequest):
+    """The plan, settings, weather and cut hours of a field request, as /api/assess reads them."""
+    check_choices(b)
+    if not b.plan_id:
+        raise HTTPException(422, "The field maps need a flat drawn room by room (a plan).")
+    dumped = b.model_dump(exclude_none=True)
+    for k in ("agents", "plan_id", "party_walls", "hour", "kind"):
+        dumped.pop(k, None)
+    weather, cut_start = dumped.pop("weather"), dumped.pop("cut_start_hour", None)
+    use_neighbours = dumped.pop("neighbours", True)
+    cut_hours = cut_hours_list(cut_start, dumped.pop("cut_length_h", 1))
+    chosen = dumped.pop("period", None)
+    try:
+        epw = scenario.weather_file(weather, chosen)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+    p = period.apply(dict(BASELINE, **dumped), chosen)
+    around = urban.surroundings_for_home() if use_neighbours else None
+    if around:
+        p["surroundings"] = around
+    return PLAN_DIR / f"{b.plan_id}.3dm", p, epw, b.party_walls, cut_hours
+
+
+def field_result(b: FieldRequest):
+    path, p, epw, party, cut_hours = field_inputs(b)
+    key = json.dumps([str(path), p, str(epw), party, list(cut_hours), b.hour], sort_keys=True, default=str)
+    if key not in FIELD_CACHE:
+        try:
+            F = plan_fields.fields(path, b.hour, p, epw, party, cut_hours, lock=SIMULATION_LOCK)
+        except Exception as error:
+            raise HTTPException(500, f"The field maps failed: {error}")
+        if len(FIELD_CACHE) >= 40:        # each holds the full grids
+            FIELD_CACHE.pop(next(iter(FIELD_CACHE)))
+        FIELD_CACHE[key] = F
+    return key, FIELD_CACHE[key]
+
+
+@app.post("/api/plan_fields")
+def plan_field_maps(b: FieldRequest):
+    """Radiant temperature, air speed (wind through the plan + fans), felt heat, air and humidity at
+    every 0.2 m of a room-by-room plan, at one hour (oasis/plan_fields.py)."""
+    _, F = field_result(b)
+    out = plan_fields.grids_json(F, step=2)
+    out["notes"] = {k: v for k, v in {
+        "mrt": "Seated person (0.6 m): every surface's simulated temperature weighted by how much of the view it fills, plus the sun through the windows (SolarCal).",
+        "speed": "Wind through the plan (2D flow driven by EnergyPlus's window flows) plus the ceiling fans' downdraught where the power is on. Screening, not 3D CFD.",
+        "wind": "Wind alone: 2D lattice Boltzmann flow on a 0.1 m grid, each window pushing in or drawing out the air EnergyPlus sends through it that hour. Screening, not 3D CFD.",
+        "felt": "Heat index of the room's air, moved by half the point's radiant difference from the room mean and lowered by the cooling of the point's air speed (ASHRAE 55).",
+    }.items()}
+    return out
+
+
+@app.post("/api/plan_fields/png")
+def plan_field_png(b: FieldRequest):
+    """One field as a CFD-style picture (PNG) for reports."""
+    if b.kind not in plan_fields.KINDS:
+        raise HTTPException(422, f"kind must be one of {', '.join(plan_fields.KINDS)}.")
+    key, F = field_result(b)
+    png = plan_fields.OUT / "png" / f"{hashlib.sha1(key.encode()).hexdigest()[:12]}_{b.kind}.png"
+    if not png.exists():
+        plan_fields.render(F, b.kind, png)
+    return FileResponse(png, media_type="image/png", filename=f"oasis_{b.kind}_{F['hour']:03d}h.png")
 
 
 # ---------------------------------------------------------------- projects

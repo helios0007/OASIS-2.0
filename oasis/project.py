@@ -18,7 +18,10 @@ A stage block:
 import hashlib
 import json
 import re
+import os
 import shutil
+import threading
+import time
 from datetime import datetime, timezone
 
 import config
@@ -26,6 +29,10 @@ import config
 ROOT = config.OUT / "projects"
 STAGES = ("location", "climate", "site", "building", "scenario", "results")
 ID_PATTERN = r"^[a-z0-9-]{1,48}-[0-9a-f]{6}$"
+# One project file, many server threads (the main tool and /sim save to it at the same time): reads and
+# writes go one at a time. On Windows a file another process still has open cannot be replaced, so the
+# swap is retried for a moment before giving up.
+LOCK = threading.RLock()
 
 
 def now():
@@ -57,16 +64,26 @@ def load(pid):
     path = folder(pid) / "project.json"
     if not path.exists():
         raise FileNotFoundError(f"No project {pid}")
-    return json.loads(path.read_text(encoding="utf-8"))
+    with LOCK:
+        return json.loads(path.read_text(encoding="utf-8"))
 
 
 def save(p):
     d = folder(p["id"])
     d.mkdir(parents=True, exist_ok=True)
     p["updated"] = now()
-    tmp = d / "project.json.tmp"
-    tmp.write_text(json.dumps(p, indent=2, default=str), encoding="utf-8")
-    tmp.replace(d / "project.json")          # never leave a half-written file
+    tmp = d / f"project.json.{os.getpid()}.{threading.get_ident()}.tmp"
+    with LOCK:
+        tmp.write_text(json.dumps(p, indent=2, default=str), encoding="utf-8")
+        for attempt in range(20):                # never leave a half-written file
+            try:
+                tmp.replace(d / "project.json")
+                break
+            except PermissionError:
+                if attempt == 19:
+                    tmp.unlink(missing_ok=True)
+                    raise
+                time.sleep(0.05)
     return p
 
 

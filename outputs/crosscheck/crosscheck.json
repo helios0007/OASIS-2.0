@@ -2409,5 +2409,134 @@
   "same_order": true,
   "inputs_shared": "weather, geometry, constructions, internal gains (EnergyPlus output), air change rate (EnergyPlus AFN output)",
   "inputs_own": "solar on each surface (isotropic sky, from the weather file), heat transfer and storage (ISO 13790 Annex C)"
+ },
+ "bestest": {
+  "rows": [
+   {
+    "case": "600FF",
+    "settings": "oasis",
+    "output": "max",
+    "oasis_c": 65.36,
+    "ref_low_c": 62.37,
+    "ref_high_c": 68.36,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "600FF",
+    "settings": "oasis",
+    "output": "min",
+    "oasis_c": -12.87,
+    "ref_low_c": -13.84,
+    "ref_high_c": -9.9,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "600FF",
+    "settings": "oasis",
+    "output": "mean",
+    "oasis_c": 25.96,
+    "ref_low_c": 24.26,
+    "ref_high_c": 26.1,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "600FF",
+    "settings": "spec",
+    "output": "max",
+    "oasis_c": 63.1,
+    "ref_low_c": 62.37,
+    "ref_high_c": 68.36,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "600FF",
+    "settings": "spec",
+    "output": "min",
+    "oasis_c": -12.44,
+    "ref_low_c": -13.84,
+    "ref_high_c": -9.9,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "600FF",
+    "settings": "spec",
+    "output": "mean",
+    "oasis_c": 24.98,
+    "ref_low_c": 24.26,
+    "ref_high_c": 26.1,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "900FF",
+    "settings": "oasis",
+    "output": "max",
+    "oasis_c": 45.3,
+    "ref_low_c": 43.25,
+    "ref_high_c": 46.0,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "900FF",
+    "settings": "oasis",
+    "output": "min",
+    "oasis_c": 1.99,
+    "ref_low_c": 0.6,
+    "ref_high_c": 2.16,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "900FF",
+    "settings": "oasis",
+    "output": "mean",
+    "oasis_c": 26.18,
+    "ref_low_c": 24.46,
+    "ref_high_c": 25.69,
+    "inside": false,
+    "outside_by_c": 0.49
+   },
+   {
+    "case": "900FF",
+    "settings": "spec",
+    "output": "max",
+    "oasis_c": 43.88,
+    "ref_low_c": 43.25,
+    "ref_high_c": 46.0,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "900FF",
+    "settings": "spec",
+    "output": "min",
+    "oasis_c": 1.41,
+    "ref_low_c": 0.6,
+    "ref_high_c": 2.16,
+    "inside": true,
+    "outside_by_c": 0.0
+   },
+   {
+    "case": "900FF",
+    "settings": "spec",
+    "output": "mean",
+    "oasis_c": 25.15,
+    "ref_low_c": 24.46,
+    "ref_high_c": 25.69,
+    "inside": true,
+    "outside_by_c": 0.0
+   }
+  ],
+  "inside_spec": 6,
+  "inside_oasis": 5,
+  "n": 6,
+  "reference": "ASHRAE Standard 140-2020 Informative Annex B8, Table B8-5 (BSIMAC, CSE, DeST, EnergyPlus, ESP-r, TRNSYS); RESULTS5-2A.xlsx and 725650TYCST.epw from NREL BESTEST-GSR",
+  "note": "spec: terrain Country, FullInteriorAndExterior (the standard's). oasis: terrain City, FullExterior (the flats'). City terrain lowers the wind at the walls: about +1 C on the annual mean, +2 C on the peak; the solar setting changes less than 0.1 C. City is kept for Chennai's flats (urban site; the calibration used it)."
  }
 }

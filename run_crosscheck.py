@@ -22,3 +22,9 @@ if __name__ == "__main__":
               f"5R1C mean {v['iso_5r1c']['mean_c']} max {v['iso_5r1c']['max_c']} safe {v['iso_5r1c']['safe_hours']} | "
               f"RMSE {v['rmse_c']} | window gain 5R1C / E+ transmitted {v['params']['window_gain_over_energyplus_transmitted']}")
     print("Order of the changes:", room["order_by_mean_cooling"], "same:", room["same_order"])
+    bt = r["bestest"]
+    print(f"BESTEST 600FF/900FF: {bt['inside_spec']}/{bt['n']} inside the Annex B8 range with the standard's settings, "
+          f"{bt['inside_oasis']}/{bt['n']} with OASIS's")
+    for x in bt["rows"]:
+        print(f"  {x['case']} {x['settings']:5s} {x['output']:4s} {x['oasis_c']:7.2f}  range {x['ref_low_c']} to {x['ref_high_c']}"
+              f"  {'ok' if x['inside'] else 'outside by ' + str(x['outside_by_c'])}")

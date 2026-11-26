@@ -16,6 +16,7 @@ const DG_RAMPS = {
   air: ["#f7fbff", "#c6dbef", "#6baed6", "#2171b5", "#08306b"],
   wet: ["#fff7ec", "#c7e9c0", "#41ab5d", "#006d2c"],
   light: ["#1c2454", "#2a968c", "#fae060"],
+  jet: ["#00007f", "#0000ff", "#007fff", "#00ffff", "#7fff7f", "#ffff00", "#ff7f00", "#ff0000", "#7f0000"],   // CFD plots
 };
 const DIAGRAMS = {
   felt: { label: "Felt heat", unit: "°C", hourly: true, ramp: "heat", lo: 26, hi: 52, mark: () => limit(),
@@ -30,10 +31,56 @@ const DIAGRAMS = {
     note: "Zone air relative humidity (EnergyPlus)." },
   flow: { label: "Air flow", unit: "ach", hourly: true, ramp: "air", lo: 0, hi: 60,
     note: "Outdoor air through each room, air changes an hour (EnergyPlus AirflowNetwork: open windows and cracks, wind and stack). Arrows: the hour's wind outside, air coming in on the side it blows on and leaving on the far side." },
+  wind: { label: "Wind (no fans)", unit: "m/s", hourly: true, ramp: "air", lo: 0, hi: 1, fieldOnly: true,
+    note: "Wind through the flat with the fans off: field maps only." },
   daylight: { label: "Daylight", unit: "%", ramp: "light", lo: 0, hi: 10,
     note: "Daylight factor at desk height under an overcast sky (Radiance, the whole floor on a 0.25 m grid). 2 % is the usual minimum for a living room." },
 };
 let dgKind = "felt", dgShown = false, dgView = "plan";      // dgView: "plan", or a section "x" (A-A) / "y" (B-B)
+
+// ---------------------------------------------------------------- field maps (/api/plan_fields)
+// "room": one value per room (EnergyPlus zones). "field": a value at every 0.2 m (oasis/plan_fields.py):
+// radiant temperature by view of each surface + sun patches, wind through the plan + fans, felt heat.
+let dgDetail = "room", dgFields = {}, dgFieldBusy = null, dgFieldTimer = null;
+const DG_FIELD = { felt: "felt", radiant: "mrt", flow: "speed", wind: "wind", air: "air", rh: "rh" };
+const DG_FIELD_RANGE = { felt: [30, 50], speed: [0, 2], wind: [0, 1] };
+const DG_FIELD_BANDS = 14;
+const dgFieldKey = () => { if (!ranFor) return null; const q = JSON.parse(ranFor); delete q.agents; return JSON.stringify(q); };
+const dgFieldAt = h => { const k = dgFieldKey(); return k && dgFields[k + "@" + h]; };
+function dgFieldWant(h) {
+  if (dgDetail !== "field" || !result?.unit?.geometry || result.unit.single_room || dgFieldAt(h)) return;
+  clearTimeout(dgFieldTimer);
+  dgFieldTimer = setTimeout(() => dgFieldFetch(h), 350);            // wait for the timeline to settle
+}
+async function dgFieldFetch(h) {
+  const k = dgFieldKey();
+  if (!k || dgFields[k + "@" + h] || dgFieldBusy === k + "@" + h) return;
+  dgFieldBusy = k + "@" + h; renderDiagrams();
+  try {
+    dgFields[k + "@" + h] = await api("/api/plan_fields", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...JSON.parse(k), hour: h }) });
+  } catch (e) {
+    toast("The field map failed", { type: "error", detail: e.message });
+  }
+  if (dgFieldBusy === k + "@" + h) dgFieldBusy = null;
+  renderDiagrams();
+}
+async function dgFieldPng(kind, h) {
+  const k = dgFieldKey();
+  if (!k) return;
+  try {
+    const res = await fetch("/api/plan_fields/png", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...JSON.parse(k), hour: h, kind }) });
+    if (!res.ok) throw new Error((await res.json()).detail || res.statusText);
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(await res.blob()), download: `oasis_${kind}_${hourName(h).replace(/[^0-9A-Za-z]+/g, "_")}.png` });
+    a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  } catch (e) { toast("The picture failed", { type: "error", detail: e.message }); }
+}
+function dgFieldRange(fk, F) {
+  if (DG_FIELD_RANGE[fk]) return DG_FIELD_RANGE[fk];
+  const v = F.fields[fk].flat().filter(x => x !== null).sort((a, b) => a - b);
+  const lo = Math.floor(v[0]), hi = Math.ceil(v[Math.floor(v.length * 0.97)]) + 1;     // sun patches go off the top
+  return [lo, Math.max(hi, lo + 1)];
+}
+const dgBand = t => Math.min(DG_FIELD_BANDS - 1, Math.max(0, Math.floor(t * DG_FIELD_BANDS))) / (DG_FIELD_BANDS - 1);
 
 const dgNum = v => typeof v === "function" ? v() : v;
 function dgColour(ramp, t) {
@@ -46,6 +93,8 @@ const roomName = n => n.replace(/_/g, " ").replace(/\b\w/, ch => ch.toUpperCase(
 
 // The value of one room for a diagram at hour h (null when the run has no such output)
 function dgValue(kind, room, h) {
+  const F = dgDetail === "field" && DG_FIELD[kind] ? dgFieldAt(h) : null, fr = F?.rooms?.[room];
+  if (fr) return { felt: fr.felt_mean, radiant: fr.mrt_mean, flow: fr.speed_mean, wind: fr.speed_mean, air: fr.t, rh: fr.rh }[kind] ?? null;
   const r = result.unit.rooms[room];
   if (!r) return null;
   if (kind === "felt") return r.hi[h];
@@ -79,16 +128,23 @@ function planSvg(kind, h, { print = false, width = null } = {}) {
   const M = 2.7, LEG = 3.2;                                  // margin round the plan, legend band (m)
   const W = x1 - x0 + 2 * M, H = y1 - y0 + 2 * M + LEG;
   const X = x => (x - x0 + M).toFixed(3), Y = y => (y1 - y + M).toFixed(3);   // north up
-  const lo = dgNum(D.lo), hi = dgNum(D.hi);
+  const F = dgDetail === "field" && DG_FIELD[kind] ? dgFieldAt(h) : null, fk = DG_FIELD[kind];
+  const [lo, hi] = F ? dgFieldRange(fk, F) : [dgNum(D.lo), dgNum(D.hi)];
   const t = v => (v - lo) / (hi - lo || 1);
   const parts = [];
 
-  // Rooms: filled by their value (daylight: the Radiance grid itself)
+  // Rooms: filled by their value (daylight: the Radiance grid itself; field: the 0.2 m grid)
   const day = kind === "daylight" ? dgDaylight() : null;
+  if (F) {
+    F.fields[fk].forEach((row, ri) => row.forEach((val, ci) => {
+      if (val === null) return;
+      parts.push(`<rect x="${X(F.x0 + ci * F.dx)}" y="${Y(F.y0 + (ri + 1) * F.dx)}" width="${(F.dx + 0.012).toFixed(3)}" height="${(F.dx + 0.012).toFixed(3)}" style="fill:${dgColour("jet", dgBand(t(val)))}"/>`);
+    }));
+  }
   for (const [name, r] of Object.entries(g.rooms)) {
     const v = dgValue(kind, name, h);
     for (const [a, b, c, d] of r.rects) {
-      const fill = day ? "none" : v === null ? (print ? "#f3f4f6" : "var(--muted)") : dgColour(D.ramp, t(v));
+      const fill = day || F ? "none" : v === null ? (print ? "#f3f4f6" : "var(--muted)") : dgColour(D.ramp, t(v));
       parts.push(`<rect x="${X(a)}" y="${Y(d)}" width="${(c - a).toFixed(3)}" height="${(d - b).toFixed(3)}" style="fill:${fill}"/>`);
     }
   }
@@ -122,9 +178,21 @@ function planSvg(kind, h, { print = false, width = null } = {}) {
     }
   }
 
+  // Field air flow: small arrows along the wind through the plan (direction only, as in CFD plots)
+  if (F && (fk === "speed" || fk === "wind")) {
+    const { ux, uy } = F.flow, every = 3, al = F.dx * every * 0.42;
+    for (let ri = 1; ri < ux.length; ri += every) for (let ci = 1; ci < ux[ri].length; ci += every) {
+      const a = ux[ri][ci], b = uy[ri][ci], sp = Math.hypot(a, b);
+      if (sp < 0.02 || F.fields[fk][ri][ci] === null) continue;
+      const cx = F.x0 + (ci + 0.5) * F.dx, cy = F.y0 + (ri + 0.5) * F.dx, dx = a / sp * al, dy = b / sp * al;
+      const hx = cx + dx, hy = cy + dy, px = -dy * 0.45, py = dx * 0.45;
+      parts.push(`<line x1="${X(cx - dx)}" y1="${Y(cy - dy)}" x2="${X(hx)}" y2="${Y(hy)}" style="stroke:#111;stroke-width:0.025"/>`
+        + `<path d="M${X(hx)} ${Y(hy)} L${X(hx - dx * 0.5 + px)} ${Y(hy - dy * 0.5 + py)} L${X(hx - dx * 0.5 - px)} ${Y(hy - dy * 0.5 - py)} Z" style="fill:#111"/>`);
+    }
+  }
   // Air flow: the wind outside, in through the openings it blows on, out through the far ones
   const wind = u.outdoor?.wind_deg, ws = u.outdoor?.wind_ms;
-  if (kind === "flow" && wind) {
+  if (kind === "flow" && wind && !F) {
     const bearing = ((wind[h] - (g.orientation_deg || 0)) * Math.PI) / 180;      // plan bearing the wind comes from
     const from = [Math.sin(bearing), Math.cos(bearing)];
     const NORM = { north: [0, 1], south: [0, -1], east: [1, 0], west: [-1, 0] };
@@ -159,7 +227,9 @@ function planSvg(kind, h, { print = false, width = null } = {}) {
     const fs = Math.max(0.2, Math.min(0.42, wide / 7)), v = dgValue(kind, name, h);
     const halo = `paint-order:stroke;stroke:${C.halo};stroke-width:${(fs * 0.35).toFixed(3)}px;stroke-linejoin:round`;
     parts.push(`<text x="${X(cx)}" y="${(+Y(cy) - fs * 0.25).toFixed(3)}" style="fill:${C.label};font-size:${fs.toFixed(3)}px;text-anchor:middle;${halo}">${esc(roomName(name))}</text>`);
-    parts.push(`<text x="${X(cx)}" y="${(+Y(cy) + fs * 1.05).toFixed(3)}" style="fill:${C.label};font-size:${(fs * 1.25).toFixed(3)}px;font-weight:700;text-anchor:middle;${halo}">${dgFmt(kind, v)}<tspan style="font-size:${(fs * 0.8).toFixed(3)}px;font-weight:400"> ${D.unit}</tspan></text>`);
+    const speedy = F && (kind === "flow" || kind === "wind"), unit = speedy ? "m/s" : D.unit;
+    const shown = speedy && v !== null ? v.toFixed(2) : dgFmt(kind, v);
+    parts.push(`<text x="${X(cx)}" y="${(+Y(cy) + fs * 1.05).toFixed(3)}" style="fill:${C.label};font-size:${(fs * 1.25).toFixed(3)}px;font-weight:700;text-anchor:middle;${halo}">${shown}<tspan style="font-size:${(fs * 0.8).toFixed(3)}px;font-weight:400"> ${unit}</tspan></text>`);
   }
 
   // The two section lines (A-A east-west, B-B north-south), as drawn by sectionSvg
@@ -181,15 +251,18 @@ function planSvg(kind, h, { print = false, width = null } = {}) {
 
   // Legend: the ramp, its ends, the safe-limit tick
   const ly = y1 - y0 + 2 * M + 0.5, lx = M, lw = Math.min(W - 2 * M, 9), steps = 40;
-  const ramp = Array.from({ length: steps }, (_, i) => `<rect x="${(lx + (i * lw) / steps).toFixed(3)}" y="${ly.toFixed(3)}" width="${(lw / steps + 0.01).toFixed(3)}" height="0.38" style="fill:${dgColour(D.ramp, i / (steps - 1))}"/>`).join("");
-  const mk = D.mark ? D.mark() : null;
+  const ramp = F ? Array.from({ length: DG_FIELD_BANDS }, (_, i) => `<rect x="${(lx + (i * lw) / DG_FIELD_BANDS).toFixed(3)}" y="${ly.toFixed(3)}" width="${(lw / DG_FIELD_BANDS + 0.01).toFixed(3)}" height="0.38" style="fill:${dgColour("jet", i / (DG_FIELD_BANDS - 1))}"/>`).join("")
+    : Array.from({ length: steps }, (_, i) => `<rect x="${(lx + (i * lw) / steps).toFixed(3)}" y="${ly.toFixed(3)}" width="${(lw / steps + 0.01).toFixed(3)}" height="0.38" style="fill:${dgColour(D.ramp, i / (steps - 1))}"/>`).join("");
+  const mk = D.mark && (!F || fk === "felt") ? D.mark() : null;
   const tick = mk !== null && mk > lo && mk < hi ? `<line x1="${(lx + t(mk) * lw).toFixed(3)}" y1="${(ly - 0.12).toFixed(3)}" x2="${(lx + t(mk) * lw).toFixed(3)}" y2="${(ly + 0.5).toFixed(3)}" style="stroke:${C.ink};stroke-width:0.07"/>
     <text x="${(lx + t(mk) * lw).toFixed(3)}" y="${(ly + 0.95).toFixed(3)}" style="fill:${C.ink};font-size:0.3px;text-anchor:middle">${mk} limit</text>` : "";
   const when = D.hourly ? hourName(h) + (isCut(h) ? " · power cut" : "") : kind === "daylight" ? "typical year" : `whole period, ${HOURS} h`;
-  parts.push(`<text x="${lx.toFixed(3)}" y="${(ly - 0.25).toFixed(3)}" style="fill:${C.ink};font-size:0.36px;font-weight:700">${esc(D.label)} <tspan style="font-weight:400;fill:${C.soft}">(${D.unit}) · ${esc(when)}</tspan></text>
+  const lab = F ? { felt: "Felt heat at each point", mrt: "Radiant temperature at each point", speed: "Air speed (wind + fans)", wind: "Wind through the flat (fans off)", air: "Air temperature", rh: "Humidity" }[fk] : D.label;
+  const lunit = F && (fk === "speed" || fk === "wind") ? "m/s" : D.unit;
+  parts.push(`<text x="${lx.toFixed(3)}" y="${(ly - 0.25).toFixed(3)}" style="fill:${C.ink};font-size:0.36px;font-weight:700">${esc(lab)} <tspan style="font-weight:400;fill:${C.soft}">(${lunit}) · ${esc(when)}</tspan></text>
     ${ramp}${tick}
     <text x="${lx.toFixed(3)}" y="${(ly + 0.85).toFixed(3)}" style="fill:${C.soft};font-size:0.3px">${lo}</text>
-    <text x="${(lx + lw).toFixed(3)}" y="${(ly + 0.85).toFixed(3)}" style="fill:${C.soft};font-size:0.3px;text-anchor:end">${hi}${kind === "daylight" ? " or more" : ""}</text>`);
+    <text x="${(lx + lw).toFixed(3)}" y="${(ly + 0.85).toFixed(3)}" style="fill:${C.soft};font-size:0.3px;text-anchor:end">${hi}${kind === "daylight" || F ? " or more" : ""}</text>`);
 
   const size = width ? `width="${width}"` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W.toFixed(3)} ${H.toFixed(3)}" ${size} style="font-family:Inter,Segoe UI,sans-serif;background:${C.bg}" role="img" aria-label="${esc(D.label)} on the floor plan">${parts.join("")}</svg>`;
@@ -321,6 +394,13 @@ function dgTable(kind, h) {
   }).join("")}</tbody></table>`;
 }
 
+// The spread inside each room for the field shown
+function dgFieldTable(F) {
+  return `<table class="dg-table sm"><thead><tr><th>Room</th><th>Felt heat</th><th>Radiant</th><th>Air speed</th></tr></thead><tbody>${Object.entries(F.rooms).map(([n, r]) =>
+    `<tr><td>${esc(roomName(n))}</td><td class="mono">${r.felt_min.toFixed(0)}–${r.felt_max > 55 ? "55+" : r.felt_max.toFixed(0)} °C</td><td class="mono">${r.mrt_min.toFixed(1)}–${r.mrt_max.toFixed(1)} °C</td><td class="mono">${r.speed_mean.toFixed(2)} m/s</td></tr>`).join("")}</tbody></table>
+    <p class="muted sm">${Object.values(F.rooms).some(r => r.felt_max > 55) ? "55+: a sun patch, where the heat index formula is used far outside its range; read it as dangerous, not as a number. " : ""}Outdoor ${F.outdoor.t.toFixed(1)} °C, wind ${F.outdoor.wind_ms.toFixed(1)} m/s from ${Math.round(F.outdoor.wind_deg)}°; ${F.cut ? "power cut, fans off" : "fans on"}${F.sun.alt > 0 ? `; sun ${Math.round(F.sun.alt)}° up, ${Math.round(F.sun.dni)} W/m² beam (+${F.sun.delta_mrt.toFixed(1)} °C radiant where it lands)` : ""}.</p>`;
+}
+
 // ---------------------------------------------------------------- the view in the centre
 function renderDiagrams() {
   const box = $("plan-dg");
@@ -332,19 +412,26 @@ function renderDiagrams() {
   const kind = dgKind === "daylight" || DIAGRAMS[dgKind] ? dgKind : "felt";
   const D = DIAGRAMS[kind];
   const needLight = kind === "daylight" && !dgDaylight();
-  const view = kind === "daylight" ? "plan" : dgView;                 // daylight is a floor grid: plan only
-  const tabs = Object.entries(DIAGRAMS).map(([k, d]) => `<button type="button" class="tool" data-dg="${k}" aria-pressed="${k === kind}">${esc(d.label)}</button>`).join("");
+  const fieldOn = dgDetail === "field" && !!DG_FIELD[kind];
+  const view = kind === "daylight" || fieldOn ? "plan" : dgView;      // daylight and fields are floor grids: plan only
+  if (fieldOn) dgFieldWant(hour);
+  const F = fieldOn ? dgFieldAt(hour) : null, busy = fieldOn && !F;
+  const detail = [["room", "Per room"], ["field", "Field"]].map(([k, l]) =>
+    `<button type="button" class="tool" data-dgdetail="${k}" aria-pressed="${k === dgDetail}" title="${k === "field" ? "A value at every 0.2 m: radiant temperature, wind and fans, felt heat" : "One value per room (EnergyPlus zones)"}">${l}</button>`).join("");
+  const tabs = Object.entries(DIAGRAMS).filter(([k, d]) => !d.fieldOnly || dgDetail === "field").map(([k, d]) => `<button type="button" class="tool" data-dg="${k}" aria-pressed="${k === kind}">${esc(d.label)}</button>`).join("");
   const views = [["plan", "Plan"], ["x", "Section A–A"], ["y", "Section B–B"]].map(([k, l]) =>
     `<button type="button" class="tool" data-dgview="${k}" aria-pressed="${k === view}" ${kind === "daylight" && k !== "plan" ? "disabled" : ""}>${l}</button>`).join("");
-  const drawing = needLight ? `<div class="dg-empty"><p>No daylight map yet.</p><p class="muted sm">Radiance works out the whole floor in about 10 s.</p>
+  const drawing = busy ? `<div class="dg-empty"><p>${dgFieldBusy ? "Working out the field at " + esc(hourName(hour)) + "…" : "Field map at " + esc(hourName(hour))}</p><p class="muted sm">EnergyPlus with each surface's temperature and each window's air flow, then the flow through the plan: about 20 s for a new hour.</p></div>`
+    : needLight ? `<div class="dg-empty"><p>No daylight map yet.</p><p class="muted sm">Radiance works out the whole floor in about 10 s.</p>
         <button type="button" class="btn btn-outline" id="rad-run" ${typeof radBusy !== "undefined" && radBusy ? "disabled" : ""}>${typeof radBusy !== "undefined" && radBusy ? "Running Radiance…" : "Make the daylight map"}</button></div>`
     : view === "plan" ? planSvg(kind, hour) : sectionSvg(kind, hour, view);
-  box.innerHTML = `<div class="dg-bar card-glass" role="toolbar" aria-label="Diagram">${views}<span class="u-sep"></span>${tabs}</div>
+  const png = F ? `<span class="u-sep"></span><button type="button" class="tool" data-dgpng="${DG_FIELD[kind]}" title="Download this field as a picture (PNG)">PNG</button>` : "";
+  box.innerHTML = `<div class="dg-bar card-glass" role="toolbar" aria-label="Diagram">${detail}<span class="u-sep"></span>${views}<span class="u-sep"></span>${tabs}${png}</div>
     <div class="dg-body">
       <div class="dg-plan">${drawing}</div>
       <div class="dg-side">
-        <p class="sm">${esc(D.note)}</p>
-        ${needLight ? "" : dgTable(kind, hour)}
+        <p class="sm">${esc(F ? F.notes[DG_FIELD[kind]] || D.note : D.note)}</p>
+        ${F ? dgFieldTable(F) : needLight || busy ? "" : dgTable(kind, hour)}
         <p class="muted sm">${D.hourly ? "Move the timeline below to see another hour." : ""} ${view === "plan" ? "Walls: black outside, dashed shared with the next flat, thin inside; blue lines are windows; A and B mark the sections." : "The flat's storey is filled, the other storeys of the block in outline; blue lines are windows; the dashed yellow line is the sun at that hour, in the plane of the cut."} ${esc(result.unit.geometry.name || "")}</p>
       </div>
     </div>`;
@@ -361,6 +448,10 @@ function showDiagrams(on) {
 document.addEventListener("click", e => {
   const b = e.target.closest?.("[data-dg]");
   if (b) { dgKind = b.dataset.dg; renderDiagrams(); return; }
+  const dd = e.target.closest?.("[data-dgdetail]");
+  if (dd) { dgDetail = dd.dataset.dgdetail; if (dgDetail === "room" && dgKind === "wind") dgKind = "flow"; renderDiagrams(); return; }
+  const pg = e.target.closest?.("[data-dgpng]");
+  if (pg) { dgFieldPng(pg.dataset.dgpng, hour); return; }
   const v = e.target.closest?.("[data-dgview]");
   if (v) { dgView = v.dataset.dgview; renderDiagrams(); return; }
   if (e.target.closest?.("#v3-view-dg")) { showDiagrams(true); return; }

@@ -199,32 +199,40 @@ function elevationSvg(k, opts = {}){
 }
 
 // ---------------- charts ----------------
+// Line charts through the shared kit (../viz.js): same look, legend rules and hover as the main tool.
+// series [{v, c, label, short, dash (context series), w (> 2: emphasised, < 1.5: dimmed)}]
+// o: w, h, lo, hi, dp, unit, digits, bands [[from, to)], limit, limitLabel, playhead, phId, noDates, xLabel
+let TL = null;                         // the timeline chart's x scale (tick() moves its playhead)
 function lines(series, o = {}){
-  const W = o.w || 1000, H = o.h || 150, L = 34, R = 8, T = 8, B = 18, n = series[0].v.length;
-  const lo = o.lo ?? 0, hi = o.hi ?? Math.max(...series.flatMap(s => s.v)) * 1.08;
-  const X = i => L + i / (n - 1) * (W - L - R), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
-  let s = "";
-  (o.bands || []).forEach(([a, b]) => s += `<rect x="${X(a)}" y="${T}" width="${Math.max(2, X(b) - X(a))}" height="${H - T - B}" fill="#e31a1c" opacity=".16"/>`);
-  for (let k = 0; k <= 3; k++){ const v = lo + (hi - lo) * k / 3; s += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#1e2734"/><text x="${L - 5}" y="${Y(v) + 3.5}" text-anchor="end" font-size="10" fill="#8592a8" font-family="JetBrains Mono">${v.toFixed(o.dp ?? 0)}</text>`; }
-  for (let d = 0; d < n / 24; d++) s += `<line x1="${X(d * 24)}" x2="${X(d * 24)}" y1="${T}" y2="${H - B}" stroke="#1e2734"/><text x="${X(d * 24 + 12)}" y="${H - 5}" text-anchor="middle" font-size="10" fill="#8592a8" font-family="JetBrains Mono">${S.week === "heatwave" && !o.noDates ? (d + 1) + " May" : "day " + (d + 1)}</text>`;
-  if (o.limit) s += `<line x1="${L}" x2="${W - R}" y1="${Y(o.limit)}" y2="${Y(o.limit)}" stroke="#e31a1c" stroke-dasharray="4 4"/><text x="${W - R - 4}" y="${Y(o.limit) - 4}" text-anchor="end" font-size="10" fill="#f87171" font-family="JetBrains Mono">${o.limitLabel}</text>`;
-  series.forEach(x => s += `<polyline points="${x.v.map((v, i) => X(i).toFixed(1) + "," + Y(v).toFixed(1)).join(" ")}" fill="none" stroke="${x.c}" stroke-width="${x.w || 1.6}" ${x.dash ? 'stroke-dasharray="3 3"' : ""}/>`);
-  if (o.playhead != null) s += `<line id="${o.phId || ""}" x1="${X(o.playhead)}" x2="${X(o.playhead)}" y1="${T - 4}" y2="${H - B}" stroke="#ef6a4d" stroke-width="1.6"/>`;
-  return { svg: s, X, W, H, L, R };
+  const n = series[0].v.length, days = Math.ceil(n / 24);
+  const dated = S.week === "heatwave" && !o.noDates;
+  const m = Viz.lineMarkup({
+    w: o.w || 1000, h: o.h || 150, lo: o.lo, hi: o.hi, yDigits: o.dp, fit: !o.phId, unit: o.unit ?? "", digits: o.digits ?? 1,
+    series: series.map((x, i) => ({ label: x.label || `series ${i + 1}`, short: x.short, values: x.v, color: x.c, context: !!x.dash, dim: x.w !== undefined && x.w < 1.5 })),
+    refs: o.limit ? [{ value: o.limit, label: o.limitLabel, inPlot: true }] : [],
+    bands: (o.bands || []).map(([p, q]) => [p, q - 1]),
+    xTicks: o.xTicks || (n >= 48 ? Array.from({ length: days }, (_, d) => ({ at: d * 24 + 12, center: true, label: dated ? `${d + 1} May` : `day ${d + 1}` })) : []),
+    xGrid: Array.from({ length: Math.max(0, days - 1) }, (_, d) => (d + 1) * 24),
+    xLabel: o.xLabel || (i => n === 168 ? clock(i) : `hour ${i}`), legend: false, endLabels: false, cursor: o.playhead,
+  });
+  const g = o.phId ? m.g.replace('class="v-play"', `class="v-play" id="${o.phId}"`) : m.g;
+  return { svg: g, attrs: m.attrs, X: m.X, W: m.W, H: m.H, L: m.L, R: m.R };
 }
-function legendHtml(items){ return `<div class="legend">${items.map(([c, t, dash]) => `<span><i style="background:${dash ? `repeating-linear-gradient(90deg,${c} 0 3px,transparent 3px 6px)` : c}"></i>${t}</span>`).join("")}</div>`; }
+// [colour, label, context?] -> the kit's legend
+function legendHtml(items){ return Viz.legend(items.map(([c, t, dash]) => ({ label: t, color: c, kind: c === "var(--viz-band)" ? "band" : c === "var(--viz-critical)" ? "ref" : "line" }))); }
 function bars24(k){
-  const f = flats(k), ks = Object.keys(f).sort((a, b) => f[a][0] - f[b][0]), W = 480, H = 140, bw = W / 24;
-  let s = ""; ks.forEach((x, i) => { const v = f[x][0], h = v / 168 * (H - 20); s += `<rect x="${i * bw + 1.5}" y="${H - 16 - h}" width="${bw - 3}" height="${h}" rx="1.5" fill="${ramp(safeT(v))}" ${x === S.flat ? 'stroke="#ef6a4d" stroke-width="2"' : ""}><title>${flatName(x)}: ${v} h</title></rect>`; });
-  s += `<text x="0" y="${H - 3}" font-size="10" fill="#8592a8" font-family="JetBrains Mono">24 flats, fewest safe hours → most</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Safe hours per flat">${s}</svg>`;
+  const f = flats(k), ks = Object.keys(f).sort((a, b) => f[a][0] - f[b][0]);
+  const m = Viz.barsMarkup({ w: 480, h: 150, hi: 168, unit: "h", valueName: "safe hours", aria: "Safe hours per flat",
+    caption: "24 flats, fewest safe hours to most",
+    items: ks.map(x => ({ label: flatName(x), value: f[x][0], color: ramp(safeT(f[x][0])), ring: x === S.flat })) });
+  return m.svg;
 }
 function gauge(v, max, limit){
   const a0 = Math.PI * .8, a1 = Math.PI * 2.2, cx = 100, cy = 92, r = 74, A = t => a0 + (a1 - a0) * t;
   const arc = (t0, t1, c, w) => { const p = t => [cx + r * Math.cos(A(t)), cy + r * Math.sin(A(t))]; const [x0, y0] = p(t0), [x1, y1] = p(t1); return `<path d="M${x0},${y0} A${r},${r} 0 ${(t1 - t0) * (a1 - a0) > Math.PI ? 1 : 0} 1 ${x1},${y1}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; };
   const t = Math.min(v / max, 1), lt = limit / max;
   const [lx, ly] = [cx + (r + 12) * Math.cos(A(lt)), cy + (r + 12) * Math.sin(A(lt))];
-  return `<svg viewBox="0 0 200 170" role="img" aria-label="Transformer hot spot">${arc(0, 1, "#1e2734", 12)}${arc(0, t, t > .9 * lt ? "#fc4e2a" : "#feb24c", 12)}<line x1="${cx + (r - 10) * Math.cos(A(lt))}" y1="${cy + (r - 10) * Math.sin(A(lt))}" x2="${lx}" y2="${ly}" stroke="#f87171" stroke-width="2"/><text x="${cx}" y="${cy + 8}" text-anchor="middle" font-family="Inter" font-weight="800" font-size="34" fill="#e8edf4">${v}</text><text x="${cx}" y="${cy + 28}" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#94a3b8">°C hot spot · fails at ${limit}</text></svg>`;
+  return `<svg class="gauge" viewBox="0 0 200 170" role="img" aria-label="Transformer hot spot">${arc(0, 1, "#1e2734", 12)}${arc(0, t, t > .9 * lt ? "#fc4e2a" : "#feb24c", 12)}<line x1="${cx + (r - 10) * Math.cos(A(lt))}" y1="${cy + (r - 10) * Math.sin(A(lt))}" x2="${lx}" y2="${ly}" stroke="#f87171" stroke-width="2"/><text x="${cx}" y="${cy + 8}" text-anchor="middle" font-family="Inter" font-weight="800" font-size="34" fill="#e8edf4">${v}</text><text x="${cx}" y="${cy + 28}" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#94a3b8">°C hot spot · fails at ${limit}</text></svg>`;
 }
 
 // ---------------- design edits: the changes OASIS ranks (/api/options choices) ----------------
@@ -302,16 +310,17 @@ function timelineHtml(){
   const r = hourly();
   if (!r) return runPrompt();
   const bands = []; r.cut.forEach((c, i) => { if (c && !r.cut[i - 1]) bands.push([i, i + 1]); });
-  const c = lines([{ v: r.out, c: "#64748b", dash: true }, { v: r.hi, c: "#fd8d3c", w: 2 }], { lo: 24, hi: 56, h: 150, w: 1500, noDates: S.week === "normal", limit: 41, limitLabel: "41 °C unsafe", bands, playhead: S.hour, phId: "ph" });
-  let ticks = ""; r.danger.forEach((d, i) => { if (d) ticks += `<rect x="${c.X(i) - 1.6}" y="0" width="3.2" height="10" fill="#e31a1c"/>`; });
-  let fans = ""; r.cut.forEach((x, i) => fans += `<rect x="${c.X(i) - 2.9}" y="0" width="5.6" height="8" fill="${x ? "#e31a1c" : "#283242"}"/>`);
+  const c = lines([{ v: r.out, c: "var(--viz-context)", dash: true, label: "Outdoor air" }, { v: r.hi, c: Viz.slot(2), label: "Felt heat indoors" }], { lo: 24, hi: 56, h: 150, w: 1500, unit: "°C", noDates: S.week === "normal", limit: 41, limitLabel: "41 °C safe limit", bands, playhead: S.hour, phId: "ph" });
+  TL = c;
+  let ticks = ""; r.danger.forEach((d, i) => { if (d) ticks += `<rect x="${c.X(i) - 1.6}" y="0" width="3.2" height="10" rx="1" fill="var(--viz-critical)"/>`; });
+  let fans = ""; r.cut.forEach((x, i) => fans += `<rect x="${c.X(i) - 2.9}" y="0" width="5.6" height="8" fill="${x ? "var(--viz-critical)" : "var(--viz-grid)"}"/>`);
   return `<div class="transport">
       <button class="ib" data-step="-24" aria-label="Back one day">⏮</button><button class="ib" data-act="play" aria-label="${S.playing ? "Pause" : "Play"}">${S.playing ? "❚❚" : "▶"}</button><button class="ib" data-step="24" aria-label="Forward one day">⏭</button>
       <span class="readout" id="tlread">${clock(S.hour)} <span>·</span> indoor ${r.hi[S.hour]} °C <span>·</span> outdoor air ${r.out[S.hour]} °C <span>·</span> fans ${r.cut[S.hour] ? "off" : "on"}</span>
-      <span class="spacer"></span>${legendHtml([["#fd8d3c", `Indoor felt heat, room in use, ${flatName(S.flat)}`], ["#64748b", "Outdoor air", true], ["#e31a1c", "Unsafe hour / power cut"]])}</div>
-    <svg class="tl" id="tl" viewBox="0 0 ${c.W} ${c.H + 34}" role="img" aria-label="Week timeline">${c.svg}
-      <g transform="translate(0,${c.H + 4})"><text x="${c.L - 5}" y="9" text-anchor="end" font-size="9.5" fill="#8592a8" font-family="JetBrains Mono">unsafe</text>${ticks}</g>
-      <g transform="translate(0,${c.H + 20})"><text x="${c.L - 5}" y="8" text-anchor="end" font-size="9.5" fill="#8592a8" font-family="JetBrains Mono">fans</text>${fans}</g></svg>`;
+      <span class="spacer"></span>${legendHtml([[Viz.slot(2), `Felt heat indoors, room in use, ${flatName(S.flat)}`], ["var(--viz-context)", "Outdoor air"], ["var(--viz-critical)", "41 °C safe limit"], ["var(--viz-band)", "Power cut (fans off)"]])}</div>
+    <div class="tlwrap"><svg class="tl" id="tl" ${c.attrs} viewBox="0 0 ${c.W} ${c.H + 34}" role="img" aria-label="Week timeline">${c.svg}
+      <g transform="translate(0,${c.H + 4})"><text x="${c.L - 6}" y="9" text-anchor="end">unsafe</text>${ticks}</g>
+      <g transform="translate(0,${c.H + 20})"><text x="${c.L - 6}" y="8" text-anchor="end">fans</text>${fans}</g></svg></div>`;
 }
 function dockBody(){
   const k = key(), st = stats(k), ck = D.checks;
@@ -321,16 +330,16 @@ function dockBody(){
   if (S.dock === "people"){
     const r = hourly();
     if (!r) return runPrompt("JOS-3 runs with each flat: a household of four, each body hour by hour.");
-    const ppl = r.people.filter(p => p.modelled), cols = ["#fd8d3c", "#feb24c", "#60a5fa"];
-    const c = lines(ppl.map((p, i) => ({ v: p.t_core, c: cols[i] })), { lo: 36.6, hi: 38.3, dp: 1, h: 120, limit: 38, limitLabel: "38.0 °C core limit", playhead: S.hour });
-    return `<div class="grid"><div class="s7"><svg class="tl" viewBox="0 0 ${c.W} ${c.H}" role="img" aria-label="Core temperature">${c.svg}</svg>${legendHtml(ppl.map((p, i) => [cols[i], p.name]))}</div>
+    const ppl = r.people.filter(p => p.modelled), cols = ppl.map((p, i) => Viz.slot(i + 1));
+    const c = lines(ppl.map((p, i) => ({ v: p.t_core, c: cols[i], label: p.name })), { lo: 36.6, hi: 38.3, dp: 1, digits: 2, unit: "°C", h: 120, limit: 38, limitLabel: "38.0 °C core limit", playhead: S.hour });
+    return `<div class="grid"><div class="s7">${legendHtml(ppl.map((p, i) => [cols[i], p.name]))}<div class="tlwrap"><svg class="tl" ${c.attrs} viewBox="0 0 ${c.W} ${c.H}" role="img" aria-label="Core temperature">${c.svg}</svg></div></div>
       <div class="s5"><table><tr><th>Person</th><th>Unsafe h</th><th>Peak core</th><th>Sweat</th></tr>${r.people.map(p => p.modelled ? `<tr><td>${esc(p.name)} · ${p.age}</td><td class="n">${p.summary.danger_hours}</td><td class="n">${p.summary.max_core_temp_c} °C</td><td class="n">${p.summary.total_sweat_liters ?? "–"}${p.summary.total_sweat_liters != null ? " L" : ""}</td></tr>` : `<tr><td>${esc(p.name)} · ${p.age}</td><td colspan="3" class="note">Not modelled: JOS-3 is an adult model</td></tr>`).join("")}</table>
       <p class="note">Unsafe when the core reaches 38.0 °C (ISO 7933). Hours at home only.</p></div></div>`;
   }
   if (S.dock === "grid"){
     const L = D.loop.slice(1), hw = { ac4: D.demand.hw, ac15: D.demand.hw_ac15, ac50: D.demand.hw_ac50 }[S.share];
-    const c = lines([{ v: D.demand.normal, c: "#64748b", dash: true }, { v: hw, c: "#fd8d3c" }], { h: 120, noDates: true });
-    return `<div class="grid"><div class="s7"><svg class="tl" viewBox="0 0 ${c.W} ${c.H}" role="img" aria-label="Block electricity">${c.svg}</svg>${legendHtml([["#64748b", "Typical week, AC in 4 %", true], ["#fd8d3c", `Heatwave, AC in ${S.share.slice(2)} %`]])}<span class="note">kW drawn by the 24 flats</span></div>
+    const c = lines([{ v: D.demand.normal, c: "var(--viz-context)", dash: true, label: "Typical week, AC in 4 %" }, { v: hw, c: Viz.slot(2), label: `Heatwave, AC in ${S.share.slice(2)} %` }], { h: 120, lo: 0, noDates: true, unit: "kW", digits: 1 });
+    return `<div class="grid"><div class="s7">${legendHtml([["var(--viz-context)", "Typical week, AC in 4 %"], [Viz.slot(2), `Heatwave, AC in ${S.share.slice(2)} %`]])}<div class="tlwrap"><svg class="tl" ${c.attrs} viewBox="0 0 ${c.W} ${c.H}" role="img" aria-label="Block electricity">${c.svg}</svg></div><span class="note">kW drawn by the 24 flats</span></div>
       <div class="s5"><table><tr><th>AC in</th><th>Street</th><th>kW/flat</th><th>Load</th><th>Hot spot</th><th>Cut</th></tr>${L.map(x => `<tr class="${Math.round(x.ac_share * 100) == S.share.slice(2) ? "on" : ""}"><td class="n">${Math.round(x.ac_share * 100)} %</td><td class="n">+${x.street_night_c}</td><td class="n">${x.peak_kw_per_flat.toFixed(2)}</td><td class="n">${Math.round(x.max_loading * 100)} %</td><td class="n">${x.max_hot_spot_c}</td><td class="n">${x.outage_hours} h</td></tr>`).join("")}</table>
       <p class="note">Heatwave week. The transformer fails above a 140 °C hot spot (IEC 60076-7); its rating is assumed until TNPDCL data arrives.</p></div></div>`;
   }
@@ -349,7 +358,8 @@ function renderDock(){
   $("dock").innerHTML = `<div class="dtabs" role="tablist">${[["timeline", "Timeline"], ["rooms", "Rooms"], ["people", "People"], ["results", "Block"], ["grid", "Grid"], ["checks", "Checks"]].map(([a, b]) => `<button role="tab" class="${S.dock === a ? "on" : ""}" data-dock="${a}">${b}</button>`).join("")}</div><div class="dbody" id="dbody">${dockBody()}</div>`;
   const tl = $("tl");
   if (tl && S.dock === "timeline"){
-    const seek = e => { const b = tl.getBoundingClientRect(), vb = tl.viewBox.baseVal, x = (e.clientX - b.left) / b.width * vb.width; S.hour = Math.max(0, Math.min(167, Math.round((x - 34) / (vb.width - 42) * 167))); tick(); };
+    const seek = e => { const b = tl.getBoundingClientRect(), vb = tl.viewBox.baseVal, x = (e.clientX - b.left) / b.width * vb.width;
+      S.hour = Math.max(0, Math.min(167, Math.floor((x - TL.L) / (vb.width - TL.L - TL.R) * 168))); tick(); };
     tl.onpointerdown = e => { tl.setPointerCapture(e.pointerId); seek(e); tl.onpointermove = seek; };
     tl.onpointerup = () => tl.onpointermove = null;
   }
@@ -403,8 +413,8 @@ function tick(){
   if ($("vpunit") && S.colourBy === "hour") $("vpunit").innerHTML = unitPlanSvg();
   if (VIEW) VIEW.paint(flatColour(key(), S.colourBy === "hour"), S.flat);
   if (r && $("ph")){
-    const tl = $("tl"), W = tl.viewBox.baseVal.width, x = 34 + S.hour / 167 * (W - 42);
-    $("ph").setAttribute("x1", x); $("ph").setAttribute("x2", x);
+    const x = TL ? TL.X(S.hour) : 0;
+    $("ph").setAttribute("x1", x); $("ph").setAttribute("x2", x); $("ph").setAttribute("visibility", "visible");
     if ($("tlread")) $("tlread").innerHTML =`${clock(S.hour)} <span>·</span> indoor ${r.hi[S.hour]} °C <span>·</span> outdoor air ${r.out[S.hour]} °C <span>·</span> fans ${r.cut[S.hour] ? "off" : "on"}`;
   } else if (S.dock === "people" && $("dbody")) $("dbody").innerHTML = dockBody();
   if ($("nowbox") && r) $("nowbox").innerHTML = nowBox(r);
@@ -417,6 +427,7 @@ function render(){
   renderHeader();
   if (S.view !== "model") disposeViews();
   ({ map: renderMap, climate: renderClimate, model: renderModel, results: renderResults, compare: renderCompare, validation: renderValidation })[S.view]();
+  requestAnimationFrame(refitAll);          // charts at their panel's real width (views.js)
 }
 let toastT;
 function toast(m){ const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }

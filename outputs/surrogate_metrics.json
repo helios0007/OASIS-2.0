@@ -3,27 +3,27 @@
   "designs_train": 4828,
   "designs_test": 1208,
   "r2": 0.987,
-  "mae_hours": 2.39,
-  "max_error_hours": 29.0,
+  "mae_hours": 2.35,
+  "max_error_hours": 27.8,
   "by_source": {
     "random rooms": {
       "designs": 300,
-      "r2": 0.962,
-      "mae_hours": 5.2,
-      "max_error_hours": 29.0
+      "r2": 0.963,
+      "mae_hours": 5.1,
+      "max_error_hours": 27.8
     },
     "grid": {
       "designs": 908,
-      "r2": 0.996,
-      "mae_hours": 1.46,
-      "max_error_hours": 8.1
+      "r2": 0.997,
+      "mae_hours": 1.44,
+      "max_error_hours": 7.9
     }
   },
   "hazard": {
     "designs": 1208,
     "r2": 0.992,
-    "mae_ch": 27.49,
-    "max_error_ch": 682.5
+    "mae_ch": 27.57,
+    "max_error_ch": 673.3
   },
   "weathers": [
     "airport",
@@ -66,22 +66,22 @@
   },
   "importance_mae_rise_h": {
     "night_vent": 22.7,
-    "weather": 11.77,
-    "wwr": 11.3,
-    "orientation_deg": 9.42,
-    "roof_solar_absorptance": 3.97,
-    "floor": 2.88,
-    "roof": 2.56,
-    "wall": 2.55,
-    "occupants": 1.8,
-    "shading_depth_m": 1.2,
-    "length_m": 0.7,
-    "height_m": 0.21,
-    "width_m": 0.16
+    "weather": 11.85,
+    "wwr": 11.39,
+    "orientation_deg": 9.47,
+    "roof_solar_absorptance": 4.0,
+    "floor": 2.94,
+    "roof": 2.59,
+    "wall": 2.54,
+    "occupants": 1.87,
+    "shading_depth_m": 1.21,
+    "length_m": 0.74,
+    "height_m": 0.23,
+    "width_m": 0.14
   },
   "envelope_share_pct": {
     "Roof": 30.3,
-    "Windows": 57.9,
-    "Walls": 11.8
+    "Windows": 58.0,
+    "Walls": 11.7
   }
 }

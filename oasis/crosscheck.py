@@ -21,6 +21,8 @@ usually checked when measurements are short (inter-model comparison, ASHRAE Stan
                  computed here from the weather file (isotropic sky), not taken from EnergyPlus.
                  The baseline and the three MVP changes are run in both: the check is whether the
                  two models rank the changes the same, not only whether they agree hour by hour.
+    5  BESTEST   ASHRAE Standard 140 free-float cases 600FF / 900FF built with OASIS's own model writer
+                 (oasis/bestest.py), against the six programs of the standard's Annex B8.
 
     python run_crosscheck.py      -> outputs/crosscheck/crosscheck.json
 """
@@ -342,9 +344,25 @@ def check_room():
             "inputs_own": "solar on each surface (isotropic sky, from the weather file), heat transfer and storage (ISO 13790 Annex C)"}
 
 
+def check_bestest():
+    """5  ASHRAE Standard 140 free-float cases 600FF / 900FF (oasis/bestest.py) against the six programs of
+    Standard 140-2020 Annex B8 (Table B8-5), with OASIS's own settings and with the standard's."""
+    from oasis import bestest
+    rows = bestest.check()
+    by = lambda mode: [r for r in rows if r["settings"] == mode]
+    return {"rows": rows, "inside_spec": sum(r["inside"] for r in by("spec")), "inside_oasis": sum(r["inside"] for r in by("oasis")),
+            "n": len(by("spec")),
+            "reference": "ASHRAE Standard 140-2020 Informative Annex B8, Table B8-5 (BSIMAC, CSE, DeST, EnergyPlus, ESP-r, TRNSYS); "
+                         "RESULTS5-2A.xlsx and 725650TYCST.epw from NREL BESTEST-GSR",
+            "note": "spec: terrain Country, FullInteriorAndExterior (the standard's). oasis: terrain City, FullExterior (the flats'). "
+                    "City terrain lowers the wind at the walls: about +1 C on the annual mean, +2 C on the peak; the solar "
+                    "setting changes less than 0.1 C. City is kept for Chennai's flats (urban site; the calibration used it)."}
+
+
 def run_all():
     OUT.mkdir(parents=True, exist_ok=True)
     res = {"made": pd.Timestamp.now().isoformat(timespec="minutes"),
-           "climate": check_climate(), "heat_index": check_heat_index(), "outdoor": check_outdoor(), "room": check_room()}
+           "climate": check_climate(), "heat_index": check_heat_index(), "outdoor": check_outdoor(), "room": check_room(),
+           "bestest": check_bestest()}
     (OUT / "crosscheck.json").write_text(json.dumps(res, indent=1))
     return res

@@ -70,3 +70,11 @@ outputs/*.log
 # Climate tab downloads (oasis/climate.py, oasis/future.py)
 data/weather/raw/era5_*_2016_2025_v2.json
 data/weather/raw/cmip6_*.json
+
+# Plan field maps and BESTEST: EnergyPlus run caches (regenerate with run_plan_fields.py / run_crosscheck.py)
+outputs/plan_fields/*/
+!outputs/plan_fields/amudha_3bhk/
+outputs/crosscheck/bestest/
+outputs/rerun_backup/
+outputs/rerun_aac.sh
+outputs/solweig/
