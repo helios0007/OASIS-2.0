@@ -21,8 +21,13 @@ usually checked when measurements are short (inter-model comparison, ASHRAE Stan
                  computed here from the weather file (isotropic sky), not taken from EnergyPlus.
                  The baseline and the three MVP changes are run in both: the check is whether the
                  two models rank the changes the same, not only whether they agree hour by hour.
-    5  BESTEST   ASHRAE Standard 140 free-float cases 600FF / 900FF built with OASIS's own model writer
-                 (oasis/bestest.py), against the six programs of the standard's Annex B8.
+    5  BESTEST   ASHRAE Standard 140 free-float cases 600FF / 900FF and, with night ventilation,
+                 650FF / 950FF, built with OASIS's own model writer (oasis/bestest.py), against the
+                 six programs of the standard's Annex B8.
+    6  daylight  OASIS's Radiance pipeline against exact sky-component answers for openings in a black
+                 room, uniform and CIE overcast skies, and the sun's flux (oasis/crosscheck_daylight.py).
+    7  body      JOS-3 (oasis/agents.py) against ISO 7933:2023 Predicted Heat Strain, same person,
+                 rooms and hours (oasis/crosscheck_body.py).
 
     python run_crosscheck.py      -> outputs/crosscheck/crosscheck.json
 """
@@ -345,7 +350,7 @@ def check_room():
 
 
 def check_bestest():
-    """5  ASHRAE Standard 140 free-float cases 600FF / 900FF (oasis/bestest.py) against the six programs of
+    """5  ASHRAE Standard 140 free-float cases 600FF / 900FF / 650FF / 950FF (oasis/bestest.py) against the six programs of
     Standard 140-2020 Annex B8 (Table B8-5), with OASIS's own settings and with the standard's."""
     from oasis import bestest
     rows = bestest.check()
@@ -359,10 +364,24 @@ def check_bestest():
                     "setting changes less than 0.1 C. City is kept for Chennai's flats (urban site; the calibration used it)."}
 
 
+def check_daylight():
+    """6  Radiance (OASIS's daylight pipeline) against exact answers (oasis/crosscheck_daylight.py)."""
+    from oasis import crosscheck_daylight, daylight_rad
+    if not daylight_rad.available():
+        return {"status": f"Radiance is not installed at {daylight_rad.RADIANCE}"}
+    return crosscheck_daylight.check()
+
+
+def check_body():
+    """7  JOS-3 against ISO 7933:2023 Predicted Heat Strain (oasis/crosscheck_body.py)."""
+    from oasis import crosscheck_body
+    return crosscheck_body.check()
+
+
 def run_all():
     OUT.mkdir(parents=True, exist_ok=True)
     res = {"made": pd.Timestamp.now().isoformat(timespec="minutes"),
            "climate": check_climate(), "heat_index": check_heat_index(), "outdoor": check_outdoor(), "room": check_room(),
-           "bestest": check_bestest()}
+           "bestest": check_bestest(), "daylight": check_daylight(), "body": check_body()}
     (OUT / "crosscheck.json").write_text(json.dumps(res, indent=1))
     return res

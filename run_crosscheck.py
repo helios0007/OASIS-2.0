@@ -1,6 +1,6 @@
 """Cross-checks of OASIS against other tools and published references (oasis/crosscheck.py).
 
-    python run_crosscheck.py     about 1 minute (4 EnergyPlus runs) -> outputs/crosscheck/crosscheck.json
+    python run_crosscheck.py     about 2 minutes (12 EnergyPlus runs, Radiance, JOS-3) -> outputs/crosscheck/crosscheck.json
 """
 import json
 
@@ -23,8 +23,15 @@ if __name__ == "__main__":
               f"RMSE {v['rmse_c']} | window gain 5R1C / E+ transmitted {v['params']['window_gain_over_energyplus_transmitted']}")
     print("Order of the changes:", room["order_by_mean_cooling"], "same:", room["same_order"])
     bt = r["bestest"]
-    print(f"BESTEST 600FF/900FF: {bt['inside_spec']}/{bt['n']} inside the Annex B8 range with the standard's settings, "
+    print(f"BESTEST 600FF/900FF/650FF/950FF: {bt['inside_spec']}/{bt['n']} inside the Annex B8 range with the standard's settings, "
           f"{bt['inside_oasis']}/{bt['n']} with OASIS's")
     for x in bt["rows"]:
         print(f"  {x['case']} {x['settings']:5s} {x['output']:4s} {x['oasis_c']:7.2f}  range {x['ref_low_c']} to {x['ref_high_c']}"
               f"  {'ok' if x['inside'] else 'outside by ' + str(x['outside_by_c'])}")
+    d = r["daylight"]
+    if "rows" in d:
+        print(f"Daylight vs exact: mean |diff| {d['mean_abs_diff_pct_df_over_0_5']} % of DF (DF >= 0.5 %), "
+              f"max {d['max_abs_diff_df']} DF points; sun floor flux {d['sun']['diff_pct']} %")
+    bd = r["body"]
+    print(f"JOS-3 vs ISO 7933 PHS: steady same verdict {bd['steady_same_verdict']}/{bd['steady_n']}, "
+          f"week RMSE {bd['week']['rmse_c']} C, hours over 38 C {bd['week']['hours_over_38_jos3']} / {bd['week']['hours_over_38_phs']}")

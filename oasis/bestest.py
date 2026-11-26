@@ -1,8 +1,10 @@
-"""ASHRAE Standard 140 (BESTEST) free-float cases 600FF and 900FF, built the OASIS way.
+"""ASHRAE Standard 140 (BESTEST) free-float cases 600FF, 900FF, 650FF and 950FF, built the OASIS way.
 
 The standard's check for a free-running building: an 8 x 6 x 2.7 m box in Denver with two 3 x 2 m
 south windows, no heating or cooling, 200 W of internal gains and 0.5 air changes an hour. Case
-600FF is lightweight (timber frame), 900FF heavyweight (concrete block, concrete floor). The
+600FF is lightweight (timber frame), 900FF heavyweight (concrete block, concrete floor); 650FF and
+950FF add night ventilation (1,703.16 m3/h from 18:00 to 07:00, no fan heat), the check of OASIS's
+night-ventilation intervention. The
 outputs are the year's highest, lowest and mean zone air temperature, compared with the range of
 the six programs in Standard 140-2020 Informative Annex B8 (BSIMAC, CSE, DeST, EnergyPlus, ESP-r,
 TRNSYS; data/reference/bestest/RESULTS5-2A.xlsx, Table B8-5).
@@ -50,12 +52,18 @@ CASES = {   # outside to inside
     "600FF": {"wall": ["wood_siding", "fiberglass_1", "plasterboard_1"], "floor": ["r25_600", "timber_floor"], "r_floor": 25.075},
     "900FF": {"wall": ["wood_siding", "foam", "concrete_block"], "floor": ["r25_900", "concrete_slab"], "r_floor": 25.175},
 }
+CASES["650FF"] = {**CASES["600FF"], "night_vent": True}
+CASES["950FF"] = {**CASES["900FF"], "night_vent": True}
+VENT_M3S = 1703.16 / 3600                 # Standard 140 Section 5.2.2.1.1 (case 650): vent fan 18:00-07:00
 ROOF = ["roof_deck", "fiberglass_2", "plasterboard_2"]
 
 # Standard 140-2020 Table B8-5, the six programs: (lowest, highest) of each output
 REFERENCE = {
     "600FF": {"max": (62.37, 68.36), "min": (-13.84, -9.90), "mean": (24.26, 26.10)},
     "900FF": {"max": (43.25, 46.00), "min": (0.60, 2.16), "mean": (24.46, 25.69)},
+    # 650FF / 950FF: the lowest and highest of BSIMAC, CSE, DeST, EnergyPlus, ESP-r, TRNSYS (same workbook, Tables 2)
+    "650FF": {"max": (61.13, 66.85), "min": (-17.76, -16.70), "mean": (17.60, 18.93)},
+    "950FF": {"max": (36.13, 37.10), "min": (-13.36, -12.50), "mean": (14.35, 15.00)},
 }
 
 
@@ -113,6 +121,16 @@ def build(case, mode, out_path):
     idf.newidfobject("OTHEREQUIPMENT", Name="gains", Zone_or_ZoneList_or_Space_or_SpaceList_Name="ZONE", Schedule_Name="always_on",
                      Design_Level_Calculation_Method="EquipmentLevel", Design_Level=200.0, Fraction_Latent=0.0,
                      Fraction_Radiant=0.6, Fraction_Lost=0.0)
+    if spec.get("night_vent"):
+        idf.newidfobject("SCHEDULE:COMPACT", Name="night_vent", Schedule_Type_Limits_Name="any_number",
+                         Field_1="Through: 12/31", Field_2="For: AllDays", Field_3="Until: 07:00", Field_4=1,
+                         Field_5="Until: 18:00", Field_6=0, Field_7="Until: 24:00", Field_8=1)
+        idf.newidfobject("ZONEVENTILATION:DESIGNFLOWRATE", Name="night_vent", Zone_or_ZoneList_or_Space_or_SpaceList_Name="ZONE",
+                         Schedule_Name="night_vent", Design_Flow_Rate_Calculation_Method="Flow/Zone", Design_Flow_Rate=VENT_M3S,
+                         Ventilation_Type="Natural", Constant_Term_Coefficient=1.0, Temperature_Term_Coefficient=0.0,
+                         Velocity_Term_Coefficient=0.0, Velocity_Squared_Term_Coefficient=0.0,
+                         Minimum_Indoor_Temperature=-100, Maximum_Indoor_Temperature=100, Delta_Temperature=-100,
+                         Minimum_Outdoor_Temperature=-100, Maximum_Outdoor_Temperature=100, Maximum_Wind_Speed=40)
     idf.newidfobject("OUTPUT:VARIABLE", Key_Value="ZONE", Variable_Name="Zone Mean Air Temperature", Reporting_Frequency="Hourly")
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)

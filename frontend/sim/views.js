@@ -226,12 +226,39 @@ function renderCrosscheck(){
         <p class="sub">OASIS's NWS heat index against pythermalcomfort's own code for the same formula: largest gap <b>${h.vs_pythermalcomfort_rothfusz.max_abs_diff_c} °C</b>, same safe / not safe verdict in <b>${(h.vs_pythermalcomfort_rothfusz.same_verdict_share * 100).toFixed(1)} %</b> of ${h.points.toLocaleString("en-IN")} points (${esc(h.grid)}). Against the extended heat index (Lu &amp; Romps 2022), a different model of the body: ${h.vs_extended_lu_romps.mean_abs_diff_near_limit_c} °C apart on average near the 41 °C limit, same verdict in ${(h.vs_extended_lu_romps.same_verdict_share_near_limit * 100).toFixed(0)} % of those points.</p></div>
       ${X.bestest ? `<div class="panel s12"><h4>ASHRAE Standard 140 · BESTEST free-floating cases, built by OASIS</h4>
         <table><tr><th>Case</th><th>Output</th><th>Six programs (Annex B8)</th><th>OASIS, standard's settings</th><th>OASIS, flats' settings</th></tr>${
-          ["600FF", "900FF"].flatMap(cs => ["max", "min", "mean"].map(op => { const r = m => X.bestest.rows.find(x => x.case === cs && x.output === op && x.settings === m);
+          ["600FF", "900FF", "650FF", "950FF"].filter(cs => X.bestest.rows.some(x => x.case === cs)).flatMap(cs => ["max", "min", "mean"].map(op => { const r = m => X.bestest.rows.find(x => x.case === cs && x.output === op && x.settings === m);
             const td = x => `<td class="n"><span class="${x.inside ? "ok-t" : "bad-t"}">${x.oasis_c.toFixed(1)}</span>${x.inside ? "" : ` (+${x.outside_by_c})`}</td>`;
-            return `<tr><td>${cs === "600FF" ? "600FF light" : "900FF heavy"}</td><td>${{ max: "Highest", min: "Lowest", mean: "Mean" }[op]} °C</td><td class="n">${r("spec").ref_low_c.toFixed(1)} to ${r("spec").ref_high_c.toFixed(1)}</td>${td(r("spec"))}${td(r("oasis"))}</tr>`; })).join("")}</table>
+            return `<tr><td>${{ "600FF": "600FF light", "900FF": "900FF heavy", "650FF": "650FF light + night vent", "950FF": "950FF heavy + night vent" }[cs]}</td><td>${{ max: "Highest", min: "Lowest", mean: "Mean" }[op]} °C</td><td class="n">${r("spec").ref_low_c.toFixed(1)} to ${r("spec").ref_high_c.toFixed(1)}</td>${td(r("spec"))}${td(r("oasis"))}</tr>`; })).join("")}</table>
         <p class="note">${X.bestest.inside_spec} of ${X.bestest.n} inside the range with the standard's settings, ${X.bestest.inside_oasis} of ${X.bestest.n} with the flats'. ${esc(X.bestest.note)} ${esc(X.bestest.reference)}.</p></div>` : ""}
-      <div class="panel s12"><h4>Not yet compared</h4><p class="sub">${X.bestest ? "" : "ASHRAE Standard 140 BESTEST free-floating cases 600FF / 900FF · "}Daylight: Radiance against EnergyPlus's split-flux at the room centre · SOLWEIG's radiation against ENVI-met or measured globe temperature (needs a Chennai street campaign) · the Eco-Niwas Samhita RETV calculator for the same walls and windows.</p></div>
+      ${dayPanel(X.daylight)}${bodyPanel(X.body)}
+      <div class="panel s12"><h4>Not yet compared</h4><p class="sub">Airflow between rooms against NIST CONTAM · the Chennai flat in a second engine (ESP-r, IDA ICE or TRNSYS) · SOLWEIG's radiation against ENVI-met or measured globe temperature · indoor air against loggers in Chennai flats (the field protocol in docs/field_protocol.md; python run_field_check.py scores the logs).</p></div>
     </div></div>`;
+}
+// 6 daylight: OASIS's Radiance pipeline against exact sky components (oasis/crosscheck_daylight.py)
+function dayPanel(d){
+  if (!d) return "";
+  if (!d.rows) return `<div class="panel s6"><h4>Daylight · Radiance against exact answers</h4><p class="note">${esc(d.status || "")}</p></div>`;
+  const rows = d.rows.filter(r => r.sky === "overcast"), dist = r => r.case === "roof" ? `${(r.x_m - 3).toFixed(1)} m off centre` : `${r.y_m.toFixed(1)} m from window`;
+  return `<div class="panel s6"><h4>Daylight · OASIS's Radiance against exact answers</h4>
+    <p class="sub">Daylight factor through an opening in a black room, so every lux comes straight from the sky: mean gap <b>${d.mean_abs_diff_pct_df_over_0_5} %</b> of the value (points with DF ≥ 0.5 %), largest <b>${d.max_abs_diff_df}</b> DF points, ${d.n} points, uniform and CIE overcast skies. Sun through a roof opening: floor-mean light ${d.sun.floor_mean_lux_radiance.toLocaleString("en-IN")} lux, exact ${d.sun.floor_mean_lux_exact.toLocaleString("en-IN")} (${d.sun.diff_pct > 0 ? "+" : ""}${d.sun.diff_pct} %).</p>
+    <div style="overflow-x:auto"><table><tr><th>CIE overcast sky</th><th>Point</th><th>Radiance DF</th><th>Exact DF</th></tr>${rows.map(r => `<tr><td>${r.case === "roof" ? "Roof opening" : "Window"}</td><td class="n">${dist(r)}</td><td class="n">${r.df_radiance.toFixed(2)} %</td><td class="n">${r.df_exact.toFixed(2)} %</td></tr>`).join("")}</table></div>
+    <p class="note">The Radiance side is OASIS's own pipeline (${esc(d.radiance)}); the exact side integrates the sky seen through the opening on a 400 × 400 grid (CIE 171:2006 test-case style). The sun's point values are not compared: the two-phase method spreads the sun over its sky patch (peak ${d.sun.peak_lux_radiance.toLocaleString("en-IN")} lux against ${d.sun.peak_lux_exact.toLocaleString("en-IN")} under an open sky), its known limit; the total light through the opening is kept.</p></div>`;
+}
+// 7 body: JOS-3 against ISO 7933 Predicted Heat Strain (oasis/crosscheck_body.py)
+function bodyPanel(b){
+  if (!b) return "";
+  const w = b.week, h = w.hourly, p = b.person;
+  const ch = lines([{ v: h.jos3, c: "var(--viz-s2)", label: "JOS-3 (OASIS)" }, { v: h.phs, c: "var(--viz-s1)", label: "ISO 7933 PHS" }],
+    { w: cw(6), h: 200, unit: "°C", lo: 36.5, hi: Math.max(38.2, Math.ceil(Math.max(...h.jos3, ...h.phs) * 2) / 2) });
+  const st = b.steady, airs = [...new Set(st.map(r => r.air_c))];
+  const cell = (fan, rh, a) => { const r = st.find(x => x.fan === fan && x.rh_pct === rh && x.air_c === a); const hot = v => v >= 38 ? "bad-t" : "";
+    return `<td class="n"><span class="${hot(r.jos3_core_c)}">${r.jos3_core_c.toFixed(1)}</span> / <span class="${hot(r.phs_rectal_c)}">${r.phs_rectal_c.toFixed(1)}</span></td>`; };
+  return `<div class="panel s6"><h4>Body · JOS-3 against ISO 7933 Predicted Heat Strain</h4>
+    <p class="sub">${esc(p.name)}, ${p.age}, seated, ${p.clothing_clo} clo, at home in the top-floor flat through the recorded heatwave week: core temperature ${w.rmse_c} °C apart (RMSE), highest ${w.max_jos3_c} °C (JOS-3) and ${w.max_phs_c} °C (PHS); hours at or over 38 °C: ${w.hours_over_38_jos3} and ${w.hours_over_38_phs}.</p>
+    <svg ${ch.attrs} viewBox="0 0 ${ch.W} ${ch.H}" role="img" aria-label="Core temperature, JOS-3 and PHS">${ch.svg}</svg>${legendHtml([["var(--viz-s2)", "JOS-3 (OASIS), pelvis core"], ["var(--viz-s1)", "ISO 7933 PHS, rectal"]])}
+    <div style="overflow-x:auto;margin-top:10px"><table><tr><th>4 h in a still room, core °C<br>JOS-3 / PHS</th>${airs.map(a => `<th>${a} °C</th>`).join("")}</tr>
+      ${[["fan on", 50], ["fan on", 75], ["fan off", 50], ["fan off", 75]].map(([f, rh]) => `<tr><td>${f}, ${rh} % RH</td>${airs.map(a => cell(f, rh, a)).join("")}</tr>`).join("")}</table></div>
+    <p class="note">Same safe / over 38 °C verdict in ${b.steady_same_verdict} of ${b.steady_n} steady rooms (radiant = air + 2 °C). Where it is hot and humid (39 °C and over at 75 %), PHS warms faster than JOS-3: it is an occupational standard fitted to working men, and conservative. Red: at or over 38 °C (ISO 7933's limit). PHS is chained hour by hour (core, skin and sweat state carried over) with JOS-3's own metabolic rate.</p></div>`;
 }
 const valTabs = () => `<div class="seg" role="group" aria-label="Validation" style="margin-bottom:12px"><button class="${S.vtab !== "tools" ? "on" : ""}" data-vtab="homes">Measured homes</button><button class="${S.vtab === "tools" ? "on" : ""}" data-vtab="tools">Other tools &amp; references</button></div>`;
 document.addEventListener("click", e => {
