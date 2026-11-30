@@ -2,7 +2,7 @@
 
 The instruments, sites and household survey are in `chennai_field_and_data_research.md` (sections 1C and 2). This page sets out what the scoring scripts need, so that the measurements can be compared with OASIS hour by hour.
 
-## 1. Indoor air in flats (scored by `run_field_check.py`)
+## 1. Indoor air in flats (scored by `scripts/checks/run_field_check.py`)
 
 **Where**
 - 5–10 loggers in one block that the tool has as a plan. The Sengulam block (U1–U6) is the plan the scripts use by default. For another block, load its Rhino file in /sim and put its name in the `block` column.
@@ -33,7 +33,7 @@ power_cuts.csv   date,start,end      2027-05-02,20:05,21:10
 
 ```
 python run_server.py                 (in one window)
-python run_field_check.py            -> outputs/field/summary.json, field_<logger>.png
+python scripts/checks/run_field_check.py            -> outputs/field/summary.json, field_<logger>.png
 ```
 
 **How each logger is scored**
@@ -59,9 +59,9 @@ SOLWEIG predicts the mean radiant temperature (Tmrt) 2 m above the ground. To ch
 | Check | Shows | Where |
 |---|---|---|
 | Measured homes in Dhaka and Delhi | The calibrated airflow and thermal model in real homes, but not in Chennai | Validation, Measured homes |
-| Chennai loggers (this page) | The tool on the homes it is meant for | `run_field_check.py` |
-| ASHRAE 140 tests 600FF, 900FF, 650FF and 950FF | OASIS writes and runs EnergyPlus models correctly, including night ventilation | `run_crosscheck.py` |
-| ISO 13790 5R1C | The ranking of the changes does not depend on the engine | `run_crosscheck.py` |
-| Radiance against exact answers | The daylight maps | `run_crosscheck.py` |
-| JOS-3 against ISO 7933 | The body model's 38 °C verdicts | `run_crosscheck.py` |
+| Chennai loggers (this page) | The tool on the homes it is meant for | `scripts/checks/run_field_check.py` |
+| ASHRAE 140 tests 600FF, 900FF, 650FF and 950FF | OASIS writes and runs EnergyPlus models correctly, including night ventilation | `scripts/checks/run_crosscheck.py` |
+| ISO 13790 5R1C | The ranking of the changes does not depend on the engine | `scripts/checks/run_crosscheck.py` |
+| Radiance against exact answers | The daylight maps | `scripts/checks/run_crosscheck.py` |
+| JOS-3 against ISO 7933 | The body model's 38 °C verdicts | `scripts/checks/run_crosscheck.py` |
 | Street walk (section 2) | SOLWEIG's street heat | Section 2 above (compared by hand for now) |

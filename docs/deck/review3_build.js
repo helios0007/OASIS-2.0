@@ -252,7 +252,7 @@ const OPEN_ICONS = icons(["FaHeartbeat", "FaSnowflake", "FaFan", "FaTint", "FaTe
 // ---- 6 measured evidence ---------------------------------------------------
 {
   const s = frame("The problem, measured · Dhaka homes (no Chennai loggers yet)",
-    "Source: Tasgaonkar et al. 2022 loggers, outputs/evidence/model_evening_hourly.csv (check_evening.py).");
+    "Source: Tasgaonkar et al. 2022 loggers, outputs/evidence/model_evening_hourly.csv (scripts/checks/check_evening.py).");
   headline(s, "Measured homes hold the day's heat into the evening");
   s.addChart(pres.charts.LINE, [
     { name: "Indoors, measured", labels: hours, values: R.dhaka_profile.t_meas },
@@ -271,7 +271,7 @@ const OPEN_ICONS = icons(["FaHeartbeat", "FaSnowflake", "FaFan", "FaTint", "FaTe
 // ---- 4 typical year vs recorded week --------------------------------------
 {
   const s = frame("The problem, simulated · Chennai top-floor flat",
-    "outputs/heatwave/results.csv (run_heatwave.py). Same model, windows open day and night, power cut 20-21 h.");
+    "outputs/heatwave/results.csv (scripts/simulate/run_heatwave.py). Same model, windows open day and night, power cut 20-21 h.");
   headline(s, "A typical-year file hides the danger");
   const rows = [
     [`Typical year file · ${D.weather.typical.mean_rh_pct} % humidity`, typical.safe_hours],
@@ -326,7 +326,7 @@ const OPEN_ICONS = icons(["FaHeartbeat", "FaSnowflake", "FaFan", "FaTint", "FaTe
 // ---- 6 model vs measured ---------------------------------------------------
 {
   const s = frame("Can the model be trusted? · checked against the measured homes",
-    "outputs/evidence/summary.json (check_evening.py), calibration round 4 settings.");
+    "outputs/evidence/summary.json (scripts/checks/check_evening.py), calibration round 4 settings.");
   headline(s, "The model matches measured evenings, but peaks early");
   s.addChart(pres.charts.LINE, [
     { name: "Measured", labels: hours, values: R.dhaka_profile.t_meas },
@@ -385,7 +385,7 @@ const barLabels = { showValue: true, dataLabelPosition: "outEnd", dataLabelColor
 {
   const d = R.dose;
   const s = frame("From the papers into the tool · 1 · heat dose (Chen et al. 2024)",
-    "oasis/metrics.py heat_dose, baseline room (outputs/baseline, run_mvp.py), power cut 20-21 h. Dose = felt heat index above 27 C, summed hour by hour. Limits 850 / 1,174 C.h from Chen's 7-day Guangzhou outage with no fan; here the fan's cooling is already taken off, so the comparison is indicative.");
+    "oasis/metrics.py heat_dose, baseline room (outputs/baseline, scripts/simulate/run_mvp.py), power cut 20-21 h. Dose = felt heat index above 27 C, summed hour by hour. Limits 850 / 1,174 C.h from Chen's 7-day Guangzhou outage with no fan; here the fan's cooling is already taken off, so the comparison is indicative.");
   headline(s, `The week's heat dose passes the elderly limit after ${d.hours_to_elderly_limit} hours`);
   const labels = d.running_ch.map((_, i) => `${Math.floor(i / 24) + 1} May`);
   s.addChart(pres.charts.LINE, [
@@ -444,7 +444,7 @@ const barLabels = { showValue: true, dataLabelPosition: "outEnd", dataLabelColor
     shading_depth_m: "Window overhang", length_m: "Room length", height_m: "Ceiling height", width_m: "Room width" };
   const keys = Object.keys(imp).slice(0, 9);
   const s = frame("From the papers into the tool · 4 · the AI step (Mehraban et al. 2025)",
-    "train_surrogate.py: XGBoost on three sweeps (4,536 designs) + 1,500 random rooms (run_sample.py); 20 % held out. Importance = rise in safe-hours error when one input is shuffled among the held-out designs.");
+    "scripts/surrogate/train_surrogate.py: XGBoost on three sweeps (4,536 designs) + 1,500 random rooms (scripts/simulate/run_sample.py); 20 % held out. Importance = rise in safe-hours error when one input is shuffled among the held-out designs.");
   headline(s, "How the windows are used matters most; the roof matters far more than in US homes");
   s.addChart(pres.charts.BAR, [{ name: "Effect on safe hours", labels: keys.map(k => NAMES[k] || k), values: keys.map(k => imp[k]) }],
     Object.assign({}, CHART, barLabels, {
@@ -470,7 +470,7 @@ const barLabels = { showValue: true, dataLabelPosition: "outEnd", dataLabelColor
 // ---- 17 where the home stands ---------------------------------------------
 {
   const s = frame("Outdoor air as a scenario · recorded week, power cut 20:00–21:00",
-    "outputs/scenarios/results.csv (run_scenarios.py). City centre = measured Nungambakkam offsets; street AC = +1 °C at night, literature upper case.");
+    "outputs/scenarios/results.csv (scripts/simulate/run_scenarios.py). City centre = measured Nungambakkam offsets; street AC = +1 °C at night, literature upper case.");
   const cases = [["airport", "Airport air\n(measured)"], ["city centre", "City centre air\n(measured)"], ["street", "Street beside AC units\n(+1 °C at night, literature)"]];
   const top = cases.map(c => scen(c[0], "top floor", CUT).safe_hours);
   const mid = cases.map(c => scen(c[0], "middle floor", CUT).safe_hours);

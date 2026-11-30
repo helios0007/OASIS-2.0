@@ -1,6 +1,6 @@
 """Social block of the heat exposure index (40 % of an OASIS 1.0-style index), for the flats of
 a block. Factors, weights and the way they are scored follow the research report
-(reports/Chennai grid demand and social data.md, "Recommended social block"):
+(docs/research/reports/Chennai grid demand and social data.md, "Recommended social block"):
 
     factor                         weight  scored 0-1 between fixed anchors (1 = most vulnerable)
     elderly 60+ share              0.13    0 % -> 0, 25 % -> 1   (OASIS 1.0's cap)

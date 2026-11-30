@@ -210,7 +210,7 @@ function cutOptionsHtml() {
   return html;
 }
 
-// Measured power cuts (get_outages.py), shown beside the chosen cut
+// Measured power cuts (scripts/data/get_outages.py), shown beside the chosen cut
 function outageText() {
   const m = OPT.scenario.measured_outages, h = m?.hot_season;
   if (!h || !h.days_monitored) return "";

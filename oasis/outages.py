@@ -148,5 +148,5 @@ def profile(series, months=HOT_MONTHS):
 
 
 def measured():
-    """The saved outage profile (get_outages.py), or None if it has not been made."""
+    """The saved outage profile (scripts/data/get_outages.py), or None if it has not been made."""
     return json.loads(SUMMARY.read_text()) if SUMMARY.exists() else None

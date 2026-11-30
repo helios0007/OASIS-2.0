@@ -1,0 +1,378 @@
+{
+  "name": "Case block: TNUHDB tenement, G+3, 6 flats a floor",
+  "confirmed": false,
+  "status_key": {
+    "FROM DRAWING": "on the TNUHDB plate",
+    "FROM MODEL": "scaled off the plate into the Rhino model",
+    "ASSUMED": "not on the plate or photos; to confirm"
+  },
+  "coordinates": "metres; x east along the block, y = plan top (rear balcony side); origin = outer SW corner of U1",
+  "block": {
+    "storeys": {
+      "value": 4,
+      "status": "FROM NEWS",
+      "note": "G+3: photos and Daily Thanthi, 5 May 2017"
+    },
+    "flats_per_floor": {
+      "value": 6,
+      "status": "FROM DRAWING"
+    },
+    "flats_total": {
+      "value": 24,
+      "status": "ASSUMED (storeys)"
+    },
+    "length_m": {
+      "value": 29.7,
+      "status": "FROM MODEL"
+    },
+    "depth_m": {
+      "value": 7.2,
+      "status": "FROM DRAWING"
+    },
+    "access": {
+      "value": "walk-up: a stair core between each pair of flats, no corridor; flats entered off a shared front verandah",
+      "status": "FROM DRAWING"
+    },
+    "corridor": {
+      "value": "none (not single- or double-loaded)",
+      "status": "FROM DRAWING"
+    },
+    "stair_cores": {
+      "value": [
+        [
+          3.7,
+          0.0,
+          6.2,
+          4.38
+        ],
+        [
+          13.6,
+          0.0,
+          16.1,
+          4.38
+        ],
+        [
+          23.5,
+          0.0,
+          26.0,
+          4.38
+        ]
+      ],
+      "width_m": 2.5,
+      "status": "ASSUMED (width)"
+    },
+    "built": {
+      "value": "under construction in 2017 by TNSCB, flats allotted in 2018; design year likely 2015-16",
+      "status": "FROM NEWS (design year ASSUMED)",
+      "sources": [
+        "Daily Thanthi, 5 May 2017: 685 flats, G+3, Rs 46.35 crore, TNSCB, work under way / nearly done https://www.dailythanthi.com/Districts/Chennai/2017/05/06015620/Try-to-change-the-state-of-the-hut.vpf",
+        "TrichyXpress, 16 Feb 2021: 642 flats allotted in 2018 https://trichyxpress.com/2021/02/16/824-3/"
+      ],
+      "scheme": "UNVERIFIED (the reports name TNSCB only, not JNNURM or PMAY)"
+    },
+    "lift": {
+      "value": "none",
+      "status": "ASSUMED (G+3 walk-up)"
+    },
+    "plan_north_axis_deg": {
+      "value": 0.0,
+      "status": "ASSUMED",
+      "note": "north = plan top; not on the plate"
+    },
+    "spacing_to_neighbours_m": {
+      "value": null,
+      "status": "UNKNOWN",
+      "note": "not in the model; stand-in site (Kannagi Nagar G+3 blocks) median gap 3.2 m, middle half 2.3-4.6 m (Part 1D)"
+    }
+  },
+  "heights": {
+    "floor_to_floor_m": {
+      "value": 3.0,
+      "status": "ASSUMED"
+    },
+    "slab_m": {
+      "value": 0.15,
+      "status": "ASSUMED"
+    },
+    "room_height_m": {
+      "value": 2.85,
+      "status": "ASSUMED"
+    },
+    "plinth_m": {
+      "value": 0.46,
+      "status": "ASSUMED"
+    },
+    "roof_parapet_m": {
+      "value": 0.9,
+      "status": "ASSUMED"
+    },
+    "storeys": {
+      "value": 4,
+      "status": "ASSUMED"
+    }
+  },
+  "walls": {
+    "outside_mm": {
+      "value": 230,
+      "status": "ASSUMED"
+    },
+    "partition_mm": {
+      "value": 115,
+      "status": "ASSUMED"
+    }
+  },
+  "unit_types": {
+    "value": "one type (1 room + kitchen + store + toilet), mirrored in pairs",
+    "status": "FROM DRAWING"
+  },
+  "carpet_area_m2": {
+    "value": 21.2,
+    "status": "FROM MODEL",
+    "note": "sum of room rectangles (inner faces); plate gives plinth 28 m2 and verandah 6 m2"
+  },
+  "rooms": [
+    {
+      "room": "bedroom",
+      "type": "bedroom",
+      "width_m": 1.97,
+      "depth_m": 3.49,
+      "area_m2": 6.88,
+      "status": "FROM MODEL"
+    },
+    {
+      "room": "store",
+      "type": "other",
+      "width_m": 1.27,
+      "depth_m": 3.49,
+      "area_m2": 4.43,
+      "status": "FROM MODEL"
+    },
+    {
+      "room": "toilet",
+      "type": "toilet",
+      "width_m": 1.25,
+      "depth_m": 2.36,
+      "area_m2": 2.95,
+      "status": "FROM MODEL"
+    },
+    {
+      "room": "kitchen",
+      "type": "kitchen",
+      "width_m": 1.27,
+      "depth_m": 2.14,
+      "area_m2": 2.72,
+      "status": "FROM MODEL"
+    },
+    {
+      "room": "living",
+      "type": "living",
+      "width_m": 1.97,
+      "depth_m": 2.14,
+      "area_m2": 4.22,
+      "status": "FROM MODEL"
+    }
+  ],
+  "openings": [
+    {
+      "room": "store",
+      "kind": "window",
+      "plan_wall": "north",
+      "facade": "N",
+      "azimuth_deg": 0.0,
+      "width_m": 0.8,
+      "height_m": 1.2,
+      "sill_m": 0.9,
+      "area_m2": 0.96,
+      "width_status": "FROM MODEL",
+      "height_status": "ASSUMED"
+    },
+    {
+      "room": "kitchen",
+      "kind": "window",
+      "plan_wall": "south",
+      "facade": "S",
+      "azimuth_deg": 180.0,
+      "width_m": 0.7,
+      "height_m": 1.2,
+      "sill_m": 0.9,
+      "area_m2": 0.84,
+      "width_status": "FROM MODEL",
+      "height_status": "ASSUMED"
+    },
+    {
+      "room": "living",
+      "kind": "window",
+      "plan_wall": "south",
+      "facade": "S",
+      "azimuth_deg": 180.0,
+      "width_m": 0.7,
+      "height_m": 1.2,
+      "sill_m": 0.9,
+      "area_m2": 0.84,
+      "width_status": "FROM MODEL",
+      "height_status": "ASSUMED"
+    },
+    {
+      "room": "toilet",
+      "kind": "ventilator",
+      "plan_wall": "north",
+      "facade": "N",
+      "azimuth_deg": 0.0,
+      "width_m": 0.75,
+      "height_m": 0.6,
+      "sill_m": 1.8,
+      "area_m2": 0.45,
+      "width_status": "FROM MODEL",
+      "height_status": "ASSUMED"
+    },
+    {
+      "room": "bedroom",
+      "kind": "balcony_door",
+      "plan_wall": "north",
+      "facade": "N",
+      "azimuth_deg": 0.0,
+      "width_m": 0.75,
+      "height_m": 2.1,
+      "sill_m": 0.0,
+      "area_m2": 1.58,
+      "width_status": "FROM MODEL",
+      "height_status": "ASSUMED"
+    },
+    {
+      "room": "toilet",
+      "kind": "balcony_door",
+      "plan_wall": "west",
+      "facade": "W",
+      "azimuth_deg": 270.0,
+      "width_m": 0.7,
+      "height_m": 2.1,
+      "sill_m": 0.0,
+      "area_m2": 1.47,
+      "width_status": "FROM MODEL",
+      "height_status": "ASSUMED"
+    },
+    {
+      "room": "living",
+      "kind": "entrance",
+      "plan_wall": "south",
+      "facade": "S",
+      "azimuth_deg": 180.0,
+      "width_m": 0.75,
+      "height_m": 2.1,
+      "sill_m": 0.0,
+      "area_m2": 1.58,
+      "width_status": "FROM MODEL",
+      "height_status": "ASSUMED"
+    }
+  ],
+  "doors": [
+    {
+      "rooms": [
+        "bedroom",
+        "store"
+      ],
+      "kind": "door",
+      "width_m": 0.75,
+      "width_status": "FROM MODEL",
+      "height_m": 2.1,
+      "height_status": "ASSUMED"
+    },
+    {
+      "rooms": [
+        "bedroom",
+        "living"
+      ],
+      "kind": "doorway",
+      "width_m": 0.74,
+      "width_status": "FROM MODEL",
+      "height_m": 2.1,
+      "height_status": "ASSUMED"
+    },
+    {
+      "rooms": [
+        "kitchen",
+        "living"
+      ],
+      "kind": "doorway",
+      "width_m": 0.7,
+      "width_status": "FROM MODEL",
+      "height_m": 2.1,
+      "height_status": "ASSUMED"
+    }
+  ],
+  "balconies": [
+    {
+      "name": "rear balcony (wash area), recessed",
+      "depth_m": 1.11,
+      "status": "FROM MODEL"
+    },
+    {
+      "name": "front verandah, shared with the next flat and the stair",
+      "depth_m": 1.2,
+      "status": "FROM MODEL"
+    }
+  ],
+  "sunshades": {
+    "value": "none drawn (no chajja); front openings under the verandah slab above, rear openings behind the recessed balcony",
+    "status": "UNKNOWN"
+  },
+  "jali": {
+    "value": "concrete jali at the rear of the toilets, 0.75 x 0.60 m",
+    "status": "FROM DRAWING (photo)"
+  },
+  "units": [
+    {
+      "id": "U1",
+      "position": "end of the row",
+      "party_walls": 1,
+      "next_to": [
+        "U2"
+      ]
+    },
+    {
+      "id": "U2",
+      "position": "middle of the row",
+      "party_walls": 3,
+      "next_to": [
+        "U1",
+        "U3"
+      ]
+    },
+    {
+      "id": "U3",
+      "position": "middle of the row",
+      "party_walls": 3,
+      "next_to": [
+        "U2",
+        "U4"
+      ]
+    },
+    {
+      "id": "U4",
+      "position": "middle of the row",
+      "party_walls": 3,
+      "next_to": [
+        "U3",
+        "U5"
+      ]
+    },
+    {
+      "id": "U5",
+      "position": "middle of the row",
+      "party_walls": 3,
+      "next_to": [
+        "U4",
+        "U6"
+      ]
+    },
+    {
+      "id": "U6",
+      "position": "end of the row",
+      "party_walls": 1,
+      "next_to": [
+        "U5"
+      ]
+    }
+  ],
+  "materials": "Part 3B"
+}

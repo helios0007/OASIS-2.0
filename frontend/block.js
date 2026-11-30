@@ -1,4 +1,4 @@
-// OASIS 2.0 — step 5, Block: every flat of the block on every storey (run_block.py, /api/block).
+// OASIS 2.0 — step 5, Block: every flat of the block on every storey (scripts/simulate/run_block.py, /api/block).
 // Canvas: the street elevation of the block, each flat coloured by its safe hours, and the
 // electricity the block draws hour by hour. Sidebar: the case (weather, cut, backup, AC), the
 // block's numbers, the checks against measured targets and where each input comes from.
@@ -224,7 +224,7 @@ function transformerChart(common) {
     refs: [{ value: grid.limit_fail_c, label: `${grid.limit_fail_c} °C fails` }, { value: grid.limit_risk_c, label: `${grid.limit_risk_c} °C at risk`, status: "serious" }] });
 }
 
-// Part 2 as a loop: AC share -> street air -> load -> transformer -> cut -> safe hours (run_block.py)
+// Part 2 as a loop: AC share -> street air -> load -> transformer -> cut -> safe hours (scripts/simulate/run_block.py)
 function loopHtml() {
   const L = blockData.summary.loop;
   if (!L) return "";

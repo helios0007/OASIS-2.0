@@ -1,0 +1,84 @@
+{
+  "table": [
+    {
+      "case": "Design weather file (TMYx, May from 1946)",
+      "year": 1946,
+      "may_mean_daily_max_c": 36.8,
+      "may_mean_daily_min_c": 28.3,
+      "may_hot_days_40": 2,
+      "may_warm_nights_28": 21,
+      "may_danger_days": 22,
+      "may_danger_hours": 49,
+      "felt_heat_source": "design file"
+    },
+    {
+      "case": "PMAY-U launched (25 Jun 2015)",
+      "year": 2015,
+      "may_mean_daily_max_c": 38.1,
+      "may_mean_daily_min_c": 27.0,
+      "may_hot_days_40": 7,
+      "may_warm_nights_28": 6,
+      "may_danger_days": 21,
+      "may_danger_hours": 135,
+      "felt_heat_source": "ERA5 (no station hours; undercounts)"
+    },
+    {
+      "case": "Case block built (TNSCB, under way May 2017)",
+      "year": 2017,
+      "may_mean_daily_max_c": 39.5,
+      "may_mean_daily_min_c": 27.8,
+      "may_hot_days_40": 17,
+      "may_warm_nights_28": 17,
+      "may_danger_days": 29,
+      "may_danger_hours": 256,
+      "felt_heat_source": "station (measured)"
+    },
+    {
+      "case": "Chennai LHP designed (foundation 1 Jan 2021)",
+      "year": 2020,
+      "may_mean_daily_max_c": 38.5,
+      "may_mean_daily_min_c": 28.4,
+      "may_hot_days_40": 7,
+      "may_warm_nights_28": 22,
+      "may_danger_days": 31,
+      "may_danger_hours": 340,
+      "felt_heat_source": "station (measured)"
+    },
+    {
+      "case": "PMAY-U 2.0 approved (9 Aug 2024)",
+      "year": 2024,
+      "may_mean_daily_max_c": 37.5,
+      "may_mean_daily_min_c": 28.9,
+      "may_hot_days_40": 5,
+      "may_warm_nights_28": 20,
+      "may_danger_days": 30,
+      "may_danger_hours": 412,
+      "felt_heat_source": "station (measured)"
+    }
+  ],
+  "danger_days_by_year": {
+    "2016": 28,
+    "2017": 29,
+    "2018": 31,
+    "2019": 31,
+    "2020": 31,
+    "2021": 29,
+    "2022": 31,
+    "2023": 29,
+    "2024": 30,
+    "2025": 31
+  },
+  "danger_hours_by_year": {
+    "2016": 218,
+    "2017": 256,
+    "2018": 287,
+    "2019": 395,
+    "2020": 340,
+    "2021": 102,
+    "2022": 332,
+    "2023": 334,
+    "2024": 412,
+    "2025": 263
+  },
+  "design_file_danger_days": 22
+}

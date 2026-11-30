@@ -202,7 +202,7 @@ def options():
             "safe_limit_c": SAFE_LIMIT_C,
             "temp_error_c": TEMP_ERROR_C,   # model error band on every score (metrics.TEMP_ERROR_C)
             "cut_lengths": scenario.CUT_LENGTHS,
-            # measured outage profile (get_outages.py); None until the ESMI files are supplied
+            # measured outage profile (scripts/data/get_outages.py); None until the ESMI files are supplied
             "measured_outages": outages.measured(),
             "dose": {"caution_c": CAUTION_C, "elderly_ch": DOSE_LIMIT_ELDERLY_CH,
                      "young_ch": DOSE_LIMIT_YOUNG_CH, "hi_max_c": HI_MAX_LIMIT_C,
@@ -273,13 +273,13 @@ def rhino_response(path, name):
 
 @app.get("/api/block")
 def block_results(name: str = "sengulam"):
-    """The whole-block analysis written by run_block.py (oasis/block.py): summary, one row per
+    """The whole-block analysis written by scripts/simulate/run_block.py (oasis/block.py): summary, one row per
     flat x case, and the block's hourly grid draw for each case. 404 until it has been run."""
     if not re.fullmatch(r"[a-z0-9_]+", name):
         raise HTTPException(400, "Bad block name.")
     folder = config.OUT / "block" / name
     if not (folder / "summary.json").exists():
-        raise HTTPException(404, f"No block analysis yet: run python run_block.py")
+        raise HTTPException(404, f"No block analysis yet: run python scripts/simulate/run_block.py")
     import pandas as pd
     flats = pd.read_csv(folder / "flats.csv")
     demand = pd.read_csv(folder / "demand.csv").drop(columns="hour")
@@ -320,10 +320,10 @@ def validation_summary():
 
 @app.get("/api/crosscheck")
 def crosscheck_summary():
-    """OASIS against other tools and published references (oasis/crosscheck.py, run_crosscheck.py)."""
+    """OASIS against other tools and published references (oasis/crosscheck.py, scripts/checks/run_crosscheck.py)."""
     path = config.OUT / "crosscheck" / "crosscheck.json"
     if not path.exists():
-        raise HTTPException(404, "No cross-check yet: run python run_crosscheck.py")
+        raise HTTPException(404, "No cross-check yet: run python scripts/checks/run_crosscheck.py")
     return json.loads(path.read_text())
 
 

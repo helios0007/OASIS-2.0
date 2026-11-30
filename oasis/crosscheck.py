@@ -1,6 +1,6 @@
 """Cross-checks of OASIS against other tools and published references (not against research papers).
 
-The calibration (calibrate_homes.py, oasis/validation.py) checks the model against measured homes.
+The calibration (scripts/calibration/calibrate_homes.py, oasis/validation.py) checks the model against measured homes.
 These checks ask a different question: does each part of OASIS give what an independent tool or a
 published reference gives for the same inputs? This is how building and outdoor-heat tools are
 usually checked when measurements are short (inter-model comparison, ASHRAE Standard 140 style).
@@ -29,7 +29,7 @@ usually checked when measurements are short (inter-model comparison, ASHRAE Stan
     7  body      JOS-3 (oasis/agents.py) against ISO 7933:2023 Predicted Heat Strain, same person,
                  rooms and hours (oasis/crosscheck_body.py).
 
-    python run_crosscheck.py      -> outputs/crosscheck/crosscheck.json
+    python scripts/checks/run_crosscheck.py      -> outputs/crosscheck/crosscheck.json
 """
 import json
 import math
@@ -72,7 +72,7 @@ def check_climate():
     pid = pid.read_text().strip() if pid.exists() else None
     cj = config.OUT / "projects" / (pid or "") / "climate" / "climate.json"
     if not pid or not cj.exists():
-        return {"status": "no climate analysis in the current project (run run_climate.py)"}
+        return {"status": "no climate analysis in the current project (run scripts/simulate/run_climate.py)"}
     ours = json.loads(cj.read_text(encoding="utf-8"))["design_conditions"]
     ref = ashrae_from_epw()
     rows = []

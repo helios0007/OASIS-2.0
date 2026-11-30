@@ -1,8 +1,8 @@
 """Model against measurement, for the web tool's Validation view.
 
 Reads what the calibration scripts already wrote (nothing is re-run):
-  outputs/evidence/model_evening_hourly.csv  hourly modelled vs logged indoor air, per home (check_evening.py)
-  outputs/calibration/homes/afn/summary.json  Dhaka fit (calibrate_homes.py --airflow afn, adopted settings)
+  outputs/evidence/model_evening_hourly.csv  hourly modelled vs logged indoor air, per home (scripts/checks/check_evening.py)
+  outputs/calibration/homes/afn/summary.json  Dhaka fit (scripts/calibration/calibrate_homes.py --airflow afn, adopted settings)
   outputs/calibration/homes/afn_validate_delhi/summary.json  Delhi check with the Dhaka settings
   outputs/evidence/summary.json  the evening (power-cut hour) check
 """

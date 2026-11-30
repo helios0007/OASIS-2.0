@@ -3,7 +3,7 @@
 // (a standalone .html, which the browser can also print to PDF).
 //
 // Parts 1, 3 and 4 are the flat's own runs (steps.js stepRuns), Part 2 is the block analysis
-// (run_block.py, /api/block), Part 5 the single changes of the Part 4 run (or Strategies).
+// (scripts/simulate/run_block.py, /api/block), Part 5 the single changes of the Part 4 run (or Strategies).
 // Nothing here is computed afresh except sums and counts of those results.
 // Uses app.js ($, esc, api, result, HOURS, model, state, limit, pad), steps.js (stepRuns,
 // stepOf, flat, siteName), plan_diagrams.js (planSvg, roomName) and block.js (blockData).
@@ -236,7 +236,7 @@ function rBasis(r) {
     <p class="sm">EnergyPlus 26.2, one zone per room, AirflowNetwork (windows open as the household opens them, wind and stack), the calibrated settings (Dhaka homes, checked on Delhi).
       Felt heat: NWS heat index with the ceiling fan's cooling while the power is on; safe below ${limit()} °C. The body check: JOS-3 for adults.
       Normal week: the typical year (TMYx) for the same days. Heatwave: Meenambakkam station, 1–7 May 2024, with ERA5 sunlight. Each run starts ${OPT.scenario.spinup_days} days early to warm the building up.
-      Part 2: every flat of the block run the same way, with measured AC draw, monthly use and load-shedding hours as targets (run_block.py).</p>`;
+      Part 2: every flat of the block run the same way, with measured AC draw, monthly use and load-shedding hours as targets (scripts/simulate/run_block.py).</p>`;
 }
 
 // ---------------------------------------------------------------- the file

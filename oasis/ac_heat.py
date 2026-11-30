@@ -3,7 +3,7 @@
 The heatwave weather file is the airport (Meenambakkam, 12 km inland, open
 runway). Two ways the air at a city flat can differ from that:
 
-1. City centre, measured (check_city_weather.py). Chennai's in-city IMD
+1. City centre, measured (scripts/checks/check_city_weather.py). Chennai's in-city IMD
    station, Nungambakkam, minus the airport at the same synoptic reports:
    air temperature, dew point and wind, per report time, interpolated to 24
    hours. In Apr-Jun 2016-2025 the city centre is +0.3 C at 05:30 (the
@@ -80,7 +80,7 @@ def add_ac_heat(epw_in, epw_out, night_c=STREET_AC_NIGHT_C):
 
 
 def city_centre(epw_in, epw_out, profile, wind_only=False):
-    """Measured city-centre offsets (check_city_weather.py profile_24h entry)."""
+    """Measured city-centre offsets (scripts/checks/check_city_weather.py profile_24h entry)."""
     if wind_only:
         return shift_epw(epw_in, epw_out, np.zeros(24), wind_ratio=np.array(profile["wind_ratio"]),
                          note="city-centre wind ratio (Nungambakkam/airport, measured)")

@@ -380,7 +380,7 @@ function renderInspector(){
       <div class="box"><h3>Design</h3>${Object.entries(DESIGN).map(([n, d]) => {
         const i = designPick(n), roofless = (n === "roof" || n === "roof_solar_absorptance") && +s !== D.geom.storeys;
         return `<div class="row"><span>${esc(d.title)}</span><b class="${designChanged(n) ? "chg" : ""}">${roofless ? "flat above · " : ""}${esc(d.labels[i])}<button class="edit" data-edit="${n}" aria-expanded="${S.editing === n}">${S.editing === n ? "done" : "edit"}</button></b></div>${S.editing === n ? `<div class="opts" role="group" aria-label="${esc(d.title)}">${d.labels.map((o, j) => `<button class="${i === j ? "on" : ""}" data-design="${n}:${j}">${esc(o)}</button>`).join("")}</div>` : ""}`; }).join("")}
-        <p class="note" style="margin:6px 0 0">A change is run for this flat with ▶ Simulate. The 24-flat block results are for the design as drawn (python run_block.py).</p></div>`;
+        <p class="note" style="margin:6px 0 0">A change is run for this flat with ▶ Simulate. The 24-flat block results are for the design as drawn (python scripts/simulate/run_block.py).</p></div>`;
   } else {
     const d = S.draft ? S.draft.split("|") : [S.week, S.cut, S.backup], seg = (name, opts, cur) => `<div class="seg" role="group">${opts.map(([a, b]) => `<button class="${cur === a ? "on" : ""}" data-draft="${name}:${a}">${b}</button>`).join("")}</div>`;
     body = `<div class="box">
@@ -391,7 +391,7 @@ function renderInspector(){
       <div class="field"><label>Outdoor air</label><div class="seg" role="group"><button class="${S.air === "airport" ? "on" : ""}" data-air="airport">Airport, measured</button><button class="${S.air === "street" ? "on" : ""}" data-air="street">+ street AC heat</button></div>
         ${S.air === "street" && D.street[S.share] ? `<p class="note" style="margin:6px 0 0">Urban Weather Generator, AC in ${S.share.slice(2)} % of flats: street air ${D.street[S.share].night_c.toFixed(2)} °C warmer at night, ${D.street[S.share].max_c.toFixed(2)} °C at most. Block results with this air for the heatwave${S.cut === "overload" ? " (not run with the 21–24 cut: airport air shown)" : ""}; a single flat runs with airport air.</p>` : ""}</div>
       <button class="btn primary" style="width:100%" data-act="simulate" ${S.running ? "disabled" : ""}>▶ Simulate ${S.draft ? esc(caseName(S.draft)) : "again"}</button>
-      <p class="note">▶ Simulate runs the selected flat room by room (EnergyPlus 26.2, calibrated airflow network, about 30 s), then JOS-3 for its household. The 24-flat block comes from python run_block.py.</p></div>`;
+      <p class="note">▶ Simulate runs the selected flat room by room (EnergyPlus 26.2, calibrated airflow network, about 30 s), then JOS-3 for its household. The 24-flat block comes from python scripts/simulate/run_block.py.</p></div>`;
   }
   $("insp").innerHTML = `<div class="ih"><h2>${flatName(S.flat)}</h2><p>Sengulam Colony block · ${pos}</p></div>
     <div class="itabs" role="tablist"><button role="tab" class="${S.insp === "flat" ? "on" : ""}" data-insp="flat">Flat</button><button role="tab" class="${S.insp === "run" ? "on" : ""}" data-insp="run">Run settings</button></div>${body}`;

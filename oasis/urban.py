@@ -16,7 +16,7 @@ What is measured and what is assumed (also returned to the tool):
     US reference mid-rise flats (DOE, post-1980, zone 1A) with air conditioning;
   - street heat is typed in (SENS_ANTH_W_M2 is UWG's default); tree and grass cover too;
   - UWG knows nothing of the sea breeze, and leaves wind speed as at the airport;
-  - checked only against the Nungambakkam station (check_urban_station.py), which stands
+  - checked only against the Nungambakkam station (scripts/checks/check_urban_station.py), which stands
     in an open compound, not in a street.
 """
 import hashlib
@@ -50,7 +50,7 @@ DEFAULT_HOMES = "no_ac"   # the study sites are tenements (assumed: no room air 
 NO_COOLING_C = 60.0       # °C cooling set-point for "no_ac": the cooling never runs
 HOME_WALL, HOME_ROOF = "brick_230", "rcc_150"       # OASIS baseline (build_idf.WALLS / ROOFS)
 HOME_ALBEDO = 0.3         # wall and roof: 1 - the baseline solar absorptance of 0.7
-CHECK = config.OUT / "urban_check" / "summary.json"   # written by check_urban_station.py
+CHECK = config.OUT / "urban_check" / "summary.json"   # written by scripts/checks/check_urban_station.py
 DRY_BULB, DEW_POINT, RH, IR_SKY, TOTAL_COVER, OPAQUE_COVER = 6, 7, 8, 12, 22, 23   # EPW columns
 SIGMA = 5.6697e-8         # W/m2K4
 
@@ -326,9 +326,9 @@ def make_site(name, lat, lon, radius_m, form, tree_cover, grass_cover, default_s
 
 
 def station_check(homes=DEFAULT_HOMES):
-    """The line on how the model did at the Nungambakkam station, from check_urban_station.py."""
+    """The line on how the model did at the Nungambakkam station, from scripts/checks/check_urban_station.py."""
     if not CHECK.exists():
-        return {"status": "Assumed", "text": "Not checked against a Chennai measurement (run check_urban_station.py)."}
+        return {"status": "Assumed", "text": "Not checked against a Chennai measurement (run scripts/checks/check_urban_station.py)."}
     c = json.loads(CHECK.read_text())
     m, s = c["cases"][homes], c["station"]
     return {"status": "Checked", "text": f"Checked at the Nungambakkam weather station, 1–7 May 2024: with these homes the model gives "

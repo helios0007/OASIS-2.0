@@ -1,10 +1,10 @@
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-# Weather: the recorded Chennai heatwave (get_heatwave.py: Meenambakkam
+# Weather: the recorded Chennai heatwave (scripts/data/get_heatwave.py: Meenambakkam
 # station + ERA5 sunlight, hottest 7 days Apr-Jun 2016-2025). The TMYx
 # "typical year" file stays as the template for station files and for
-# comparison (run_heatwave.py).
+# comparison (scripts/simulate/run_heatwave.py).
 TMYX_EPW = ROOT / "data" / "weather" / "chennai.epw"
 TMYX_WEEK = ((5, 10), (5, 16))   # hottest week in the TMYx file (old default)
 EPW = ROOT / "data" / "weather" / "chennai_heatwave.epw"

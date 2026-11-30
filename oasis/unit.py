@@ -2,7 +2,7 @@
 
 assess_plan(p, path) simulates the plan with the tool's settings and with each
 single design change (EnergyPlus, one zone per room, AirflowNetwork - the same
-model as run_layout.py), then puts the household through it: each person is in
+model as scripts/simulate/run_layout.py), then puts the household through it: each person is in
 the room the daily routine sends them to, and JOS-3 runs on that room's air,
 radiant temperature and humidity. It also returns the geometry the 3D tab draws
 (frontend/viewer3d.js): walls with their openings, exactly what was simulated.

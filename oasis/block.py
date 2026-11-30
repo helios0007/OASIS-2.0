@@ -1,10 +1,10 @@
 """Whole-block analysis of a TNUHDB block (Sengulam Colony, G+3 as built): every flat on
 every storey, normal weather and the recorded heatwave, power cuts with and without backup,
 air conditioners in some flats, the heat they throw into the street and the electricity the
-block draws. Run by run_block.py; results in outputs/block/<name>/.
+block draws. Run by scripts/simulate/run_block.py; results in outputs/block/<name>/.
 
 Where each number comes from (research report "Chennai grid demand and social data",
-reports/ and research_notes/; status as in that report):
+docs/research/reports/ and docs/research/notes/; status as in that report):
 
     Flat electricity without AC   one fan running where people are, two in the evening, a fridge,
                                   tube lights, a TV; scaled to the documented Perumbakkam TNUHDB flat,

@@ -30,7 +30,7 @@ INTERVENTIONS = {
 }
 
 
-# Levels for the parameter sweep (run_sweep.py). Every combination is
+# Levels for the parameter sweep (scripts/simulate/run_sweep.py). Every combination is
 # simulated, so the tool can look up any design made from these choices.
 SWEEP_LEVELS = {
     "orientation_deg": [0, 90],

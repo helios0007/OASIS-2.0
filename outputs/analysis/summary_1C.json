@@ -1,0 +1,91 @@
+{
+  "site": {
+    "label": "stand-in site: a TNUHDB tenement colony, south Chennai",
+    "lat": 12.9329,
+    "lon": 80.2414
+  },
+  "typical_day": "2023-05-26",
+  "heatwave_day": "2024-05-06",
+  "median_may_hi_mean_c": 40.3,
+  "typical": {
+    "tmax": 39.0,
+    "hi_max": 45.8,
+    "hours_hi_41": 8
+  },
+  "heatwave": {
+    "tmax": 38.0,
+    "hi_max": 54.0,
+    "hours_hi_41": 24
+  },
+  "sea_breeze": {
+    "median_onset_hour": 11.0,
+    "days": 310,
+    "days_without": 12
+  },
+  "sun_21_may": {
+    "sunrise": "05:42",
+    "sunset": "18:28",
+    "max_elevation_deg": 82.6,
+    "azimuth_at_noon_deg": 1.2,
+    "note": "At 12.9 N the sun passes almost overhead in late April and mid-August; on 21 May it is slightly north of overhead at noon."
+  },
+  "facades_heatwave_day": {
+    "Roof": {
+      "kwh_m2_day": 6.71,
+      "peak_wm2": 932,
+      "peak_hour": 11
+    },
+    "North": {
+      "kwh_m2_day": 2.3,
+      "peak_wm2": 238,
+      "peak_hour": 9
+    },
+    "East": {
+      "kwh_m2_day": 3.34,
+      "peak_wm2": 601,
+      "peak_hour": 8
+    },
+    "South": {
+      "kwh_m2_day": 1.51,
+      "peak_wm2": 179,
+      "peak_hour": 11
+    },
+    "West": {
+      "kwh_m2_day": 3.08,
+      "peak_wm2": 553,
+      "peak_hour": 15
+    }
+  },
+  "city_minus_airport": {
+    "Typical May day": {
+      "5": 0.6,
+      "8": -0.6,
+      "11": 0.0,
+      "14": -2.7,
+      "17": 0.2,
+      "20": -0.3
+    },
+    "Heatwave day": {
+      "5": 0.0,
+      "8": -1.1,
+      "11": -3.0,
+      "14": -2.2,
+      "17": -1.4,
+      "20": -0.6
+    }
+  },
+  "night": {
+    "Typical May night": {
+      "min_c": 28.6,
+      "mean_c": 30.1,
+      "hours_at_or_above_28": 10,
+      "hours": 10
+    },
+    "Heatwave night": {
+      "min_c": 31.0,
+      "mean_c": 31.8,
+      "hours_at_or_above_28": 10,
+      "hours": 10
+    }
+  }
+}

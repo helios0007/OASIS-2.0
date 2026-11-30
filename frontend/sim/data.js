@@ -1,6 +1,6 @@
 // ---------------- data: everything the views draw, from the OASIS API ----------------
 // /api/options      choices, calibration summary
-// /api/block        24 flats x every case (python run_block.py), the grid loop, street air, checks
+// /api/block        24 flats x every case (python scripts/simulate/run_block.py), the grid loop, street air, checks
 // /api/block/geometry  the block's rooms, balconies, cores (3D view, elevation, unit plan)
 // /api/projects     the current project's climate analysis (climate.json)
 // /api/assess       one flat, room by room, hour by hour (EnergyPlus + JOS-3): the unit level
@@ -61,7 +61,7 @@ async function boot(){
     await loadClimate();
     D.ready = true;
   } catch (e){
-    $("main").innerHTML = `<div class="boot"><b>Could not load OASIS</b><p class="note">${esc(e.message)}. Is the server running (python run_server.py), and has python run_block.py been run?</p></div>`;
+    $("main").innerHTML = `<div class="boot"><b>Could not load OASIS</b><p class="note">${esc(e.message)}. Is the server running (python run_server.py), and has python scripts/simulate/run_block.py been run?</p></div>`;
     return;
   }
   render();

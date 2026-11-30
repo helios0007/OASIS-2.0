@@ -1,5 +1,5 @@
 """Numbers for the Review 3 deck that deck_data.json does not hold: the mean daily
-profile (measured, model, outdoor) of the Dhaka calibration homes. Run after check_evening.py."""
+profile (measured, model, outdoor) of the Dhaka calibration homes. Run after scripts/checks/check_evening.py."""
 import json
 from pathlib import Path
 
@@ -31,7 +31,7 @@ from oasis.labels import LABELS
 from oasis.metrics import CAUTION_C, DOSE_LIMIT_ELDERLY_CH, DOSE_LIMIT_YOUNG_CH, cut_hours_list, safe_hours
 from oasis.params import BASELINE, INTERVENTIONS
 
-# Outage length and heat dose: the baseline run of run_mvp.py, re-scored (the cut only removes the fan)
+# Outage length and heat dose: the baseline run of scripts/simulate/run_mvp.py, re-scored (the cut only removes the fan)
 csv = ROOT / "outputs" / "baseline" / "eplusout.csv"
 data["outage"] = []
 for c in scenario.CUT_LENGTHS:

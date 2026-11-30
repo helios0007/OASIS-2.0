@@ -78,3 +78,6 @@ outputs/crosscheck/bestest/
 outputs/rerun_backup/
 outputs/rerun_aac.sh
 outputs/solweig/
+
+# HTTP download cache (osmnx / data fetches)
+cache/

@@ -1,0 +1,117 @@
+{
+  "site": {
+    "label": "Stand-in site: Kannagi Nagar TNUHDB G+3 tenement blocks",
+    "lat": 12.9329,
+    "lon": 80.2414
+  },
+  "radius_m": 250,
+  "coast_km": 1.89,
+  "buildings_in_circle": 126,
+  "height_m": {
+    "median": 13.6,
+    "max": 17.7
+  },
+  "height_sources": {
+    "satellite": 124,
+    "assumed 1 storey": 1,
+    "OSM tag": 1
+  },
+  "built_cover_osm": 0.325,
+  "orientation_long_axis_deg": {
+    "median": 8.0,
+    "share_within_20_of_EW": 0.37,
+    "share_within_20_of_NS": 0.61
+  },
+  "gap_to_nearest_m": {
+    "median": 3.2,
+    "p25": 2.3,
+    "p75": 4.6
+  },
+  "shadows_21_may": {
+    "09:00": {
+      "sun_elevation_deg": 45.1,
+      "sun_azimuth_deg": 74.1,
+      "open_ground_in_shade": 0.322
+    },
+    "12:00": {
+      "sun_elevation_deg": 82.5,
+      "sun_azimuth_deg": 10.2,
+      "open_ground_in_shade": 0.05
+    },
+    "15:00": {
+      "sun_elevation_deg": 47.7,
+      "sun_azimuth_deg": 286.1,
+      "open_ground_in_shade": 0.256
+    },
+    "17:00": {
+      "sun_elevation_deg": 19.7,
+      "sun_azimuth_deg": 287.3,
+      "open_ground_in_shade": 0.472
+    }
+  },
+  "surface_temperature": {
+    "date": "2024-04-29",
+    "local_time": "10:27",
+    "mean_c": 46.0,
+    "min_c": 42.5,
+    "max_c": 47.6,
+    "scene": "LC08_L2SP_142051_20240429_02_T1",
+    "scene_cloud_pct": 4.5
+  },
+  "ndvi": {
+    "date": "2024-04-29",
+    "mean_ndvi": 0.21,
+    "share_ndvi_0_3_or_more": 0.101
+  },
+  "ground_cover": {
+    "tree": 0.006,
+    "grass": 0.095,
+    "water": 0.0,
+    "built": 0.898,
+    "bare": 0.0
+  },
+  "exposure_index": {
+    "buildings": 126,
+    "mean": 6.57,
+    "tier": "High",
+    "range": [
+      5.7,
+      8.17
+    ],
+    "at_or_above_gate_5_5": 126,
+    "drivers": [
+      {
+        "factor": "surface",
+        "label": "Hot surfaces",
+        "points": 2.93,
+        "max_points": 3.33
+      },
+      {
+        "factor": "trees",
+        "label": "Few trees",
+        "points": 2.2,
+        "max_points": 2.22
+      },
+      {
+        "factor": "canyon",
+        "label": "Enclosed street",
+        "points": 0.77,
+        "max_points": 1.11
+      },
+      {
+        "factor": "roof",
+        "label": "Homes under the roof",
+        "points": 0.6,
+        "max_points": 2.22
+      },
+      {
+        "factor": "city_delta",
+        "label": "Hotter than the city",
+        "points": 0.08,
+        "max_points": 1.11
+      }
+    ],
+    "notes": [],
+    "note": "Physical exposure only (no social factors); OASIS 1.0 (HVRA) scale and tiers 4.0 / 5.5 / 7.0. The HVRA repository holds Barcelona data only, so no Chennai ward score exists there."
+  }
+}

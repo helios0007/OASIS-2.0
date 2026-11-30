@@ -51,6 +51,12 @@ THEMES = {
              "s": ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"],
              "critical": "#dc3c3d", "serious": "#f18a59", "extreme": "#f3b3a0",
              "wind": ["#1d3d63", "#2c69ad", "#5a9be0", "#a9cdf2"]},
+    # Review deck palette (docs/deck/review3_build.js): warm charcoal panel, cream text, gold and terracotta
+    "deck": {"bg": "#2A2724", "ink": "#F1E8D2", "muted": "#A39A88", "grid": "#3D3833", "axis": "#5A534C",
+             "line": "#3D3833", "context": "#8C8478", "season": "#A39A88",
+             "s": ["#E9C46A", "#E0603F", "#3FA37C", "#F08A4B", "#D98BA3", "#8FBF6A", "#A493E8", "#EB6263"],
+             "critical": "#E0603F", "serious": "#F08A4B", "extreme": "#F3B3A0",
+             "wind": ["#4A3A22", "#8A6A2E", "#C9A044", "#F1D58A"]},
 }
 T = {}
 LW = 1.6          # line width, points (the web kit's 2 px at the tool's display size)

@@ -1,0 +1,45 @@
+{
+  "design_file": {
+    "file": "chennai.epw",
+    "station": "Chennai.Intl.AP",
+    "wmo": "432790",
+    "source": "SRC-TMYx",
+    "period_of_record": "1944-2025",
+    "month_years": {
+      "ord": "1944",
+      "Jan": "2006",
+      "Feb": "1992",
+      "Mar": "2002",
+      "Apr": "1990",
+      "May": "1946",
+      "Jun": "1982",
+      "Jul": "1998",
+      "Aug": "1999",
+      "Sep": "1957",
+      "Oct": "1991",
+      "Nov": "1993",
+      "Dec": "1998"
+    },
+    "may_from": "1946",
+    "comment": "NCEI ISD/ERA5 - #years=[68] Period of Record=1944-2025; Jan=2006; Feb=1992; Mar=2002; Apr=1990; May=1946; Jun=1982; Jul=1998; Aug=1999; Sep=1957; Oct=1991; Nov=1993; Dec=1998"
+  },
+  "may": {
+    "design_file": {
+      "tmax_mean_c": 36.8,
+      "night_min_mean_c": 28.4,
+      "rh_mean_pct": 62.7,
+      "hi_max_mean_c": 43.7,
+      "days_hi_over_41": 22,
+      "nights_min_28_or_more": 22
+    },
+    "may_2024": {
+      "tmax_mean_c": 37.0,
+      "night_min_mean_c": 29.7,
+      "rh_mean_pct": 71.4,
+      "hi_max_mean_c": 48.6,
+      "days_hi_over_41": 30,
+      "nights_min_28_or_more": 28
+    }
+  },
+  "measured_days_with_24_h": 31
+}

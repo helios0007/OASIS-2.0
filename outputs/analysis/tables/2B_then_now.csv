@@ -1,0 +1,6 @@
+case,year,may_mean_daily_max_c,may_mean_daily_min_c,may_hot_days_40,may_warm_nights_28,may_danger_days,may_danger_hours,felt_heat_source
+"Design weather file (TMYx, May from 1946)",1946,36.8,28.3,2,21,22,49,design file
+PMAY-U launched (25 Jun 2015),2015,38.1,27.0,7,6,21,135,ERA5 (no station hours; undercounts)
+"Case block built (TNSCB, under way May 2017)",2017,39.5,27.8,17,17,29,256,station (measured)
+Chennai LHP designed (foundation 1 Jan 2021),2020,38.5,28.4,7,22,31,340,station (measured)
+PMAY-U 2.0 approved (9 Aug 2024),2024,37.5,28.9,5,20,30,412,station (measured)

@@ -54,7 +54,7 @@ _CITY = {}
 
 def city_land_surface():
     """(mean land surface temperature of Chennai in C, Landsat scene), from the 100 m atlas
-    (make_chennai_atlas.py); cells that are mostly water are left out. (None, None) without the atlas."""
+    (scripts/data/make_chennai_atlas.py); cells that are mostly water are left out. (None, None) without the atlas."""
     if not _CITY:
         try:
             scene = json.loads((ATLAS / "atlas.json").read_text())["landsat"]["scene"]

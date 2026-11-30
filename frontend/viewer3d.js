@@ -10,7 +10,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
 const $ = (id) => document.getElementById(id);
-const TE = 0.23, TI = 0.115, SLAB = 0.15;          // wall and slab thickness (m), as in rhino/draw_detail.py
+const TE = 0.23, TI = 0.115, SLAB = 0.15;          // wall and slab thickness (m), as in scripts/rhino/draw_detail.py
 const LAT = 13.08, DECL = 18.0;                     // Chennai; solar declination mid-May (deg)
 const P = (x, y, z) => new THREE.Vector3(x, z, -y);
 const STATUS_LABEL = { safe: "Safe", caution: "Caution", danger: "Danger", critical: "Critical", away: "Away" };

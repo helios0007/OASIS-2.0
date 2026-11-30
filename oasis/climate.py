@@ -17,7 +17,7 @@ Scenario tab picks from), IMD heatwave days, the trend, wind roses, sunlight on 
 roof and each wall, comfort with and without a fan, a source comparison, and
 plain suggestions, each with the numbers behind it and its basis.
 
-    python run_climate.py --name Chennai --lat 13.08 --lon 80.27 --coastal
+    python scripts/simulate/run_climate.py --name Chennai --lat 13.08 --lon 80.27 --coastal
 """
 import gzip
 import json
@@ -52,7 +52,7 @@ TYPICAL_REACH_KM = 30
 # Typical-year files on disk: (label, path, lat, lon)
 TYPICAL = [("Chennai TMYx 2009-2023", config.TMYX_EPW, SITES["Chennai"][2], SITES["Chennai"][3])]
 
-WEEK_DAYS = 7                      # heatwave week length (as get_heatwave.py)
+WEEK_DAYS = 7                      # heatwave week length (as scripts/data/get_heatwave.py)
 MIN_HOURS_PER_DAY = 22
 HOT_NIGHT_C = 28.0                 # a night that never drops below this (chosen; IMD has no fixed value)
 NIGHT_HOURS = (20, 6)              # 20:00 to 06:00

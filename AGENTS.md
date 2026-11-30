@@ -32,7 +32,7 @@ It is a design-stage simulation and decision-support tool for new residential bu
 - **Data Science & Surrogate ML**: `pandas`, `numpy`, `matplotlib`, `scikit-learn`, `xgboost` (`XGBRegressor` trained on a 1,512-design parameter sweep).
 - **3D Geometry Input**: `rhino3dm` for reading room bounding boxes (`room` / `zone` / `flat` layers) and glazing areas (`window` / `glaz` / `opening` layers) from `.3dm` files.
 - **Interfaces (3 Front Ends)**:
-  1. **Static HTML Tool** (`make_tool.py` + `tool/template.html` → `outputs/oasis_tool.html`): standalone lookup tool backed by the 1,512 pre-simulated sweep results for each outdoor-air case (airport / city centre / street AC, `oasis/scenario.py`).
+  1. **Static HTML Tool** (`scripts/surrogate/make_tool.py` + `tool/template.html` → `outputs/oasis_tool.html`): standalone lookup tool backed by the 1,512 pre-simulated sweep results for each outdoor-air case (airport / city centre / street AC, `oasis/scenario.py`).
   2. **Streamlit Local App** (`app.py`): interactive local UI supporting `.3dm` uploads and live EnergyPlus simulations, with the same outdoor-air and power-cut-hour scenario choices as the web tool.
   3. **FastAPI + Vanilla JS Web Tool** (`run_server.py`, `backend/main.py`, `frontend/`): REST API (`/api/health`, `/api/options`, `/api/rhino`, `/api/assess`, `/api/predict`, `/api/urban`, `/api/urban/exposure`) and single-page web interface with live simulation, caching, and step-by-step intervention application. Three modes: **Climate** (`frontend/climate.js`, `oasis/climate.py`, `/api/projects/*`: climate analysis saved in the project file `oasis/project.py`), **Home**, and **Neighbourhood** (`oasis/urban.py`, `frontend/urban.js`, `oasis/exposure.py`: heat exposure index 0–10 per building; `oasis/urban_heights.py`: Google Open Buildings 2.5D heights + OpenStreetMap footprints → urban form → Urban Weather Generator → outdoor air "Site" and neighbour shading for the Home tab).
 
@@ -41,35 +41,35 @@ Run all commands from the project root (`D:\IAAC\OASIS 2.0`) using the `.venv` P
 
 | Task | Command | Main Outputs |
 |---|---|---|
-| Run baseline + 3 MVP interventions | `python run_mvp.py` | `outputs/results.csv`, `outputs/hourly.csv`, `outputs/heat_index_week.png` |
-| Run full parameter sweep (1,512 runs) | `python run_sweep.py` (airport air); `--weather city` / `--weather street_ac` for the other cases | `outputs/sweep.csv`, `outputs/sweep_hourly.csv` (`sweep_<case>.csv`, `sweep_hourly_<case>.csv`) |
-| Random rooms for the surrogate (1,500 runs: size, orientation, all three air cases) | `python run_sample.py` | `outputs/sample.csv` |
-| Train XGBoost surrogate (safe hours + heat dose; three sweeps + random rooms) | `python train_surrogate.py` | `outputs/surrogate.json`, `surrogate_hazard.json`, `surrogate_metrics.json`, `surrogate_check.png`, `surrogate_importance.png` |
-| Build standalone HTML tool | `python make_tool.py` | `outputs/oasis_tool.html` |
-| Assess a Rhino `.3dm` model in CLI | `python run_rhino.py data/rhino/sample_flat.3dm` | Prints safe hours and ranked interventions |
-| Run model calibration (Dhaka homes) | `python calibrate.py` | `outputs/calibration/summary.json`, `grid_results.csv`, `hourly.csv` |
-| Calibration round 4 (adopted) / Delhi check | `python calibrate_homes.py --airflow afn` / `... --validate Delhi` | `outputs/calibration/homes/afn/summary.json`, `afn_validate_delhi/` |
-| Evening check (measured evidence + model at the cut hour) / lag test | `python check_evening.py` / `python check_lag.py` | `outputs/evidence/` |
-| Recorded Chennai heatwave (download + .epw) / MVP headline run | `python get_heatwave.py` / `python run_heatwave.py` | `data/weather/chennai_heatwave.epw`, `outputs/heatwave/` |
-| Model error band + hottest week of each year 2016–2025 (baseline and every single change) | `python check_robustness.py` | `outputs/robustness/` |
-| City centre vs airport air (Nungambakkam vs Meenambakkam, measured) | `python check_city_weather.py` | `outputs/city_weather/` |
-| Recorded heatwave: airport / city wind / city centre / street AC +1 °C × power cut 20–21 h / none / at peak heat / 20–06 h / no power all week | `python run_scenarios.py` (after `check_city_weather.py`) | `outputs/scenarios/` |
+| Run baseline + 3 MVP interventions | `python scripts/simulate/run_mvp.py` | `outputs/results.csv`, `outputs/hourly.csv`, `outputs/heat_index_week.png` |
+| Run full parameter sweep (1,512 runs) | `python scripts/simulate/run_sweep.py` (airport air); `--weather city` / `--weather street_ac` for the other cases | `outputs/sweep.csv`, `outputs/sweep_hourly.csv` (`sweep_<case>.csv`, `sweep_hourly_<case>.csv`) |
+| Random rooms for the surrogate (1,500 runs: size, orientation, all three air cases) | `python scripts/simulate/run_sample.py` | `outputs/sample.csv` |
+| Train XGBoost surrogate (safe hours + heat dose; three sweeps + random rooms) | `python scripts/surrogate/train_surrogate.py` | `outputs/surrogate.json`, `surrogate_hazard.json`, `surrogate_metrics.json`, `surrogate_check.png`, `surrogate_importance.png` |
+| Build standalone HTML tool | `python scripts/surrogate/make_tool.py` | `outputs/oasis_tool.html` |
+| Assess a Rhino `.3dm` model in CLI | `python scripts/simulate/run_rhino.py data/rhino/sample_flat.3dm` | Prints safe hours and ranked interventions |
+| Run model calibration (Dhaka homes) | `python scripts/calibration/calibrate.py` | `outputs/calibration/summary.json`, `grid_results.csv`, `hourly.csv` |
+| Calibration round 4 (adopted) / Delhi check | `python scripts/calibration/calibrate_homes.py --airflow afn` / `... --validate Delhi` | `outputs/calibration/homes/afn/summary.json`, `afn_validate_delhi/` |
+| Evening check (measured evidence + model at the cut hour) / lag test | `python scripts/checks/check_evening.py` / `python scripts/checks/check_lag.py` | `outputs/evidence/` |
+| Recorded Chennai heatwave (download + .epw) / MVP headline run | `python scripts/data/get_heatwave.py` / `python scripts/simulate/run_heatwave.py` | `data/weather/chennai_heatwave.epw`, `outputs/heatwave/` |
+| Model error band + hottest week of each year 2016–2025 (baseline and every single change) | `python scripts/checks/check_robustness.py` | `outputs/robustness/` |
+| City centre vs airport air (Nungambakkam vs Meenambakkam, measured) | `python scripts/checks/check_city_weather.py` | `outputs/city_weather/` |
+| Recorded heatwave: airport / city wind / city centre / street AC +1 °C × power cut 20–21 h / none / at peak heat / 20–06 h / no power all week | `python scripts/simulate/run_scenarios.py` (after `scripts/checks/check_city_weather.py`) | `outputs/scenarios/` |
 | Progress deck (numbers from outputs) | `python docs/deck/collect.py` then `node docs/deck/build.js` (needs pptxgenjs, react-icons, sharp; `PPTX_SKILL` for the theme step) | `docs/OASIS_2.0_progress.pptx` |
-| Plot calibration charts | `python plot_calibration.py` | `outputs/calibration/calibration_daily_cycle.png`, `calibration_timeseries.png` |
-| Cross-checks against other tools (ASHRAE Handbook, pythermalcomfort, ISO 13790 5R1C, ASHRAE 140 BESTEST 600FF/900FF/650FF/950FF, Radiance vs exact sky components, JOS-3 vs ISO 7933 PHS) | `python run_crosscheck.py` | `outputs/crosscheck/crosscheck.json` (Validation view, Other tools) |
-| Score OASIS against loggers in Chennai flats (protocol: `docs/field_protocol.md`; server must be running) | `python run_field_check.py [data/field]` | `outputs/field/summary.json`, `field_<logger>.png` |
-| Plan field maps (radiant temperature, wind + fans, felt heat at each point; CFD-style PNGs) | `python run_plan_fields.py data/layouts/amudha_3bhk.json [--hours 111 116]` | `outputs/plan_fields/<plan>/*.png`, `fields.json` |
-| AC draw vs Prayas 1.16 kW (set-point, room size, leakage, floor) | `python check_ac_gap.py` | `outputs/ac_gap/ac_gap.csv` |
-| Climate analysis of a location, saved as a project (charts, suggestions) | `python run_climate.py --preset chennai` (or `--name X --lat .. --lon .. [--coastal]`) | `outputs/projects/<id>/project.json`, `climate/*.png`, `climate/climate.json` |
+| Plot calibration charts | `python scripts/calibration/plot_calibration.py` | `outputs/calibration/calibration_daily_cycle.png`, `calibration_timeseries.png` |
+| Cross-checks against other tools (ASHRAE Handbook, pythermalcomfort, ISO 13790 5R1C, ASHRAE 140 BESTEST 600FF/900FF/650FF/950FF, Radiance vs exact sky components, JOS-3 vs ISO 7933 PHS) | `python scripts/checks/run_crosscheck.py` | `outputs/crosscheck/crosscheck.json` (Validation view, Other tools) |
+| Score OASIS against loggers in Chennai flats (protocol: `docs/field_protocol.md`; server must be running) | `python scripts/checks/run_field_check.py [data/field]` | `outputs/field/summary.json`, `field_<logger>.png` |
+| Plan field maps (radiant temperature, wind + fans, felt heat at each point; CFD-style PNGs) | `python scripts/simulate/run_plan_fields.py data/layouts/amudha_3bhk.json [--hours 111 116]` | `outputs/plan_fields/<plan>/*.png`, `fields.json` |
+| AC draw vs Prayas 1.16 kW (set-point, room size, leakage, floor) | `python scripts/checks/check_ac_gap.py` | `outputs/ac_gap/ac_gap.csv` |
+| Climate analysis of a location, saved as a project (charts, suggestions) | `python scripts/simulate/run_climate.py --preset chennai` (or `--name X --lat .. --lon .. [--coastal]`) | `outputs/projects/<id>/project.json`, `climate/*.png`, `climate/climate.json` |
 | Start Streamlit app | `streamlit run app.py` | Local browser app (`http://localhost:8501`) |
 | Start FastAPI + Web UI server | `python run_server.py` | `http://127.0.0.1:8000` |
 | New simulation workspace (same server) | `python run_server.py` | `http://127.0.0.1:8000/sim/` (`frontend/sim/`) |
 
 ### How to Test & Verify
 There is no `pytest` suite yet; verification uses dedicated check scripts and API probes:
-1. **EnergyPlus smoke test**: `python test_run.py` — runs `1ZoneUncontrolled.idf` against `data/weather/chennai.epw`, checks that `outputs/test_run/eplusout.csv` is created and `eplusout.err` has no `** Severe **` lines.
-2. **Baseline model sanity check**: `python check_baseline.py` — builds and simulates `BASELINE` (`outputs/baseline.idf`), prints summary stats (`min`, `mean`, `max` indoor temperature/humidity and peak hour), and outputs the final status line of `eplusout.err`.
-3. **Rhino parser & live assessment check**: `python make_sample_rhino.py` followed by `python run_rhino.py data/rhino/sample_flat.3dm` (expected on the recorded heatwave, windows open day and night: 39 safe hours as drawn, white roof coating +52, roof insulation +41, shutting windows at night −35).
+1. **EnergyPlus smoke test**: `python scripts/checks/test_run.py` — runs `1ZoneUncontrolled.idf` against `data/weather/chennai.epw`, checks that `outputs/test_run/eplusout.csv` is created and `eplusout.err` has no `** Severe **` lines.
+2. **Baseline model sanity check**: `python scripts/checks/check_baseline.py` — builds and simulates `BASELINE` (`outputs/baseline.idf`), prints summary stats (`min`, `mean`, `max` indoor temperature/humidity and peak hour), and outputs the final status line of `eplusout.err`.
+3. **Rhino parser & live assessment check**: `python scripts/data/make_sample_rhino.py` followed by `python scripts/simulate/run_rhino.py data/rhino/sample_flat.3dm` (expected on the recorded heatwave, windows open day and night: 39 safe hours as drawn, white roof coating +52, roof insulation +41, shutting windows at night −35).
 4. **Web server check**: Run `python run_server.py` and verify `GET http://127.0.0.1:8000/api/health` returns `{"status": "ok"}`.
 
 ---
@@ -89,7 +89,7 @@ There is no `pytest` suite yet; verification uses dedicated check scripts and AP
   - Surface vertices follow `UpperLeftCorner`, `Counterclockwise` (viewed from outside), `Relative` coordinates. At `orientation_deg = 0`, `length_m` runs east–west (north/south walls) and `width_m` runs north–south (east/west walls).
   - Construction material layers in `oasis/build_idf.py` are always listed **from outside to inside**.
 - **Visible assumptions & parameters**:
-  - Keep modelling constants explicit (heat dose after Chen et al. 2024: `CAUTION_C = 27`, `DOSE_LIMIT_ELDERLY_CH = 850`, `DOSE_LIMIT_YOUNG_CH = 1174`; `SAFE_LIMIT_C = 41.0`, applied to the NWS heat index and, as a cross-check, the extended heat index `heat_index_ext_c`, and the ASHRAE 55 fan settings in `oasis/metrics.py`; calibrated `DEFAULTS` in `oasis/build_idf.py`, from `calibrate_homes.py --airflow afn`).
+  - Keep modelling constants explicit (heat dose after Chen et al. 2024: `CAUTION_C = 27`, `DOSE_LIMIT_ELDERLY_CH = 850`, `DOSE_LIMIT_YOUNG_CH = 1174`; `SAFE_LIMIT_C = 41.0`, applied to the NWS heat index and, as a cross-check, the extended heat index `heat_index_ext_c`, and the ASHRAE 55 fan settings in `oasis/metrics.py`; calibrated `DEFAULTS` in `oasis/build_idf.py`, from `scripts/calibration/calibrate_homes.py --airflow afn`).
   - Use `setting(p, key)` in `oasis/build_idf.py` for calibration-tunable parameters (`airflow_factor`, `infiltration_ach`, `appliances_peak_w`, `internal_mass_m2`, `windows_open_hour`, `windows_close_hour`, `openable_fraction`) so calibration scripts can test overrides via parameter dicts without silently mutating baseline defaults.
 - **Code style & file hygiene**:
   - Write straightforward, well-commented Python with short functions and minimal dependencies.

@@ -86,7 +86,7 @@ function chFuture(c, span){
 
 function renderClimate(){
   const c = D.climate;
-  if (!c){ $("main").innerHTML = `<div class="boot"><b>No climate analysis yet</b><p class="note">${esc(D.climateError || "")} Run python run_climate.py --preset chennai, or the Climate step of the current tool.</p></div>`; return; }
+  if (!c){ $("main").innerHTML = `<div class="boot"><b>No climate analysis yet</b><p class="note">${esc(D.climateError || "")} Run python scripts/simulate/run_climate.py --preset chennai, or the Climate step of the current tool.</p></div>`; return; }
   const loc = c.location, hn = c.hot_nights, dc = c.design_conditions, hw = c.heatwaves, danger = (c.suggestions.find(x => x.key === "danger_outdoors") || {}).evidence || {};
   const windKey = S.cwind || "hot_season_day", w = c.wind[windKey];
   const kpi = (lab, v, unit, sub) => `<div class="panel s3"><h4>${lab}</h4><div class="stat">${v}<small>${unit}</small></div><p class="sub">${sub}</p></div>`;

@@ -1,6 +1,6 @@
 """The surrogate: instant safe hours and heat dose for a single room, from the
-XGBoost models trained by train_surrogate.py on the sweeps (three outdoor-air
-cases) and the random sample (run_sample.py: room size, orientation and the
+XGBoost models trained by scripts/surrogate/train_surrogate.py on the sweeps (three outdoor-air
+cases) and the random sample (scripts/simulate/run_sample.py: room size, orientation and the
 continuous choices). An estimate only; the tools still run EnergyPlus for the result.
 """
 import json
@@ -44,7 +44,7 @@ def as_row(p, weather):
 
 @lru_cache(maxsize=1)
 def load():
-    """(models, metrics), or None when train_surrogate.py has not been run."""
+    """(models, metrics), or None when scripts/surrogate/train_surrogate.py has not been run."""
     if not METRICS.exists() or not all(f.exists() for f in MODELS.values()):
         return None
     from xgboost import XGBRegressor

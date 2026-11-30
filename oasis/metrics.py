@@ -134,7 +134,7 @@ _OFF_BY_HOUR = []   # cached [list] or [None] after the first read
 
 def measured_off_by_hour():
     """Measured share of hot-season days with no power in each hour (0-23), from
-    get_outages.py's summary; None when that has not been run."""
+    scripts/data/get_outages.py's summary; None when that has not been run."""
     if not _OFF_BY_HOUR:
         from oasis import outages
         m = outages.measured()

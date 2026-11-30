@@ -25,10 +25,10 @@ Hourly indoor temperature and humidity
         v
 Safe hours (heat index, fan off during the power cut)
         |
-        +--> Intervention loop     run_mvp.py, oasis/assess.py
-        +--> Full sweep            run_sweep.py        -> outputs/sweep.csv
-        +--> Prediction model      train_surrogate.py  -> outputs/surrogate.json
-        +--> Tool page             make_tool.py        -> outputs/oasis_tool.html
+        +--> Intervention loop     scripts/simulate/run_mvp.py, oasis/assess.py
+        +--> Full sweep            scripts/simulate/run_sweep.py        -> outputs/sweep.csv
+        +--> Prediction model      scripts/surrogate/train_surrogate.py  -> outputs/surrogate.json
+        +--> Tool page             scripts/surrogate/make_tool.py        -> outputs/oasis_tool.html
         +--> Local app with upload app.py
         +--> Web tool (API + page)   run_server.py, backend/, frontend/
 ```
@@ -59,11 +59,11 @@ All commands run in the project folder with the `.venv` environment active.
 
 | Goal | Command | Result |
 |---|---|---|
-| Run the baseline and three interventions | `python run_mvp.py` | `outputs/results.csv`, `outputs/heat_index_week.png` |
-| Simulate every design combination | `python run_sweep.py` | `outputs/sweep.csv` (about 2.5 minutes) |
-| Train and test the prediction model | `python train_surrogate.py` | `outputs/surrogate_metrics.json`, `outputs/surrogate_check.png` |
-| Rebuild the tool page | `python make_tool.py` | `outputs/oasis_tool.html` |
-| Assess a Rhino model from the command line | `python run_rhino.py data/rhino/sample_flat.3dm` | Safe hours and ranked changes, printed |
+| Run the baseline and three interventions | `python scripts/simulate/run_mvp.py` | `outputs/results.csv`, `outputs/heat_index_week.png` |
+| Simulate every design combination | `python scripts/simulate/run_sweep.py` | `outputs/sweep.csv` (about 2.5 minutes) |
+| Train and test the prediction model | `python scripts/surrogate/train_surrogate.py` | `outputs/surrogate_metrics.json`, `outputs/surrogate_check.png` |
+| Rebuild the tool page | `python scripts/surrogate/make_tool.py` | `outputs/oasis_tool.html` |
+| Assess a Rhino model from the command line | `python scripts/simulate/run_rhino.py data/rhino/sample_flat.3dm` | Safe hours and ranked changes, printed |
 | Open the local app with the Rhino upload | `streamlit run app.py` | Opens in the browser |
 | Start the web tool | `python run_server.py` | Open http://127.0.0.1:8000 |
 
@@ -123,7 +123,7 @@ Limits of this first version:
 
 ## Results so far
 
-**Baseline and three interventions** (`run_mvp.py`):
+**Baseline and three interventions** (`scripts/simulate/run_mvp.py`):
 
 | Design | Safe hours of 168 | Gain | Cut hours in danger (of 7) | Peak heat index |
 |---|---|---|---|---|
@@ -134,9 +134,9 @@ Limits of this first version:
 
 The power-cut hour stays in danger on 6 or 7 nights of 7 in all four designs.
 
-**Sweep** (`run_sweep.py`): 1,512 designs, safe hours from 44 to 163, mean 125.
+**Sweep** (`scripts/simulate/run_sweep.py`): 1,512 designs, safe hours from 44 to 163, mean 125.
 
-**Prediction model** (`train_surrogate.py`): XGBoost trained on 1,209 designs and tested on 303 held-back designs. R² 0.995, mean error 1.3 safe hours, largest error 6.5. It is not used by either front end yet, because every combination in the sweep is already simulated.
+**Prediction model** (`scripts/surrogate/train_surrogate.py`): XGBoost trained on 1,209 designs and tested on 303 held-back designs. R² 0.995, mean error 1.3 safe hours, largest error 6.5. It is not used by either front end yet, because every combination in the sweep is already simulated.
 
 **Sample Rhino model** (`data/rhino/sample_flat.3dm`, 7.0 x 4.5 x 3.0 m, drawn in millimetres): 94 safe hours as drawn. A white roof coating adds 53, night ventilation adds 41, roof insulation adds 20.
 
@@ -158,7 +158,7 @@ Not checked:
 
 **Data.** Tasgaonkar et al. (2022), *Scientific Data* 9:285, files from Figshare (doi 10.6084/m9.figshare.12546368.v1, CC0), saved in `data/measured/`. The dataset has no Chennai site. Dhaka is used because it is the closest climate (hot and humid). Twelve homes were selected: concrete roof, no flat above, ceiling fans, no air-conditioning or coolers, and complete logger data. They form two groups of six by wall type (single and double brick). The Dhaka weather station data was turned into a weather file (`data/weather/dhaka_2016.epw`), with total sunlight split into direct and diffuse by the Erbs model.
 
-**Method.** Each group was modelled as the OASIS flat with that wall type and the group's typical household. Every combination of the uncertain settings was simulated. The settings were fitted on 16 May to 30 June 2016 and checked on July and August, which were not used for fitting. Run with `python calibrate.py` and `python plot_calibration.py`. Results are in `outputs/calibration/`, and round 1 is kept as `round1_*`.
+**Method.** Each group was modelled as the OASIS flat with that wall type and the group's typical household. Every combination of the uncertain settings was simulated. The settings were fitted on 16 May to 30 June 2016 and checked on July and August, which were not used for fitting. Run with `python scripts/calibration/calibrate.py` and `python scripts/calibration/plot_calibration.py`. Results are in `outputs/calibration/`, and round 1 is kept as `round1_*`.
 
 **Result.** Hourly error of indoor air temperature against the mean of each group's homes:
 
@@ -197,7 +197,7 @@ The airflow factor was fitted against the Dhaka station's weak wind, and the Che
 
 ## Calibration round 4: adopted (12 November 2026)
 
-Rounds 1 and 2 (above) fitted two average groups. Round 4 (`python calibrate_homes.py --airflow afn`) gives each of the 12 Dhaka homes its own model built from its survey, and fits only what no survey or standard gives.
+Rounds 1 and 2 (above) fitted two average groups. Round 4 (`python scripts/calibration/calibrate_homes.py --airflow afn`) gives each of the 12 Dhaka homes its own model built from its survey, and fits only what no survey or standard gives.
 
 **From each home's survey:** wall (single or double brick), household size, which walls get sun (the rest face a neighbour across a 2 m lane), window layout and day/night opening from the ventilation codes, floor level (sets the wind at the windows), roof build-up ("concrete + cement" = 40 mm screed on the slab), roof colour or tar coating (solar absorptance), and ceiling height (low / normal / high = 2.7 / 3.0 / 3.3 m).
 
@@ -277,14 +277,14 @@ Other gaps:
 | `oasis/assess.py` | Live assessment of one building and its single changes |
 | `oasis/measured.py` | Reads the measured-homes dataset (mixed date formats handled) |
 | `oasis/weather_file.py` | Weather-station data to an EnergyPlus weather file |
-| `calibrate.py`, `plot_calibration.py` | Calibration on Dhaka homes and its plots |
+| `scripts/calibration/calibrate.py`, `scripts/calibration/plot_calibration.py` | Calibration on Dhaka homes and its plots |
 | `data/measured/` | Tasgaonkar et al. 2022 files for Dhaka and Delhi |
-| `run_mvp.py`, `run_sweep.py`, `train_surrogate.py`, `make_tool.py`, `run_rhino.py` | The commands in the table above |
-| `make_sample_rhino.py` | Writes the sample Rhino model |
+| `scripts/simulate/run_mvp.py`, `scripts/simulate/run_sweep.py`, `scripts/surrogate/train_surrogate.py`, `scripts/surrogate/make_tool.py`, `scripts/simulate/run_rhino.py` | The commands in the table above |
+| `scripts/data/make_sample_rhino.py` | Writes the sample Rhino model |
 | `app.py` | Local app with the Rhino upload |
 | `run_server.py`, `backend/main.py` | Web tool server and API |
 | `frontend/` | Web tool page (`index.html`, `app.js`, `style.css`) |
 | `oasis/labels.py` | Display names for each design choice |
 | `tool/template.html` | Layout of the tool page |
-| `check_baseline.py`, `test_run.py` | Early checks from the first steps |
+| `scripts/checks/check_baseline.py`, `scripts/checks/test_run.py` | Early checks from the first steps |
 | `outputs/` | All results; safe to delete and regenerate |

@@ -139,9 +139,9 @@ the glass area per wall (`oasis/from_rhino.py`), locks the geometry inputs, and 
 
 | Interface | Command | Notes |
 |---|---|---|
-| Static HTML lookup tool | `python make_tool.py` → `outputs/oasis_tool.html` | Offline, instant. It looks designs up in the 1,512-run sweep, so no live simulation and no custom room sizes |
+| Static HTML lookup tool | `python scripts/surrogate/make_tool.py` → `outputs/oasis_tool.html` | Offline, instant. It looks designs up in the 1,512-run sweep, so no live simulation and no custom room sizes |
 | Streamlit app | `streamlit run app.py` | Older local UI with `.3dm` upload and live simulation |
-| CLI | `python run_rhino.py data/rhino/sample_flat.3dm` | Prints safe hours and ranked changes |
+| CLI | `python scripts/simulate/run_rhino.py data/rhino/sample_flat.3dm` | Prints safe hours and ranked changes |
 
 ---
 
@@ -149,13 +149,13 @@ the glass area per wall (`oasis/from_rhino.py`), locks the geometry inputs, and 
 
 | Task | Command | Outputs |
 |---|---|---|
-| Baseline + 3 MVP interventions | `python run_mvp.py` | `outputs/results.csv`, `hourly.csv`, `heat_index_week.png` |
-| Full parameter sweep (1,512 runs) | `python run_sweep.py` | `outputs/sweep.csv`, `sweep_hourly.csv` |
-| XGBoost surrogate | `python train_surrogate.py` | `outputs/surrogate.json`, `surrogate_metrics.json` |
-| Calibration vs Dhaka loggers (round 4, adopted) | `python calibrate_homes.py --airflow afn` | `outputs/calibration/homes/afn/` |
-| Check on Delhi, no refit | `python calibrate_homes.py --airflow afn --validate Delhi` | `outputs/calibration/homes/afn_validate_delhi/` |
+| Baseline + 3 MVP interventions | `python scripts/simulate/run_mvp.py` | `outputs/results.csv`, `hourly.csv`, `heat_index_week.png` |
+| Full parameter sweep (1,512 runs) | `python scripts/simulate/run_sweep.py` | `outputs/sweep.csv`, `sweep_hourly.csv` |
+| XGBoost surrogate | `python scripts/surrogate/train_surrogate.py` | `outputs/surrogate.json`, `surrogate_metrics.json` |
+| Calibration vs Dhaka loggers (round 4, adopted) | `python scripts/calibration/calibrate_homes.py --airflow afn` | `outputs/calibration/homes/afn/` |
+| Check on Delhi, no refit | `python scripts/calibration/calibrate_homes.py --airflow afn --validate Delhi` | `outputs/calibration/homes/afn_validate_delhi/` |
 
-Checks: `python test_run.py` (EnergyPlus smoke test) and `python check_baseline.py` (baseline sanity stats).
+Checks: `python scripts/checks/test_run.py` (EnergyPlus smoke test) and `python scripts/checks/check_baseline.py` (baseline sanity stats).
 
 ---
 
@@ -168,13 +168,25 @@ Checks: `python test_run.py` (EnergyPlus smoke test) and `python check_baseline.
 
 ```
 config.py            paths, run period, power-cut hours
-oasis/               model builder, simulation runner, metrics, assessment, Rhino reader, labels
+run_server.py        start the web tool (FastAPI + front end)
+app.py               Streamlit app
+oasis/               the library: model builder, simulation runner, metrics, assessment, Rhino reader, labels
 backend/main.py      FastAPI server
-frontend/            web tool (index.html, style.css, app.js)
+frontend/            web tool (index.html, style.css, app.js; sim/ = /sim workspace)
+scripts/             command-line scripts, run from the project root (python scripts/<group>/<name>.py)
+  simulate/          run_mvp, run_sweep, run_sample, run_heatwave, run_scenarios, run_block, run_layout,
+                     run_rhino, run_plan_fields, run_climate
+  surrogate/         train_surrogate, make_tool
+  calibration/       calibrate, calibrate_homes, plot_calibration
+  checks/            test_run, check_*, run_crosscheck, run_field_check
+  data/              get_heatwave, get_outages, make_chennai_atlas, make_sample_rhino
+  rhino/             draw_* scripts run inside Rhino
 tool/template.html   template for the static HTML tool
-data/                weather, Rhino sample, measured logger data
+data/                weather, Rhino sample, measured logger data, layouts
 outputs/             generated, safe to delete and regenerate
-docs/                OASIS_tool_overview.md
+docs/                tool overview, field protocol, pipelines page, decks (deck/)
+  notes/             early project notes (MVP start, tool inputs)
+  research/          research reports (reports/) and their source notes (notes/)
 ```
 
 ## Known limitations

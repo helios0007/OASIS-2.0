@@ -114,19 +114,19 @@ footer { color: var(--fg-2); font-size: 13px; border-top: 1px solid var(--line);
       <div class="card">
         <h3>A · Weather of a real heatwave</h3>
         <p>Hourly records from the Meenambakkam airport station plus ERA5 sunlight. The week is the hottest of April–June 2016–2025 by outdoor heat index: 1–7 May 2024. Two more outdoor-air cases are made from it: city centre (measured Nungambakkam offsets) and street with AC waste heat (+1 °C at night, from literature).</p>
-        <code>get_heatwave.py · check_city_weather.py · oasis/ac_heat.py · oasis/scenario.py</code>
+        <code>scripts/data/get_heatwave.py · scripts/checks/check_city_weather.py · oasis/ac_heat.py · oasis/scenario.py</code>
         <div class="gives"><b>Gives</b>three weather files: airport, city centre, street AC</div>
       </div>
       <div class="card">
         <h3>B · Physics fitted to measured homes</h3>
         <p>One model per monitored Dhaka home, built from its survey (Tasgaonkar et al. 2022). 1,440 runs fix what no survey or standard gives: internal mass 320 m², appliances 100 W, wall leakage 8 cm²/m², air moved by the AirflowNetwork. Checked on Delhi homes without refitting.</p>
-        <code>calibrate_homes.py --airflow afn · check_evening.py · check_lag.py</code>
+        <code>scripts/calibration/calibrate_homes.py --airflow afn · scripts/checks/check_evening.py · scripts/checks/check_lag.py</code>
         <div class="gives"><b>Gives</b>the default settings in <code>oasis/build_idf.py</code></div>
       </div>
       <div class="card">
         <h3>C · Sweeps and the AI estimate</h3>
         <p>Every combination of the design choices is simulated for each outdoor-air case (3 × 1,512 runs), plus 1,500 random rooms of other sizes and orientations. XGBoost learns safe hours and heat dose from them. Error on designs it has not seen: 1.5 h on the grid, 5.2 h on random rooms.</p>
-        <code>run_sweep.py · run_sample.py · train_surrogate.py · oasis/surrogate.py</code>
+        <code>scripts/simulate/run_sweep.py · scripts/simulate/run_sample.py · scripts/surrogate/train_surrogate.py · oasis/surrogate.py</code>
         <div class="gives"><b>Gives</b>stored results for the static tool, and an instant estimate</div>
       </div>
     </div>
@@ -190,7 +190,7 @@ footer { color: var(--fg-2); font-size: 13px; border-top: 1px solid var(--line);
             <li><b>Static page</b> (no EnergyPlus): looks the design up in the stored sweeps.</li>
             <li><b>Command line</b>: one Rhino file in, safe hours and ranked changes out.</li>
           </ul>
-          <code>run_server.py + backend/main.py + frontend/ · app.py · make_tool.py · run_rhino.py</code>
+          <code>run_server.py + backend/main.py + frontend/ · app.py · scripts/surrogate/make_tool.py · scripts/simulate/run_rhino.py</code>
           <div class="out"><b>Hands on</b>an answer in about 20–30 seconds for a live run</div></div></li>
     </ol>
   </section>

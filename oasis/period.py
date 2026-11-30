@@ -3,7 +3,7 @@
 A period is a dict {"source": "recorded" | "typical", "start": "YYYY-MM-DD", "end": "YYYY-MM-DD"}:
 
     recorded  the dates as measured at Meenambakkam airport (WMO 43279, Meteostat) with ERA5
-              sunlight, written to an .epw the same way as the recorded heatwave (get_heatwave.py).
+              sunlight, written to an .epw the same way as the recorded heatwave (scripts/data/get_heatwave.py).
               Any dates from 2016 (start of the full hourly record) to the last day the station has.
     typical   the TMYx typical year (config.TMYX_EPW): months stitched from different years.
               Only the month and day are used; the year is ignored.
@@ -39,7 +39,7 @@ _last_day = []           # last day the station file covers, read once
 
 def last_recorded_day():
     if not _last_day:
-        import get_heatwave
+        from scripts.data import get_heatwave
         _last_day.append(get_heatwave.station().index.max().date() - timedelta(days=1))
     return _last_day[0]
 
@@ -116,7 +116,7 @@ def weather(period):
     if out.exists():
         return out
     import pandas as pd
-    import get_heatwave
+    from scripts.data import get_heatwave
     from oasis.weather_file import make_epw
     w = get_heatwave.station()
     span = w.loc[pd.Timestamp(first): pd.Timestamp(p["end"]) + pd.Timedelta(hours=23)].copy()

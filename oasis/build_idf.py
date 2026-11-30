@@ -92,7 +92,7 @@ DAYLIGHT_POINT_Z = 0.8   # m above the floor: the work plane of the daylight ref
 DAYLIGHT_TARGET_LUX = 300  # EN 17037 target illuminance (also the dimming set-point; the model has no lights to dim)
 
 # Occupants and air. Values marked "calibrated" come from calibration round 4
-# (calibrate_homes.py --airflow afn: 12 measured Dhaka homes, mean RMSE 1.1 C;
+# (scripts/calibration/calibrate_homes.py --airflow afn: 12 measured Dhaka homes, mean RMSE 1.1 C;
 # outputs/calibration/homes/afn/summary.json). The rest are assumptions.
 ACTIVITY_W = 100.0         # heat per person, resting / light activity
 OPENABLE_FRACTION = 0.5    # sliding window: half the glass area opens
@@ -113,7 +113,7 @@ INTERNAL_MASS_M2 = 320.0   # calibrated
 BOX_FLOOR_M2 = 30.0        # floor area the calibrated mass belongs to (6 x 5 m)
 AIRFLOW_MODEL = "afn"      # calibrated method: AirflowNetwork (wind pressure, two-way flow)
 
-# Settings that calibration (calibrate.py) may change. A building's
+# Settings that calibration (scripts/calibration/calibrate.py) may change. A building's
 # parameters can override any of them; otherwise these values are used.
 DEFAULTS = {
     "airflow_factor": AIRFLOW_FACTOR,

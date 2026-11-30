@@ -43,7 +43,7 @@ def box_of(obj, scale):
 
 
 def from_plan(path, model):
-    """A room-by-room plan on the OASIS:: layers (rhino/draw_layout.py). The tool
+    """A room-by-room plan on the OASIS:: layers (scripts/rhino/draw_layout.py). The tool
     then simulates it room by room (oasis/unit.py); the overall size and glass per
     wall returned here are only for the sidebar summary."""
     from oasis.build_layout import OPENING_KINDS
@@ -115,7 +115,7 @@ def read_model(path):
     length, width, height = (hi[i] - lo[i] for i in range(3))
     if min(length, width, height) <= 0.1:
         raise ValueError("The room has no volume. Draw it as a 3D box on a layer named \"room\", "
-                         "or draw a room-by-room plan on the OASIS:: layers (rhino/draw_layout.py).")
+                         "or draw a room-by-room plan on the OASIS:: layers (scripts/rhino/draw_layout.py).")
 
     # Each window: which wall is it on, and how big is it?
     areas = {"north": 0.0, "south": 0.0, "east": 0.0, "west": 0.0}

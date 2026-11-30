@@ -287,7 +287,7 @@ const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-l
   s.addTable([hdr, ...body], { x: 0.6, y: 1.5, w: 12.1, colW: [2.3, 4.2, 4.1, 1.5], fontFace: "Calibri", fontSize: 13, color: H.dk1,
     border: { type: "solid", pt: 0.75, color: "E5E7EB" }, rowH: 0.56, valign: "middle", fill: { color: H.lt1 }, objectName: "inputs_table" });
   txt(s, "Street-level AC heat (+1 °C at night) is the only literature input left: an upper case until the 2027 street logger.", { x: 0.6, y: 6.35, w: 12, h: 0.4, fontSize: 13, italic: true, color: C.accent6 });
-  s.addNotes("This is the assumption register. The user's preference: prefer measured inputs and flag every assumption that drives a result. The city-centre offsets come from Chennai's two IMD stations (check_city_weather.py); street AC heat stays a literature upper case.");
+  s.addNotes("This is the assumption register. The user's preference: prefer measured inputs and flag every assumption that drives a result. The city-centre offsets come from Chennai's two IMD stations (scripts/checks/check_city_weather.py); street AC heat stays a literature upper case.");
 
   // ================= Section: evidence =================
   section("02", "Evidence and calibration", "Measured homes first, then a model that reproduces them", "Evidence");
@@ -337,7 +337,7 @@ const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-l
     { text: `Delhi (3 homes, hot-dry): evening ${dl.evening_err_c} °C too cool, so the model understates the problem there.`, options: { bullet: true } },
   ], { x: 0.6, y: 4.45, w: 8.4, h: 2.2, fontSize: 15, paraSpaceAfter: 6 });
   txt(s, "Window-timing variants tested: none fixed the lag without hurting the rest; kept as a stated limitation.", { x: 9.3, y: 4.75, w: 3.4, h: 1.8, fontSize: 12.5, italic: true, color: C.accent6 });
-  s.addNotes("Calibrated settings are the defaults in oasis/build_idf.py. The lag test (check_lag.py) showed the 06:00 window opening is not the cause; the 2027 Chennai field campaign will log window times.");
+  s.addNotes("Calibrated settings are the defaults in oasis/build_idf.py. The lag test (scripts/checks/check_lag.py) showed the 06:00 window opening is not the cause; the 2027 Chennai field campaign will log window times.");
 
   // ================= 12. Weather =================
   s = content("Real weather: far more humid than a typical year", "Evidence");
@@ -369,7 +369,7 @@ const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-l
   stat(s, 8.6, 1.5, 4.1, `−${typTop.safe_hours - recTop.safe_hours} h`, "safe hours lost on the top floor when the real week replaces the typical year", HEAT);
   stat(s, 8.6, 3.4, 4.1, `${recTop.danger_hours} h`, `in danger on the top floor; worst felt heat ${recTop.max_heat_index_c} °C`, DANGER);
   txt(s, "Both weeks run with 7 spin-up days so the concrete starts warm. Same building, same scoring.", { x: 8.6, y: 5.6, w: 4.1, h: 1.0, fontSize: 13, italic: true, color: C.accent6 });
-  s.addNotes("run_heatwave.py. This is the clearest single result for the MVP: with true weather the problem is severe; with a typical-year file it nearly disappears.");
+  s.addNotes("scripts/simulate/run_heatwave.py. This is the clearest single result for the MVP: with true weather the problem is severe; with a typical-year file it nearly disappears.");
 
   // ================= 15. Scenarios =================
   s = content("Power-cut cases and the air around the flat, top floor", "Results");
@@ -392,7 +392,7 @@ const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-l
     txt(s, h, { x: 9.65, y: y + 0.18, w: 2.95, h: 0.6, fontSize: 14.5, bold: true, color: C.text2 });
     txt(s, b, { x: 9.65, y: y + 0.78, w: 2.95, h: 0.8, fontSize: 12 });
   });
-  s.addNotes(`run_scenarios.py. One simulation per weather case; the power cut only removes the fan credit, so the three cut cases share it. Middle floor: ${cuts.map((c) => scv(m0, "middle floor", c).safe_hours).join(" / ")} h with airport air. City wind only (×${sc(D.city.heatwave_week.wind_ratio_mean, 2)}): ${tc(weathers[1], cuts[0]).safe_hours} h top floor.`);
+  s.addNotes(`scripts/simulate/run_scenarios.py. One simulation per weather case; the power cut only removes the fan credit, so the three cut cases share it. Middle floor: ${cuts.map((c) => scv(m0, "middle floor", c).safe_hours).join(" / ")} h with airport air. City wind only (×${sc(D.city.heatwave_week.wind_ratio_mean, 2)}): ${tc(weathers[1], cuts[0]).safe_hours} h top floor.`);
 
   // ================= 16. City vs airport (measured) =================
   s = content("What Chennai's own stations show", "Results");
@@ -418,7 +418,7 @@ const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-l
     txt(s, a, { x: 8.2, y: y + 0.1, w: 4.3, h: 0.3, fontSize: 14, bold: true, color: i === 3 ? C.accent5 : C.accent1 });
     txt(s, b, { x: 8.2, y: y + 0.42, w: 4.3, h: 0.72, fontSize: 12 });
   });
-  s.addNotes("check_city_weather.py. Only 00-15 UTC synoptic reports are observations at Nungambakkam; the other hours in Meteostat's file are model fill and are dropped. The literature (Salamanca 2014 Phoenix >1 C at night; de Munck 2013 Paris +0.5/+1/+2 C) is street-scale; Chennai's city-scale dawn excess is +0.3 C. The +1 C street case is kept as an upper bound only.");
+  s.addNotes("scripts/checks/check_city_weather.py. Only 00-15 UTC synoptic reports are observations at Nungambakkam; the other hours in Meteostat's file are model fill and are dropped. The literature (Salamanca 2014 Phoenix >1 C at night; de Munck 2013 Paris +0.5/+1/+2 C) is street-scale; Chennai's city-scale dawn excess is +0.3 C. The +1 C street case is kept as an upper bound only.");
 
   // ================= 17. Design changes =================
   s = content("Which single design change helps most", "Results");
@@ -460,7 +460,7 @@ const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-l
     s.addTable(rws, { x: x + 0.25, y: 3.45, w: 5.4, colW: [3.0, 1.2, 1.2], fontFace: "Calibri", fontSize: 13, color: H.dk1, rowH: 0.42, border: { type: "solid", pt: 0.75, color: "E5E7EB" }, fill: { color: H.lt1 }, objectName: oname("amudha_table") });
     txt(s, `Rooms safe: ${p.rooms}`, { x: x + 0.25, y: 6.05, w: 5.4, h: 0.55, fontSize: 11.5, color: C.accent6 });
   });
-  s.addNotes("run_layout.py on data/layouts/amudha_*.json: one EnergyPlus zone per room, real partitions and doors, AirflowNetwork. Kitchens and toilets have no fan credit, so they are never safe in this week.");
+  s.addNotes("scripts/simulate/run_layout.py on data/layouts/amudha_*.json: one EnergyPlus zone per room, real partitions and doors, AirflowNetwork. Kitchens and toilets have no fan credit, so they are never safe in this week.");
 
   // ================= Section: tool =================
   section("04", "The tool today", "Three front ends on one simulation core", "Tool");
@@ -468,7 +468,7 @@ const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-l
   // ================= 20. Three front ends =================
   s = content("Three ways to use OASIS", "Tool");
   const fe = [
-    [I.chart, "Static HTML tool", `${D.sweep.designs.toLocaleString("en")} pre-simulated designs in one file: choose floor, walls, roof, windows, shading; see safe hours instantly. Works offline.`, "make_tool.py → outputs/oasis_tool.html"],
+    [I.chart, "Static HTML tool", `${D.sweep.designs.toLocaleString("en")} pre-simulated designs in one file: choose floor, walls, roof, windows, shading; see safe hours instantly. Works offline.`, "scripts/surrogate/make_tool.py → outputs/oasis_tool.html"],
     [I.code, "FastAPI web tool", "Live EnergyPlus per request: Rhino .3dm import, ranked changes with Apply/Undo, hour-by-hour grid, household check (JOS-3), 3D plan with sun and felt-heat floors.", "run_server.py → 127.0.0.1:8000"],
     [I.cube, "Streamlit app", "Local research UI: upload a .3dm, run live simulations, compare peaks and power-cut hours.", "streamlit run app.py"],
   ];
@@ -525,7 +525,7 @@ const chartText = { catAxisLabelFontFace: "+mn-lt", valAxisLabelFontFace: "+mn-l
     txt(s, st.toUpperCase(), { x: x + 1.0, y: y + 0.6, w: 2.65, h: 0.3, fontSize: 11, bold: true, color: ST[st] === SLATE ? C.accent6 : ST[st] });
     txt(s, b, { x: x + 0.25, y: y + 1.0, w: 3.35, h: 1.25, fontSize: 12.5 });
   });
-  s.addNotes("Fixed / Measured: done now with Chennai data or a validated formula (check_city_weather.py, run_scenarios.py, metrics.heat_index_ext_c). Narrowed: check_lag.py ruled out roof and internal mass; window timing needs the 2027 sensors. Open: left as stated limitations.");
+  s.addNotes("Fixed / Measured: done now with Chennai data or a validated formula (scripts/checks/check_city_weather.py, scripts/simulate/run_scenarios.py, metrics.heat_index_ext_c). Narrowed: scripts/checks/check_lag.py ruled out roof and internal mass; window timing needs the 2027 sensors. Open: left as stated limitations.");
 
   // ================= 23. Closing =================
   pres.addSection({ title: "Closing" });

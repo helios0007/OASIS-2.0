@@ -3,7 +3,7 @@
 Weather cases (all on the recorded heatwave, 1-7 May 2024):
     airport   Meenambakkam station as measured (config.EPW): the default
     city      + the measured city-centre offsets (Nungambakkam minus airport,
-              same week; check_city_weather.py)
+              same week; scripts/checks/check_city_weather.py)
     street_ac + 1 C at night beside AC outdoor units: literature upper case,
               not measured in Chennai (oasis/ac_heat.py)
     site      the airport week passed through the urban weather model for one
@@ -62,7 +62,7 @@ def city_summary():
 
 
 def available():
-    """Weather keys that can be run now (the city case needs check_city_weather.py)."""
+    """Weather keys that can be run now (the city case needs scripts/checks/check_city_weather.py)."""
     return [k for k in WEATHERS if k != "city" or CITY.exists()] + [k for k in PROJECT_WEATHERS if project_weather(k)]
 
 
@@ -116,7 +116,7 @@ def weather_file(key, period=None):
     if key == "city":
         summary = city_summary()
         if summary is None:
-            raise ValueError("Run check_city_weather.py first (measured city-centre offsets).")
+            raise ValueError("Run scripts/checks/check_city_weather.py first (measured city-centre offsets).")
         return city_centre(config.EPW, out, summary["profile_24h"][CITY_PROFILE])
     return add_ac_heat(config.EPW, out)
 
@@ -140,7 +140,7 @@ def period_weather_file(key, period):
     if key == "city":
         summary = city_summary()
         if summary is None:
-            raise ValueError("Run check_city_weather.py first (measured city-centre offsets).")
+            raise ValueError("Run scripts/checks/check_city_weather.py first (measured city-centre offsets).")
         # Outside the heatwave week: the measured April-June mean difference
         return city_centre(base, out, summary["profile_24h"]["season"])
     return add_ac_heat(base, out)

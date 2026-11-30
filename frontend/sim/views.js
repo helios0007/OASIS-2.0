@@ -142,7 +142,7 @@ function renderCompare(){
       <div class="uplan cmp-plan">${unitPlanSvg(k, { compare: true, base: i ? base : null })}</div>
       <p class="note">${cmpNote(k, i ? base : null)}</p></div>`; }).join("")}</div>
     <div class="lramp" style="max-width:320px;margin-top:12px"><span>60 h</span><i style="background:linear-gradient(90deg,#800026,#e31a1c,#fd8d3c,#feb24c,#ffffcc)"></i><span>168 h safe</span></div>
-    <p class="note" style="margin-top:10px">Block results from python run_block.py (EnergyPlus, 24 flats side by side, calibrated airflow network), flats without AC. Click a flat to open it in the model.</p></div>`;
+    <p class="note" style="margin-top:10px">Block results from python scripts/simulate/run_block.py (EnergyPlus, 24 flats side by side, calibrated airflow network), flats without AC. Click a flat to open it in the model.</p></div>`;
   cmpQueue();
 }
 
@@ -173,7 +173,7 @@ function renderValidation(){
   const ev = V.evening && V.evening.groups && V.evening.groups[city];
   $("main").innerHTML = `<div class="page">${valTabs()}
     <div class="vars"><div class="field"><label>Monitored homes</label><div class="seg" role="group">${cities.map(c => `<button class="${c === city ? "on" : ""}" data-vcity="${c}">${c} · ${V.cities[c].homes} homes</button>`).join("")}</div></div>
-      <p class="note" style="max-width:720px;margin:0">Indoor air temperature modelled hour by hour for real homes with temperature loggers (Tasgaonkar et al. 2022). Series from check_evening.py${V.evening && V.evening.settings ? ` (internal mass ${V.evening.settings.internal_mass_m2} m², appliances ${V.evening.settings.appliances_peak_w} W, leakage ${V.evening.settings.wall_leakage_cm2_per_m2} cm²/m²)` : ""}; the adopted fit gives ${V.fit ? V.fit.check_rmse_c : "–"} °C on the Dhaka check months. ${city === "Dhaka" ? "Dhaka is where the settings were fitted (May–June) and checked (July–August)." : "Delhi was not used for fitting: the Dhaka settings, applied blind."}</p></div>
+      <p class="note" style="max-width:720px;margin:0">Indoor air temperature modelled hour by hour for real homes with temperature loggers (Tasgaonkar et al. 2022). Series from scripts/checks/check_evening.py${V.evening && V.evening.settings ? ` (internal mass ${V.evening.settings.internal_mass_m2} m², appliances ${V.evening.settings.appliances_peak_w} W, leakage ${V.evening.settings.wall_leakage_cm2_per_m2} cm²/m²)` : ""}; the adopted fit gives ${V.fit ? V.fit.check_rmse_c : "–"} °C on the Dhaka check months. ${city === "Dhaka" ? "Dhaka is where the settings were fitted (May–June) and checked (July–August)." : "Delhi was not used for fitting: the Dhaka settings, applied blind."}</p></div>
     <div class="grid">
       ${kpi("Hourly error (RMSE)", C.rmse_c, "°C", undefined, `${C.hours.toLocaleString("en-IN")} hours, ${C.homes} homes · mean bias ${C.bias_c > 0 ? "+" : ""}${C.bias_c} °C`)}
       ${kpi("CV(RMSE)", C.cv_rmse_pct, "%", C.cv_rmse_pct <= g.cv_rmse_pct_max, `${g.name}: at most ${g.cv_rmse_pct_max} %`)}
@@ -184,7 +184,7 @@ function renderValidation(){
       <div class="panel s12"><h4>First ${Math.round(se.t_sim.length / 24)} days · logger ${home.logger}, from ${home.from}</h4><svg ${ts.attrs} viewBox="0 0 ${ts.W} ${ts.H}" role="img" aria-label="Time series">${ts.svg}</svg>${legendHtml([["var(--viz-s1)", "Measured indoor"], ["var(--viz-s2)", "Modelled indoor"], ["var(--viz-context)", "Outdoor", true]])}</div>
       <div class="panel s12"><h4>Each home · click a row</h4><div style="overflow-x:auto"><table><tr><th>Logger</th><th>From – to</th><th>Hours</th><th>RMSE</th><th>Bias</th><th>CV(RMSE)</th><th>NMBE</th><th>R²</th><th>Guideline 14</th></tr>
         ${homes.map(x => `<tr class="${x === home ? "on" : ""}" data-vhome="${x.logger}" style="cursor:pointer"><td class="n">${x.logger}</td><td class="n">${x.from} – ${x.to}</td><td class="n">${x.hours}</td><td class="n">${x.rmse_c} °C</td><td class="n">${x.bias_c > 0 ? "+" : ""}${x.bias_c}</td><td class="n">${x.cv_rmse_pct} %</td><td class="n">${x.nmbe_pct} %</td><td class="n">${x.r2 ?? "–"}</td><td class="${pass(x) ? "ok-t" : "bad-t"}">${pass(x) ? "✓ pass" : "✗"}</td></tr>`).join("")}</table></div>
-        <p class="note">ASHRAE Guideline 14 was written for energy use; applied here to hourly indoor temperature, as is common in overheating studies. It is a sanity check, not proof: the error that matters for OASIS is near 41 °C felt heat, in Chennai, on top floors, during power cuts. The hourly series come from check_evening.py; the fitted settings from calibrate_homes.py --airflow afn.</p></div>
+        <p class="note">ASHRAE Guideline 14 was written for energy use; applied here to hourly indoor temperature, as is common in overheating studies. It is a sanity check, not proof: the error that matters for OASIS is near 41 °C felt heat, in Chennai, on top floors, during power cuts. The hourly series come from scripts/checks/check_evening.py; the fitted settings from scripts/calibration/calibrate_homes.py --airflow afn.</p></div>
     </div></div>`;
 }
 // ---------------- Validation: OASIS against other tools and published references ----------------
@@ -208,7 +208,7 @@ function renderCrosscheck(){
   const maxP95 = o.by_hour ? Math.max(...o.by_hour.map(x => x.p95_abs_diff_c)) : null;
   const sv = o.solweig_vs_screening;
   $("main").innerHTML = `<div class="page">${valTabs()}
-    <p class="note" style="max-width:780px;margin:0 0 12px">Each part of OASIS run against an independent tool or a published reference with the same inputs (inter-model comparison, as in ASHRAE Standard 140). It shows whether OASIS computes what it says it computes; the measured homes show whether that is what happens in a real home. From python run_crosscheck.py, ${esc(X.made.replace("T", " "))}.</p>
+    <p class="note" style="max-width:780px;margin:0 0 12px">Each part of OASIS run against an independent tool or a published reference with the same inputs (inter-model comparison, as in ASHRAE Standard 140). It shows whether OASIS computes what it says it computes; the measured homes show whether that is what happens in a real home. From python scripts/checks/run_crosscheck.py, ${esc(X.made.replace("T", " "))}.</p>
     <div class="grid">
       ${card("Room · EnergyPlus vs ISO 5R1C", b.rmse_c, "°C RMSE", b.rmse_c <= 1.0, `baseline week, hourly · mean ${sgn(b.mean_diff_c)} °C (5R1C − E+)`)}
       ${card("Ranking of the changes", R.same_order ? "Same" : "Differs", "", R.same_order, "white roof, insulation, overhangs in both models")}
@@ -231,7 +231,7 @@ function renderCrosscheck(){
             return `<tr><td>${{ "600FF": "600FF light", "900FF": "900FF heavy", "650FF": "650FF light + night vent", "950FF": "950FF heavy + night vent" }[cs]}</td><td>${{ max: "Highest", min: "Lowest", mean: "Mean" }[op]} °C</td><td class="n">${r("spec").ref_low_c.toFixed(1)} to ${r("spec").ref_high_c.toFixed(1)}</td>${td(r("spec"))}${td(r("oasis"))}</tr>`; })).join("")}</table>
         <p class="note">${X.bestest.inside_spec} of ${X.bestest.n} inside the range with the standard's settings, ${X.bestest.inside_oasis} of ${X.bestest.n} with the flats'. ${esc(X.bestest.note)} ${esc(X.bestest.reference)}.</p></div>` : ""}
       ${dayPanel(X.daylight)}${bodyPanel(X.body)}
-      <div class="panel s12"><h4>Not yet compared</h4><p class="sub">Airflow between rooms against NIST CONTAM · the Chennai flat in a second engine (ESP-r, IDA ICE or TRNSYS) · SOLWEIG's radiation against ENVI-met or measured globe temperature · indoor air against loggers in Chennai flats (the field protocol in docs/field_protocol.md; python run_field_check.py scores the logs).</p></div>
+      <div class="panel s12"><h4>Not yet compared</h4><p class="sub">Airflow between rooms against NIST CONTAM · the Chennai flat in a second engine (ESP-r, IDA ICE or TRNSYS) · SOLWEIG's radiation against ENVI-met or measured globe temperature · indoor air against loggers in Chennai flats (the field protocol in docs/field_protocol.md; python scripts/checks/run_field_check.py scores the logs).</p></div>
     </div></div>`;
 }
 // 6 daylight: OASIS's Radiance pipeline against exact sky components (oasis/crosscheck_daylight.py)

@@ -1,0 +1,104 @@
+{
+  "station_daily": {
+    "name": "Meteostat bulk daily data, Chennai Meenambakkam (airport), WMO 43279",
+    "url": "https://bulk.meteostat.net/v2/daily/43279.csv.gz",
+    "accessed": "2026-11-30",
+    "used_for": "Monthly normals, summer trends, hot days, warm nights, IMD heatwave days, rain"
+  },
+  "station_hourly": {
+    "name": "Meteostat bulk hourly data, Chennai Meenambakkam (airport), 2016-2025",
+    "url": "https://bulk.meteostat.net/v2/hourly/43279.csv.gz",
+    "accessed": "2026-11-30",
+    "used_for": "Measured heat index hours, to check ERA5"
+  },
+  "era5": {
+    "name": "ERA5 reanalysis (ECMWF/Copernicus) via Open-Meteo Historical Weather API, 13.08 N 80.27 E",
+    "url": "https://open-meteo.com/en/docs/historical-weather-api",
+    "accessed": "2026-11-30",
+    "used_for": "Humidity, dew point, heat index and wet-bulb hours 1980-2024; trend cross-check"
+  },
+  "nws": {
+    "name": "US National Weather Service heat index (Rothfusz regression) and its bands",
+    "url": "https://www.wpc.ncep.noaa.gov/html/heatindex_equation.shtml",
+    "accessed": "2026-11-30",
+    "used_for": "Felt heat; 41 \u00b0C = Danger band (oasis/metrics.py)"
+  },
+  "stull": {
+    "name": "Stull, R. (2011). Wet-bulb temperature from relative humidity and air temperature. J. Appl. Meteor. Climatol. 50, 2267-2269",
+    "url": "https://doi.org/10.1175/JAMC-D-11-0143.1",
+    "accessed": "2026-11-30",
+    "used_for": "Wet-bulb temperature"
+  },
+  "vecellio": {
+    "name": "Vecellio, D. J. et al. (2022). Evaluating the 35 \u00b0C wet-bulb temperature adaptability threshold for young, healthy subjects (PSU HEAT Project). J. Appl. Physiol. 132, 340-345",
+    "url": "https://doi.org/10.1152/japplphysiol.00738.2021",
+    "accessed": "2026-11-30",
+    "used_for": "31 \u00b0C wet-bulb line"
+  },
+  "sherwood": {
+    "name": "Sherwood, S. C. & Huber, M. (2010). An adaptability limit to climate change due to heat stress. PNAS 107, 9552-9555",
+    "url": "https://doi.org/10.1073/pnas.0913352107",
+    "accessed": "2026-11-30",
+    "used_for": "35 \u00b0C wet-bulb line"
+  },
+  "imd": {
+    "name": "IMD heat wave criteria (coastal stations: Tmax >= 37 \u00b0C and >= 4.5 \u00b0C above normal; >= 6.5 \u00b0C severe; or Tmax >= 45 \u00b0C), as coded in oasis/climate.py",
+    "url": "UNVERIFIED (IMD heat wave FAQ / SOP: exact page to be cited)",
+    "accessed": "2026-11-30",
+    "used_for": "Heatwave days and events"
+  },
+  "monsoon": {
+    "name": "IMD season definitions: south-west monsoon Jun-Sep, north-east monsoon Oct-Dec",
+    "url": "UNVERIFIED (IMD seasons page to be cited)",
+    "accessed": "2026-11-30",
+    "used_for": "Monsoon shading on the rain chart"
+  },
+  "tmyx": {
+    "name": "TMYx typical-year weather file, Chennai.Intl.AP (WMO 432790), period of record 1944-2025; May from 1946",
+    "url": "https://climate.onebuilding.org",
+    "accessed": "2026-11-30",
+    "used_for": "The design weather file, May compared with May 2024"
+  },
+  "pvlib": {
+    "name": "pvlib python 0.16.1 (solar position NREL SPA; isotropic sky)",
+    "url": "https://pvlib-python.readthedocs.io",
+    "accessed": "2026-11-30",
+    "used_for": "Sun path, sunlight on each facade"
+  },
+  "station_city": {
+    "name": "Meteostat bulk hourly data, Chennai Nungambakkam, WMO 43278 (3-hourly reports)",
+    "url": "https://bulk.meteostat.net/v2/hourly/43278.csv.gz",
+    "accessed": "2026-11-30",
+    "used_for": "City centre vs airport"
+  },
+  "osm": {
+    "name": "OpenStreetMap contributors (ODbL): building outlines, roads, coastline",
+    "url": "https://www.openstreetmap.org",
+    "accessed": "2026-11-30",
+    "used_for": "Site map, orientation, spacing, shadows, distance to coast"
+  },
+  "open_buildings": {
+    "name": "Google Open Buildings 2.5D Temporal (2023 layer)",
+    "url": "https://sites.research.google/gr/open-buildings/",
+    "accessed": "2026-11-30",
+    "used_for": "Building heights for shadows (oasis/urban_heights.py)"
+  },
+  "landsat": {
+    "name": "USGS Landsat 8/9 Collection 2 Level-2 (surface temperature, surface reflectance) via Microsoft Planetary Computer",
+    "url": "https://planetarycomputer.microsoft.com/dataset/landsat-c2-l2",
+    "accessed": "2026-11-30",
+    "used_for": "Surface temperature and NDVI"
+  },
+  "worldcover": {
+    "name": "ESA WorldCover 2021 v200, 10 m",
+    "url": "https://esa-worldcover.org",
+    "accessed": "2026-11-30",
+    "used_for": "Ground surfaces"
+  },
+  "exposure": {
+    "name": "OASIS 2.0 heat exposure index (oasis/exposure.py), computed for the circle",
+    "url": "local",
+    "accessed": "2026-11-30",
+    "used_for": "1D_07 one-number exposure of the area"
+  }
+}

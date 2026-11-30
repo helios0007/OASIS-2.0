@@ -9,7 +9,7 @@ roughly on how high it goes. Two tests:
   steady    a fixed room held for 4 h: air 30-42 C, humidity 50 / 75 %, radiant = air + 2 C,
             fan on (0.8 m/s) or off (0.1 m/s), a seated adult (the father of the default household)
   week      the recorded heatwave week in the top-floor flat (outputs/heatwave/hourly.csv:
-            run_heatwave.py), the same adult at home all week, seated, fan on except in the power cut
+            scripts/simulate/run_heatwave.py), the same adult at home all week, seated, fan on except in the power cut
 
 Both get the same metabolic rate: JOS-3's own heat production (W) / (58.15 W/m2 x its body area)
 is passed to PHS hour by hour. PHS is chained hour by hour, each hour starting from the previous

@@ -1,6 +1,6 @@
 """Rhino plan (.3dm on the OASIS:: layers) -> layout for oasis/build_layout.py.
 
-Layers (see rhino/draw_layout.py, which draws them from a plan JSON):
+Layers (see scripts/rhino/draw_layout.py, which draws them from a plan JSON):
   OASIS::room::<name>   closed axis-aligned rectangle(s); user text type, fan (yes/no)
   OASIS::window, ::ventilator, ::balcony_door, ::entrance   line along an outside wall
   OASIS::door           line on a wall two rooms share; user text kind (door / doorway)
@@ -177,7 +177,7 @@ def _where(axis, at, lo, hi):
 
 # ---------------------------------------------------------------------------
 # Block files: a whole floor with several flats, each on OASIS::unit::<id>::...
-# (rhino/draw_typology.py MODE "block"). The tool lists the flats, the user
+# (scripts/rhino/draw_typology.py MODE "block"). The tool lists the flats, the user
 # picks one, and extract_unit writes that flat as an ordinary plan file with
 # the walls it shares with the flats next door marked as party walls.
 # ---------------------------------------------------------------------------
