@@ -1,0 +1,201 @@
+ward,hazard_lst,exposure,vulnerability,heat_risk_index
+1,very low,very low,high,low
+2,low,very low,high,low
+3,very low,very low,high,low
+4,medium,low,high,medium
+5,medium,very low,medium,low
+6,medium,low,high,medium
+7,medium,,high,low
+8,,medium,high,high
+9,low,medium,high,medium
+10,medium,high,high,very high
+11,low,very low/medium,medium,medium
+12,medium,very high,high,very high
+13,high,very high,high,very high
+14,low,medium,high,medium
+15,low,very low,high,very low
+16,medium,very low,high,very low
+17,medium,very low,high,very low
+18,high,very low,high,low
+19,high,,medium/high,medium
+20,high,,medium,high
+21,high,,very high,medium
+22,high,,very high,low
+23,high,very low,very high,high
+24,high,,,low
+25,high,very low,high,medium
+26,high,very low,high,low
+27,high,very low,high,medium
+28,medium,very low,low,low
+29,high,low,medium,medium
+30,high,,high,high
+31,very high,,medium,medium
+32,very high,very high,,very high
+33,very high,low,medium,high
+34,high,low,medium,high
+35,very high,high,medium,very high
+36,very high,high,medium,very high
+37,very high,low,high,medium
+38,,low,high,high
+39,high,medium,medium,high
+40,high,high,medium,very high
+41,,very high,medium,very high
+42,high,very high,medium,very high
+43,,high,medium,very high
+44,very high,very high,medium,very high
+45,very high,high,medium,very high
+46,,,medium,high
+47,,very high,medium,very high
+48,,,medium,very high
+49,high,very high,,very high
+50,,medium,,high
+51,high,very high,medium,very high
+52,high,medium,medium,high
+53,high,medium,low,high
+54,,very high,high,very high
+55,,very high,medium,very high
+56,,very high,high,very high
+57,,,very high,very high
+58,very high,low,,medium
+59,high,low,high,medium
+60,high,very low,very high,low
+61,high,low,,medium
+62,very high,high,,very high
+63,very high,,high,very high
+64,very high,low,medium,high
+65,very high,medium,medium,high
+66,high,medium,medium,high
+67,very high,very high,,very high
+68,very high,high,medium,very high
+69,very high,,,high
+70,,medium,medium,very high
+71,very high,medium,medium,very high
+72,very high,medium,high,very high
+73,very high,,high,very high
+74,,medium,medium,very high
+75,very high,very high,medium,very high
+76,,very high,low,very high
+77,,,low,very high
+78,very high,very high,high,very high
+79,high/very high,low,medium,high
+80,very high,high,medium,high
+81,very high,low/medium,medium,high
+82,high,low,medium,medium
+83,high,very low,medium,low
+84,very high,low,medium,medium
+85,high,very low,medium,medium
+86,very high,very low,high,medium
+87,very high,medium,,very high
+88,,medium,,high
+89,very high,medium,low,high
+90,,,low,high
+91,,,low,high
+92,very high,medium,medium,high
+93,very high,medium,medium,high
+94,very high,medium,high,very high
+95,very high,medium,,high
+96,,very low,medium,medium
+97,very high,very high,medium,very high
+98,,medium,medium,high
+99,very high,,medium,high
+100,,low,medium,high
+101,,low,medium,high
+102,,low,medium,high
+103,,low,medium,high
+104,,medium,high,high
+105,very high,,high,very high
+106,very high,,high,very high
+107,very high,,high,very high
+108,,,high,high
+109,,,medium,very high
+110,,low,medium,medium
+111,high,very low,medium,medium
+112,,,low,high
+113,high,low,low,high
+114,high,low,very high,high
+115,very high,high,medium,very high
+116,high,very high,medium,very high
+117,high,low,,high
+118,high,,low,medium
+119,high,,low,high
+120,,very high,very low,very high
+121,medium,,medium,high
+122,medium,low,low,medium
+123,medium,low,low,medium
+124,medium,high,medium,high
+125,medium,medium,medium,medium
+126,medium,medium,low,medium
+127,very high,,medium,high
+128,high,medium,medium,high
+129,high,,medium,high
+130,very high,,medium,very high
+131,high,medium,low,high
+132,high,medium,low,high
+133,,medium,medium,high
+134,,medium,medium,high
+135,,medium,medium,high
+136,high,medium,medium,high
+137,,medium,medium,high
+138,high,,medium,high
+139,high,very high,low,very high
+140,high,very high,medium,very high
+141,high,high,high,very high
+142,high,high,medium,very high
+143,high,,medium,medium
+144,high,low,medium,high
+145,very high,low,high,high
+146,high,high,medium,high
+147,high,low,medium,medium
+148,very high,medium,high,very high
+149,high,,low,medium
+150,medium,high,high,high
+151,high,low,high,high
+152,high,,medium,high
+153,medium,low,medium,medium
+154,high,high,high,high
+155,high,,medium,high
+156,high,low,high,medium
+157,medium,very low,high,low
+158,medium,very low,medium,low
+159,very high,very low,very high,very low
+160,,,,high
+161,medium,,high,high
+162,medium,low,high,medium
+163,medium,very high,,high
+164,,high,high,high
+165,medium,low,,high
+166,,low,high,high
+167,,low,medium,medium
+168,,very high,high,very high
+169,medium,low,medium,medium
+170,,,medium,medium
+171,medium,very low,low,low
+172,medium,very low,very high,medium
+173,very low,low,low,low
+174,very low,very low,low,very low
+175,low,medium/high,very low,medium
+176,very low,low,low,low
+177,medium,low,medium,medium
+178,medium,low,,medium
+179,low,low,low,low
+180,low,,low,low
+181,very low,low,high,low
+182,low,low,,low
+183,low,,very high,low
+184,low,low,high,low
+185,very low,low,medium,low
+186,low,low,high,low
+187,medium,low,medium,medium
+188,medium,very low,high,medium
+189,low,very low/low,medium,very low
+190,medium,very low,medium,low
+191,medium,very low,medium,medium
+192,very low,low,high,very low
+193,low,,very high,low
+194,medium,low,very high,medium
+195,medium,low,high,medium
+196,low,low,high,low
+197,low,very low,high,very low
+198,low,very low,very high,very low
+199,very low,very low,very high,very low
+200,low,very low,very high,very low

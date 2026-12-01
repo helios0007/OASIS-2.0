@@ -13,6 +13,8 @@ Four readings of the same square the building heights cover (radius + margin):
 3. surface_temp  Land surface temperature measured by Landsat 8/9 (Collection 2
                  Level 2, band 10) on the clearest pass of April-May 2024, read
                  from the Microsoft Planetary Computer (no key). Shown only.
+4. green_index   Green cover (NDVI) from the same pass: surface reflectance, red and
+                 near-infrared bands, 30 m. Shown only.
 
 Every reading is cached in outputs/urban. Grids have north at the top.
 """
@@ -58,6 +60,8 @@ LST_MAX_CLOUD = 20                       # % of the whole scene
 LST_SCALE, LST_OFFSET = 0.00341802, 149.0        # Landsat C2 L2 ST_B10 digital number -> kelvin
 QA_BAD = (1 << 1) | (1 << 2) | (1 << 3) | (1 << 4)   # dilated cloud, cirrus, cloud, cloud shadow
 IST_H = 5.5
+SR_SCALE, SR_OFFSET = 0.0000275, -0.2            # Landsat C2 L2 surface reflectance digital number -> reflectance
+NDVI_GREEN = 0.3                                 # NDVI at or above this counts as green plants (chosen)
 
 
 def cached(name, make):
@@ -327,13 +331,51 @@ def surface_temp(lat, lon, radius_m, zone=None):
     return cached(f"lst_{lat:.5f}_{lon:.5f}_{int(radius_m)}{urban_heights.zone_tag(zone)}", make)
 
 
+def green_index(lat, lon, radius_m, zone=None):
+    """Green cover (NDVI = (near-infrared - red) / (near-infrared + red)) on the Landsat pass of
+    surface_temp, 30 m grid, corners as surface_temp, None under cloud; mean and green share in the circle."""
+    def make():
+        import rasterio
+        from rasterio.warp import transform, transform_bounds
+        from rasterio.windows import from_bounds
+
+        half = radius_m + urban_heights.MARGIN_M
+        bounds = box(lat, lon, half)
+        scene = clearest_scene(bounds)
+        bands = {}
+        with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR"):
+            for name in ("red", "nir08", "qa_pixel"):
+                with rasterio.open(signed(scene["assets"][name]["href"])) as src:
+                    window = from_bounds(*transform_bounds("EPSG:4326", src.crs, *bounds), src.transform).round_offsets().round_lengths()
+                    bands[name] = src.read(1, window=window)
+                    left, bottom, right, top = src.window_bounds(window)
+                    crs, pixel = src.crs, abs(src.transform.a)
+        red, nir = (bands[k].astype(float) * SR_SCALE + SR_OFFSET for k in ("red", "nir08"))
+        clear = (bands["red"] > 0) & ((bands["qa_pixel"] & QA_BAD) == 0) & ((nir + red) > 0)
+        v = np.where(clear, (nir - red) / np.where(clear, nir + red, 1), np.nan)
+        cx, cy = transform("EPSG:4326", crs, [lon], [lat])
+        rows, cols = v.shape
+        ys = top - (np.arange(rows) + 0.5) * pixel
+        xs = left + (np.arange(cols) + 0.5) * pixel
+        inside = urban_heights.in_area(xs[None, :] - cx[0], ys[:, None] - cy[0], radius_m, zone) & clear
+        if not inside.any():
+            raise ValueError("The clearest Landsat pass has cloud over this place.")
+        lons, lats = transform(crs, "EPSG:4326", [left, right, right, left], [top, top, bottom, bottom])
+        return {"corners": [[lo, la] for lo, la in zip(lons, lats)],
+                "ndvi": [[round(float(x), 3) if ok else None for x, ok in zip(vr, cr)] for vr, cr in zip(v, clear)],
+                "mean": round(float(v[inside].mean()), 2), "share_green": round(float((v[inside] >= NDVI_GREEN).mean()), 3),
+                "green_at": NDVI_GREEN, "scene": scene["id"], "date": scene["properties"]["datetime"][:10], "pixel_m": pixel}
+    return cached(f"ndvi_{lat:.5f}_{lon:.5f}_{int(radius_m)}{urban_heights.zone_tag(zone)}", make)
+
+
 def read_all(lat, lon, radius_m, zone=None):
-    """All three layers; one that fails is left out and its reason noted."""
+    """All the layers; one that fails is left out and its reason noted."""
     out, notes = {}, []
     for key, label, reader in (("canopy", "Tree canopy", canopy),
                                ("sky", "Sky view and sun hours", sky_and_sun),
                                ("cover", "Land cover", land_cover),
-                               ("surface", "Surface temperature", surface_temp)):
+                               ("surface", "Surface temperature", surface_temp),
+                               ("green", "Green cover (NDVI)", green_index)):
         try:
             out[key] = reader(lat, lon, radius_m, zone)
         except Exception as error:

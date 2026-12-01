@@ -39,6 +39,7 @@ DOY = 125
 BUILT_SHARE = 0.5               # a 2 m cell is a building when half its 0.5 m pixels are built (chosen)
 MIN_BUILDING_M = 2.5            # lower than this is not a building (walls, sheds) (chosen)
 MAP_HOURS = (9, 11, 12, 15, 18, 21)
+EXTREME_UTCI_C = 46.0           # UTCI extreme heat stress (Broede et al. 2012)
 Z0_REF_M = 0.03                 # roughness where the wind was measured: airport, open terrain (WMO; SOLWEIG-GPU's fallback)
 VERSION = 2                     # 2: wind field (2026-11-24); bump to re-run cached zones
 UMEP_CLASS = {50: 1, 10: 5, 95: 5, 20: 5, 30: 5, 40: 5, 90: 5, 60: 6, 80: 7}   # WorldCover -> UMEP (1 paved, 2 building, 5 grass, 6 bare soil, 7 water)
@@ -138,7 +139,11 @@ def run(lat, lon, radius_m, zone, epw, label):
     folder = OUT / tag
     done = folder / "result.json"
     if done.exists():
-        return json.loads(done.read_text())
+        out = json.loads(done.read_text())
+        if "extreme_hours" not in out:                     # runs cached before the extras existed
+            out |= extras(folder, radius_m, zone)
+            done.write_text(json.dumps(out))
+        return out
     folder.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     building, notes = rasters(lat, lon, radius_m, folder)
@@ -202,5 +207,36 @@ def run(lat, lon, radius_m, zone, epw, label):
                              f"z0_ref {Z0_REF_M} m" if wind_f else "wind: station wind everywhere (no wind field)")],
         "seconds": round(time.time() - t0),
     }
+    out |= extras(folder, radius_m, zone)
     done.write_text(json.dumps(out))
+    return out
+
+
+def extras(folder, radius_m, zone):
+    """From a finished run's files: hours of extreme felt heat per cell (all 24 hours), SOLWEIG's own
+    2 m sky view factor, and the air temperature of each hour of the met file."""
+    import rasterio
+    with rasterio.open(folder / "Building_DSM.tif") as src:
+        building = src.read(1) >= MIN_BUILDING_M
+    with rasterio.open(sorted(folder.glob("output_folder/**/UTCI_*.tif"))[0]) as src:
+        utci = src.read().astype(np.float32)
+    n = min(building.shape[0], utci.shape[1])
+    building, utci = building[:n, :n], utci[:, :n, :n]
+    keep = urban_heights.grid_area(n, CELL_M, radius_m, zone) & ~building
+    hours = np.where(keep, np.sum(utci >= EXTREME_UTCI_C, axis=0), np.nan).astype(np.float32)
+    v = hours[keep]
+    out = {"extreme_hours": _pack(hours),
+           "extreme_summary": {"at_c": EXTREME_UTCI_C, "median_h": float(np.median(v)), "p90_h": float(np.percentile(v, 90)),
+                               "max_h": float(v.max()), "share_6h_or_more": round(float((v >= 6).mean()), 3)}}
+    svf_f = sorted(folder.glob("processed_inputs/SVF/SkyViewFactor_*.tif"))
+    if svf_f:
+        with rasterio.open(svf_f[0]) as src:
+            svf = src.read(1).astype(np.float32)[:n, :n]
+        svf = np.where(keep, svf, np.nan)
+        out["svf_pct"] = _pack(svf * 100)                             # sky view in %, 0.1 % steps after unpacking
+        out["svf_summary"] = {"mean": round(float(np.nanmean(svf)), 2), "p10": round(float(np.nanpercentile(svf, 10)), 2)}
+    met = folder / "met.txt"
+    if met.exists():
+        rows = [r.split() for r in met.read_text().splitlines()[1:] if r.strip()]
+        out["air_by_hour"] = [round(float(r[11]), 1) for r in rows]
     return out

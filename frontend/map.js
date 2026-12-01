@@ -50,26 +50,83 @@ function unpack(b64, n){
 const SOL_HOURS = ["9", "11", "12", "15", "18", "21", "max"];
 const TMRT_STOPS = [[25, [255, 240, 170]], [45, [244, 130, 50]], [60, [200, 40, 30]], [75, [90, 10, 20]]];
 const WIND_STOPS = [[0, [70, 40, 110]], [1, [60, 110, 170]], [2.5, [90, 180, 190]], [5, [225, 245, 230]]];
+// Banded scales, as the deck's street-heat maps (scripts/analysis/p1e_ground_maps.py): jet for surface heat,
+// brown-to-teal for green cover (matplotlib BrBG, 12 bands of 0.05 from 0 to 0.6)
+const JET = [[0, 0, 128], [0, 0, 233], [0, 58, 255], [0, 151, 255], [11, 243, 236], [86, 255, 161], [161, 255, 86], [236, 255, 11], [255, 173, 0], [255, 87, 0], [233, 1, 0], [128, 0, 0]];
+const BRBG = [[84, 48, 5], [135, 78, 10], [182, 120, 39], [214, 176, 103], [238, 218, 170], [245, 239, 222], [224, 240, 238], [173, 223, 216], [108, 190, 179], [44, 142, 134], [1, 98, 90], [0, 60, 48]];
+const along = (pal, t) => stopRgb(pal.map((c, i) => [i / (pal.length - 1), c]), t);
+// lv: band edges; colours: one per band (sampled from pal when the counts differ)
+function banded(lv, pal){
+  const n = lv.length - 1, cols = Array.from({ length: n }, (_, k) => n === pal.length ? pal[k] : along(pal, (k + .5) / n));
+  return { lv, cols, col: v => { let k = 0; while (k < n - 1 && v >= lv[k + 1]) k++; return cols[k]; } };
+}
+function bandKey(b, fmt, mark){
+  const n = b.cols.length, css = b.cols.map((c, k) => `${rgbCss(c)} ${k / n * 100}% ${(k + 1) / n * 100}%`).join(","), mid = b.lv[Math.round(n / 2)];
+  return `<div class="lramp"><span>${fmt(b.lv[0])}</span><i style="background:linear-gradient(90deg,${css})"></i><span>${fmt(b.lv[n])}</span></div>`
+    + `<div class="lnote">${mark || `middle band from ${fmt(mid)}`}</div>`;
+}
+// A Landsat grid (rows north to south, corners in degrees) read on a 2 m grid by linear interpolation
+// between pixel centres: easier to read, no detail finer than the satellite pixel
+const FINE_M = 2;
+function fineGrid(sample){
+  const half = Z.place.radius_m + 90, n = Math.round(2 * half / FINE_M), v = [];
+  for (let i = 0; i < n; i++){ const row = new Array(n), y = half - (i + .5) * FINE_M;
+    for (let j = 0; j < n; j++) row[j] = sample(-half + (j + .5) * FINE_M, y);
+    v.push(row); }
+  return { v, x0: -half, x1: half, y0: -half, y1: half };
+}
+function landsatSampler(grid, corners){
+  const c = corners.map(q => toLocal(q, Z.place)), xs = c.map(q => q[0]), ys = c.map(q => q[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const rows = grid.length, cols = grid[0].length, cw = (x1 - x0) / cols, ch = (y1 - y0) / rows;
+  const at = (i, j) => grid[Math.max(0, Math.min(rows - 1, i))][Math.max(0, Math.min(cols - 1, j))];
+  return (x, y) => {
+    const fj = (x - x0) / cw - .5, fi = (y1 - y) / ch - .5, j = Math.floor(fj), i = Math.floor(fi), u = fj - j, w = fi - i;
+    const q = [[at(i, j), (1 - u) * (1 - w)], [at(i, j + 1), u * (1 - w)], [at(i + 1, j), (1 - u) * w], [at(i + 1, j + 1), u * w]].filter(([val]) => val !== null && val !== undefined);
+    const wt = q.reduce((a, [, k]) => a + k, 0);
+    return wt > 1e-9 ? q.reduce((a, [val, k]) => a + val * k, 0) / wt : null;
+  };
+}
+const steps = (lo, hi, d) => Array.from({ length: Math.round((hi - lo) / d) + 1 }, (_, k) => +(lo + k * d).toFixed(2));
+// the deck's street-heat scales (scripts/analysis/p1e_street_heat.py)
+const BAND = { utci: banded(steps(30, 54, 2), JET), tmrt: banded(steps(30, 75, 3), JET), wind: banded(steps(0, 4, .25), JET),
+               xhours: banded(steps(0, 12, 1), JET), svf: banded(steps(20, 100, 5), JET) };
+const FINE = new Map();                     // per Z and layer: the 2 m grid, built once
+function fineOnce(key, make){ if (!FINE.has(key) || FINE.get(key)[0] !== Z) FINE.set(key, [Z, make()]); return FINE.get(key)[1]; }
+function pct(a, p){ const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.min(s.length - 1, Math.floor(p * s.length))] : NaN; }
 const useSol = () => Z && Z.sol && (S.zsrc || "solweig") === "solweig";
 // One ground layer: its grid (row 0 = north), where it lies (metres from the centre), colours and key
 function groundLayer(name){
   const sq = (half, v) => ({ v, x0: -half, x1: half, y0: -half, y1: half });
   if ((name === "utci" || name === "tmrt") && useSol()){ const o = Z.sol, h = SOL_HOURS.includes(S.zhour) ? S.zhour : String(o.summary.hottest_hour), tm = name === "tmrt";
     const g = (tm ? o.tmrt : o.utci)[h] || (tm ? o.tmrt : o.utci).max, sq0 = { v: g, x0: -o.half_m, x1: o.half_m, y0: -o.half_m, y1: o.half_m };
-    return { ...sq0, col: v => Number.isNaN(v) ? null : tm ? stopRgb(TMRT_STOPS, v) : utciRgb(v), label: tm ? "Radiant temperature (Tmrt)" : "Outdoor heat (UTCI)", hours: SOL_HOURS, hour: h, src: "SOLWEIG",
-      key: tm ? `<div class="lramp"><span>25 °C</span><i style="background:${stopsCss(TMRT_STOPS)}"></i><span>75 °C</span></div>` : `<div class="lkey">${UTCI_STEPS.map(([, c, t2]) => `<span><i style="background:${rgbCss(c)}"></i>${t2}</span>`).join("")}</div>`,
+    const bs = tm ? BAND.tmrt : BAND.utci, stress = !tm && S.zscale === "stress";
+    return { ...sq0, col: v => Number.isNaN(v) ? null : stress ? utciRgb(v) : bs.col(v), label: tm ? "Radiant temperature (Tmrt)" : "Outdoor heat (UTCI)", hours: SOL_HOURS, hour: h, src: "SOLWEIG",
+      key: stress ? `<div class="lkey">${UTCI_STEPS.map(([, c, t2]) => `<span><i style="background:${rgbCss(c)}"></i>${t2}</span>`).join("")}</div>`
+        : bandKey(bs, v => `${v} °C`, tm ? "3 °C bands" : "2 °C bands · 46 °C and above: extreme heat stress (from the first orange band)"),
       note: `${o.model}. 2 m cells, ${hourLabel(h)} of the average day of the heatwave week (airport air, sun of ${o.date}): sun and shade from buildings and trees, sky view, long-wave from ground and walls. Inputs: ${o.inputs.join("; ")}.`,
       stat: v => tm ? [[`Mean, ${hourLabel(h)}`, `${meanOf(v).toFixed(1)} °C`], ["Air temperature at the hottest hour", `${o.summary.air_at_hottest_c} °C`]]
                     : [[`Mean, ${hourLabel(h)}`, `${meanOf(v).toFixed(1)} °C`], ["Ground in extreme heat stress", pctOf(v.filter(x => x >= 46).length / v.length)]] }; }
   if (name === "wind" && Z && Z.sol && Z.sol.wind){ const o = Z.sol, hs = SOL_HOURS.filter(h => h !== "max"), h = hs.includes(S.zhour) ? S.zhour : String(o.summary.hottest_hour), w = o.summary.wind_at_hottest_ms || {};
-    return { v: o.wind[h], x0: -o.half_m, x1: o.half_m, y0: -o.half_m, y1: o.half_m, col: v => Number.isNaN(v) ? null : stopRgb(WIND_STOPS, v), label: "Wind at street level (10 m equivalent)", hours: hs, hour: h, src: "SOLWEIG",
-      key: `<div class="lramp"><span>0 m/s</span><i style="background:${stopsCss(WIND_STOPS)}"></i><span>5 m/s</span></div>`,
+    return { v: o.wind[h], x0: -o.half_m, x1: o.half_m, y0: -o.half_m, y1: o.half_m, col: v => Number.isNaN(v) ? null : BAND.wind.col(v), label: "Wind at street level (10 m equivalent)", hours: hs, hour: h, src: "SOLWEIG",
+      key: bandKey(BAND.wind, v => `${v} m/s`, "0.25 m/s bands"),
       note: `The airport's 10 m wind (average day of the heatwave week) slowed cell by cell in the wakes of buildings and trees: SOLWEIG-GPU's directional wind coefficients (every 30°, reference roughness ${o.summary.z0_ref_m} m, open airport). This wind feeds the UTCI map. Not a CFD wind field: no channelling or corner speed-up.`,
       stat: v => [[`Mean, ${hourLabel(h)}`, `${meanOf(v).toFixed(1)} m/s`], ["Airport station, same hour", `${o.summary.station_wind_by_hour[+h]} m/s`], ["Hottest hour: 10 % / 90 % of the ground", `${w.p10} / ${w.p90} m/s`]] }; }
+  if (name === "xhours"){ if (!(Z && Z.sol && Z.sol.xhours)) return null; const o = Z.sol, xs = o.extreme_summary;
+    return { v: o.xhours, x0: -o.half_m, x1: o.half_m, y0: -o.half_m, y1: o.half_m, col: v => Number.isNaN(v) ? null : BAND.xhours.col(v), label: "Hours of extreme felt heat", src: "SOLWEIG",
+      key: bandKey(BAND.xhours, v => `${v} h`, `hours of the day with UTCI ≥ ${xs.at_c} °C`),
+      note: `${o.model}. For each 2 m cell, the hours of the average heatwave day (airport air, sun of ${o.date}) when a person standing there feels extreme heat stress (UTCI ${xs.at_c} °C or more). Shade from blocks and trees shortens it; open, paved ground lengthens it.`,
+      stat: v => [["Median of the open ground", `${pct(v, .5).toFixed(0)} h`], ["Worst 10 % of the ground", `${pct(v, .9).toFixed(0)} h or more`], ["Ground with 6 h or more", pctOf(v.filter(x => x >= 6).length / v.length)]] }; }
+  if (name === "sky" && useSol() && Z.sol.svf){ const o = Z.sol;
+    return { v: o.svf, x0: -o.half_m, x1: o.half_m, y0: -o.half_m, y1: o.half_m, col: v => Number.isNaN(v) ? null : BAND.svf.col(v), label: "Sky view", src: "SOLWEIG",
+      key: bandKey(BAND.svf, v => `${v} %`, "5 % bands · low: narrow gaps between blocks"),
+      note: "Share of the sky a person standing on the ground sees, from SOLWEIG's 2 m buildings and trees. Low values keep the sun off by day but hold the heat of walls and ground at night.",
+      stat: v => [["Mean sky view of the open ground", `${meanOf(v).toFixed(0)} %`], ["Most enclosed 10 %", `${pct(v, .1).toFixed(0)} % or less`]] }; }
   if (name === "tmrt" || name === "wind") return null;
   if (name === "utci" && Z.utci){ const hs = Object.keys(Z.utci.hours).concat("max"), h = hs.includes(S.zhour) ? S.zhour : String(Z.utci.hottest), g = h === "max" ? Z.utci.max : Z.utci.hours[h];
-    return { ...sq(Z.utci.half, g), col: v => v === null ? null : utciRgb(v), label: "Outdoor heat (UTCI), screening", hours: hs, hour: h, src: "screening",
-      key: `<div class="lkey">${UTCI_STEPS.map(([, c, t]) => `<span><i style="background:${rgbCss(c)}"></i>${t}</span>`).join("")}</div>`,
+    const stress = S.zscale === "stress";
+    return { ...sq(Z.utci.half, g), col: v => v === null ? null : stress ? utciRgb(v) : BAND.utci.col(v), label: "Outdoor heat (UTCI), screening", hours: hs, hour: h, src: "screening",
+      key: stress ? `<div class="lkey">${UTCI_STEPS.map(([, c, t]) => `<span><i style="background:${rgbCss(c)}"></i>${t}</span>`).join("")}</div>` : bandKey(BAND.utci, v => `${v} °C`, "2 °C bands · 46 °C and above: extreme heat stress"),
       note: `Felt outdoor heat for a person on the open ground, 4 m cells, average day of the heatwave week (airport air), ${hourLabel(h)}. Screening map: shade from the satellite heights and tree canopy, ground heat from Landsat.`,
       stat: v => [[`Mean, ${hourLabel(h)}`, `${meanOf(v).toFixed(1)} °C`], ["Ground in extreme heat stress", pctOf(v.filter(x => x >= 46).length / v.length)]] }; }
   if (name === "shade" && Z.shade){ const hs = Object.keys(Z.shade.hours).concat("sun"), h = hs.includes(S.zshade) ? S.zshade : hs[Math.min(1, hs.length - 1)], sun = h === "sun", g = sun ? Z.shade.sun : Z.shade.hours[h], sr = RAMPS.sun.map(([t, c]) => [t * 13, c]);
@@ -82,15 +139,30 @@ function groundLayer(name){
     note: "How much sky a point on the ground sees, 4 m cells, from the satellite heights and tree crowns. Low values hold heat at night.", stat: v => [["Mean sky view of the open ground", `${meanOf(v).toFixed(0)} %`]] };
   if (name === "sun" && Z.sky) return { ...sq(Z.sky.half_m, Z.sky.sun_hours), col: v => v < 0 ? null : stopRgb(RAMPS.sun.map(([t, c]) => [t * Z.sky.day_hours, c]), v), label: "Sun hours",
     key: `<div class="lramp"><span>0 h</span><i style="background:${stopsCss(RAMPS.sun)}"></i><span>${Z.sky.day_hours} h</span></div>`, note: "Hours of direct sun on the ground on 4 May, 4 m cells.", stat: v => [["Mean direct sun", `${meanOf(v).toFixed(1)} of ${Z.sky.day_hours} h`]] };
-  if (name === "surface" && Z.surface){ const s = Z.surface, c = s.corners.map(q => toLocal(q, Z.place)), xs = c.map(q => q[0]), ys = c.map(q => q[1]);
-    return { v: s.temp_c, x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), col: v => v === null ? null : stopRgb(RAMPS.surface.map(([t, k]) => [s.low_c + t * (s.high_c - s.low_c), k]), v), label: "Ground temperature",
-      key: `<div class="lramp"><span>${s.low_c} °C</span><i style="background:${stopsCss(RAMPS.surface)}"></i><span>${s.high_c} °C</span></div>`,
-      note: `Roof and ground surface temperature, Landsat ${s.date} at ${s.local_time}, 30 m squares: mid-morning surfaces, not the air.`, stat: v => [["Mean surface", `${meanOf(v).toFixed(1)} °C`]] }; }
-  if (name === "cover" && Z.cover){ const c = Z.cover, [w, so, e, n] = c.bounds, sw = toLocal([w, so], Z.place), ne = toLocal([e, n], Z.place), seen = [...new Map(Object.values(COVER).map(([l, rgb]) => [l, rgb])).entries()];
-    return { v: c.classes, x0: sw[0], x1: ne[0], y0: sw[1], y1: ne[1], col: v => COVER[v] ? COVER[v][1] : null, label: "Land cover",
+  if (name === "surface" && Z.surface){ const s = Z.surface, g = fineOnce("surface", () => fineGrid(landsatSampler(s.temp_c, s.corners)));
+    const vin = groundValues({ ...g, col: () => [0, 0, 0] }), lo = Math.floor(pct(vin, .01) * 2) / 2, hi = Math.max(lo + 2, Math.ceil(pct(vin, .99) * 2) / 2);
+    const b = banded(Array.from({ length: Math.round((hi - lo) / .5) + 1 }, (_, k) => lo + k * .5), JET);
+    return { ...g, col: v => v === null ? null : b.col(v), label: "Ground temperature", src: "Landsat",
+      key: bandKey(b, v => `${v} °C`, "0.5 °C bands; blue is still hot ground (about 40 °C or more)"),
+      note: `Roof and ground surface temperature, Landsat ${s.date} at ${s.local_time} (mid-morning surfaces, not the air). Measured on 30 m pixels (heat sensed at 100 m) and smoothed onto 2 m for reading: no detail finer than the pixel.`,
+      stat: v => [["Mean surface", `${meanOf(v).toFixed(1)} °C`], ["Hottest / coolest 10 %", `${pct(v, .9).toFixed(1)} / ${pct(v, .1).toFixed(1)} °C`]] }; }
+  if (name === "green" && Z.green){ const n = Z.green, g = fineOnce("green", () => fineGrid(landsatSampler(n.ndvi, n.corners)));
+    const b = banded(Array.from({ length: 13 }, (_, k) => +(k * .05).toFixed(2)), BRBG);
+    return { ...g, col: v => v === null ? null : b.col(v), label: "Green cover (NDVI)", src: "Landsat",
+      key: bandKey(b, v => v.toFixed(2), `${n.green_at} and above: green plants (teal); roofs and paving near 0.1–0.2`),
+      note: `How green the ground is: NDVI from Landsat surface reflectance (red and near-infrared), ${n.date}, 30 m pixels smoothed onto 2 m for reading. Street trees narrower than a pixel blur into the paving around them.`,
+      stat: v => [["Mean NDVI", meanOf(v).toFixed(2)], [`Ground at ${n.green_at} or above`, pctOf(v.filter(x => x >= n.green_at).length / v.length)]] }; }
+  if (name === "cover" && Z.cover){ const c = Z.cover, [w, so, e, nn] = c.bounds, sw = toLocal([w, so], Z.place), ne = toLocal([e, nn], Z.place), cv = Z.canopy;
+    const g = fineOnce("cover", () => fineGrid((x, y) => {
+      if (cv){ const k = cv.cell_m, m = cv.share_pct.length, ci = Math.floor((cv.half_m - y) / k), cj = Math.floor((x + cv.half_m) / k);
+        if (ci >= 0 && ci < m && cj >= 0 && cj < m && cv.share_pct[ci][cj] >= 50) return 10; }        // 1 m canopy map, 4 m cells at least half under trees
+      const rows = c.classes.length, cols = c.classes[0].length, i = Math.floor((ne[1] - y) / (ne[1] - sw[1]) * rows), j = Math.floor((x - sw[0]) / (ne[0] - sw[0]) * cols);
+      return i >= 0 && i < rows && j >= 0 && j < cols ? c.classes[i][j] : null; }));
+    const seen = [...new Map(Object.values(COVER).map(([l, rgb]) => [l, rgb])).entries()];
+    return { ...g, col: v => COVER[v] ? COVER[v][1] : null, label: "Land cover",
       key: `<div class="lkey">${seen.map(([l, rgb]) => `<span><i style="background:${rgbCss(rgb)}"></i>${l}</span>`).join("")}</div>`,
-      note: `ESA WorldCover ${c.year}, 10 m squares. Street trees inside built squares are missed: read the green as a lower bound.`,
-      stat: v => { const by = {}; v.forEach(x => { const l = (COVER[x] || ["Other"])[0]; by[l] = (by[l] || 0) + 1; }); return Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([l, k]) => [l, pctOf(k / v.length)]); } }; }
+      note: `ESA WorldCover ${c.year} (10 m) ground${cv ? ", with trees from the Meta/WRI 1 m canopy map (4 m cells at least half under crowns)" : ""}, drawn on 2 m cells.${cv ? "" : " Street trees inside built squares are missed: read the green as a lower bound."}`,
+      stat: v => { const by = {}; v.forEach(x => { const l = (COVER[x] || ["Other"])[0]; by[l] = (by[l] || 0) + 1; }); return Object.entries(by).sort((a, b2) => b2[1] - a[1]).slice(0, 3).map(([l, k]) => [l, pctOf(k / v.length)]); } }; }
   return null;
 }
 function groundValues(L){
@@ -211,7 +283,7 @@ async function analyse(place){
   try {
     const m = await post("/api/urban/map", place), e = m.env || {};
     if (stale()) return;
-    Z = { place, grid: m.grid, form: m.form, sky: e.sky, cover: e.cover, surface: e.surface, canopy: e.canopy, zone: [], byId: new Map(), notes: m.notes };
+    Z = { place, grid: m.grid, form: m.form, sky: e.sky, cover: e.cover, surface: e.surface, green: e.green, canopy: e.canopy, zone: [], byId: new Map(), notes: m.notes };
     paintMap(true);
     await idle(); await new Promise(r => setTimeout(r, 400)); await idle();
     if (stale()) return;
@@ -236,7 +308,8 @@ async function analyse(place){
       if (Z.place === place){
         const un = obj => Object.fromEntries(Object.entries(obj).map(([h, b]) => [h, unpack(b, sw.rows)]));
         Z.sol = { ...sw, utci: { ...un(sw.utci_by_hour), max: unpack(sw.utci_max, sw.rows) }, tmrt: { ...un(sw.tmrt_by_hour), max: unpack(sw.tmrt_max, sw.rows) },
-                  wind: sw.wind_by_hour ? un(sw.wind_by_hour) : null };
+                  wind: sw.wind_by_hour ? un(sw.wind_by_hour) : null, xhours: sw.extreme_hours ? unpack(sw.extreme_hours, sw.rows) : null,
+                  svf: sw.svf_pct ? unpack(sw.svf_pct, sw.rows) : null };
       }
     } catch (err){ if (stale()) return; toast(`SOLWEIG: ${err.message}. The screening map is shown.`); }
     S.zstate = null;
@@ -289,14 +362,15 @@ function zUpdate(ground){
   const L = Z && (S.zground || "utci") !== "none" ? groundLayer(S.zground || "utci") : null, st = Z && Z.basis ? zoneStats() : null, d = S.zdraw;
   if (Z) paintMap(ground);
   $("zover").innerHTML = `
-    <div class="vp-tools"><div class="seg" role="group" aria-label="Map view"><button class="${S.mapView !== "top" ? "on" : ""}" data-mapv="3d">3D</button><button class="${S.mapView === "top" ? "on" : ""}" data-mapv="top">Top view</button><button data-act="classic" title="The painted map is in the current tool">Pixel Chennai ↗</button></div>
+    <div class="vp-tools"><div class="seg" role="group" aria-label="Map view"><button class="${S.mapView !== "top" ? "on" : ""}" data-mapv="3d">3D</button><button class="${S.mapView === "top" ? "on" : ""}" data-mapv="top">Top view</button></div>
       <div class="seg" role="group" aria-label="Zone">${d ? `<button class="on" data-zact="finish" ${d.length < 3 ? "disabled" : ""}>✓ Finish zone (${d.length})</button><button data-zact="cancel">Cancel</button>`
         : `<button data-zact="draw">✎ Draw a zone</button><button data-zact="circle" class="${Z && !zoneOf() ? "on" : ""}">${Z ? Z.place.radius_m : 250} m circle</button><button class="${S.zmove ? "on" : ""}" data-zact="move">⌖ Move the site</button>`}</div></div>
     ${d ? `<div class="zhint">Click the corners of the zone on the map. Double-click or Enter to finish, Esc to cancel.</div>` : S.zmove ? `<div class="zhint">Click the map where the new site should be.</div>` : S.zstate ? `<div class="zhint busy">${esc(S.zstate)}</div>` : ""}
     <div class="zlayers">
       <div class="zrow"><span>Buildings</span><div class="seg" role="group" aria-label="Buildings coloured by">${[["exposure", "Heat exposure"], ["height", "Height"]].map(([k, l]) => `<button class="${(S.zbuild || "exposure") === k ? "on" : ""}" data-zb="${k}">${l}</button>`).join("")}</div></div>
-      <div class="zrow"><span>Ground</span><div class="seg" role="group" aria-label="Ground layer">${[["utci", "Outdoor heat"], ["tmrt", "Radiant (Tmrt)"], ["wind", "Wind"], ["shade", "Shade"], ["sky", "Sky view"], ["sun", "Sun hours"], ["surface", "Surface temp."], ["cover", "Land cover"], ["none", "None"]].map(([k, l]) => `<button class="${(S.zground || "utci") === k ? "on" : ""}" data-zg="${k}">${l}</button>`).join("")}</div></div>
-      ${Z && Z.sol && ["utci", "tmrt"].includes(S.zground || "utci") ? `<div class="zrow"><span>Model</span><div class="seg" role="group" aria-label="Outdoor heat model"><button class="${useSol() ? "on" : ""}" data-zsrc="solweig">SOLWEIG · 2 m</button><button class="${!useSol() ? "on" : ""}" data-zsrc="screen" ${S.zground === "tmrt" ? "disabled" : ""}>Screening · 4 m</button></div></div>` : ""}
+      <div class="zrow"><span>Ground</span><div class="seg" role="group" aria-label="Ground layer">${[["utci", "Outdoor heat"], ["tmrt", "Radiant (Tmrt)"], ["wind", "Wind"], ["xhours", "Extreme hours"], ["shade", "Shade"], ["sky", "Sky view"], ["sun", "Sun hours"], ["surface", "Surface temp."], ["green", "Green cover"], ["cover", "Land cover"], ["none", "None"]].map(([k, l]) => `<button class="${(S.zground || "utci") === k ? "on" : ""}" data-zg="${k}">${l}</button>`).join("")}</div></div>
+      ${Z && Z.sol && ["utci", "tmrt", "sky"].includes(S.zground || "utci") ? `<div class="zrow"><span>Model</span><div class="seg" role="group" aria-label="Outdoor heat model"><button class="${useSol() ? "on" : ""}" data-zsrc="solweig">SOLWEIG · 2 m</button><button class="${!useSol() ? "on" : ""}" data-zsrc="screen" ${S.zground === "tmrt" ? "disabled" : ""}>Screening · 4 m</button></div></div>` : ""}
+      ${(S.zground || "utci") === "utci" ? `<div class="zrow"><span>Scale</span><div class="seg" role="group" aria-label="Colour scale"><button class="${S.zscale !== "stress" ? "on" : ""}" data-zscale="bands">2 °C bands</button><button class="${S.zscale === "stress" ? "on" : ""}" data-zscale="stress">Stress classes</button></div></div>` : ""}
       ${L && L.hours ? `<div class="zrow"><span>Hour</span><div class="seg" role="group" aria-label="Hour">${L.hours.map(h => `<button class="${L.hour === h ? "on" : ""}" data-zh="${h}">${h === "max" ? "Hottest" : h === "sun" ? "Whole day" : String(h).padStart(2, "0") + ":00"}</button>`).join("")}</div></div>` : ""}
       ${L ? `<div class="zrow"><span>Opacity</span><input type="range" min="20" max="100" value="${Math.round((S.zop ?? .85) * 100)}" data-zop aria-label="Ground layer opacity"></div>` : ""}
     </div>`;
@@ -366,12 +440,13 @@ function zPanel(s, L){
 }
 document.addEventListener("click", e => {
   const go = e.target.closest("[data-zgo]"); if (go && ZS.hits) return zGo(ZS.hits[+go.dataset.zgo]);
-  const el = e.target.closest("[data-zb],[data-zg],[data-zh],[data-zsrc],[data-zact]"); if (!el || el.disabled) return;
+  const el = e.target.closest("[data-zb],[data-zg],[data-zh],[data-zsrc],[data-zscale],[data-zact]"); if (!el || el.disabled) return;
   const d = el.dataset;
   if (d.zb){ S.zbuild = d.zb; return zUpdate(false); }
   if (d.zg){ S.zground = d.zg; return zUpdate(true); }
   if (d.zh){ if (S.zground === "shade") S.zshade = d.zh; else S.zhour = d.zh; return zUpdate(true); }
   if (d.zsrc){ S.zsrc = d.zsrc; return zUpdate(true); }
+  if (d.zscale){ S.zscale = d.zscale; return zUpdate(true); }
   if (d.zact === "draw"){ S.zdraw = []; S.zmove = false; S.zpick = null; return zUpdate(false); }
   if (d.zact === "finish") return zFinish();
   if (d.zact === "cancel"){ S.zdraw = null; return zUpdate(false); }
@@ -391,3 +466,82 @@ async function loadSite(){
   const s = u.site || u.places[0];
   SITE = { name: s.name, lat: s.lat, lon: s.lon, radius_m: s.radius_m || 250, default_storeys: s.default_storeys || 3 };
 }
+
+// ---------------- Results · Urban: the zone's street heat in one page (views.js renderResults) ----------------
+// Mini maps of the Map tab's layers, drawn with the same scales: ground layer clipped to the zone, the zone's
+// buildings dark on top, dashed edge, 50 m bar and north arrow. A tile opens that layer on the Map.
+function zoneThumb(name, hour){
+  const saved = [S.zhour, S.zsrc, S.zscale];
+  if (hour !== undefined) S.zhour = String(hour);
+  S.zsrc = "solweig"; S.zscale = "bands";
+  let L = null;
+  try { L = groundLayer(name); } finally { [S.zhour, S.zsrc, S.zscale] = saved; }
+  if (!L) return null;
+  const P = 640, half = Z.place.radius_m + 14, k = P / (2 * half), px = x => (x + half) * k, py = y => (half - y) * k;
+  const cv = document.createElement("canvas"); cv.width = cv.height = P;
+  const ctx = cv.getContext("2d"), rows = L.v.length, cols = L.v[0].length, sm = document.createElement("canvas"); sm.width = cols; sm.height = rows;
+  const sc = sm.getContext("2d"), img = sc.createImageData(cols, rows);
+  L.v.forEach((row, i) => row.forEach((v, j) => { const c = v === null || v === undefined || Number.isNaN(v) ? null : L.col(v), p = 4 * (i * cols + j); if (c){ img.data[p] = c[0]; img.data[p + 1] = c[1]; img.data[p + 2] = c[2]; img.data[p + 3] = 255; } }));
+  sc.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(sm, px(L.x0), py(L.y1), (L.x1 - L.x0) * k, (L.y1 - L.y0) * k);
+  const ring = ringOf(), path = () => { ctx.beginPath(); ring.forEach(([x, y], i) => i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y))); ctx.closePath(); };
+  ctx.globalCompositeOperation = "destination-in"; path(); ctx.fill(); ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#141922"; ctx.strokeStyle = "rgba(232,237,244,.55)"; ctx.lineWidth = 1;
+  for (const b of Z.zone){ ctx.beginPath(); b.ring.forEach((q, i) => { const [x, y] = toLocal(q, Z.place); i ? ctx.lineTo(px(x), py(y)) : ctx.moveTo(px(x), py(y)); }); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  ctx.setLineDash([7, 5]); ctx.strokeStyle = "rgba(232,237,244,.7)"; ctx.lineWidth = 1.6; path(); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = ctx.strokeStyle = "#e8edf4"; ctx.lineWidth = 2.5; ctx.font = "600 18px Inter, sans-serif";
+  ctx.beginPath(); ctx.moveTo(14, P - 16); ctx.lineTo(14 + 50 * k, P - 16); ctx.stroke(); ctx.fillText("50 m", 16, P - 24);
+  ctx.textAlign = "center"; ctx.fillText("N", P - 22, P - 14); ctx.beginPath(); ctx.moveTo(P - 22, P - 34); ctx.lineTo(P - 22, P - 58); ctx.moveTo(P - 28, P - 50); ctx.lineTo(P - 22, P - 58); ctx.lineTo(P - 16, P - 50); ctx.stroke();
+  return { url: cv.toDataURL(), L, v: groundValues(L) };
+}
+function urbanTile(name, hour, title, tag, fig){
+  const t = zoneThumb(name, hour);
+  if (!t) return `<div class="panel s3 utile off"><h4>${title}</h4><p class="note">Not available for this zone yet.</p></div>`;
+  const [val, lab] = fig(t.v);
+  return `<button class="panel s3 utile" data-ztile="${name}" ${hour !== undefined ? `data-zthour="${hour}"` : ""} data-view="map" title="Open this layer on the Map">
+    <h4>${title}<span>${tag}</span></h4><div class="uimg"><img src="${t.url}" alt="${esc(title)} across the zone"></div>
+    <div class="ufig"><b>${val}</b><span>${lab}</span></div>${t.L.key}</button>`;
+}
+function urbanResults(){
+  if (!Z || !Z.basis) return `<h2 class="sech">Urban · the streets around the block <span>${Z ? "reading the zone…" : "the zone has not been read"}</span></h2>
+    <div class="panel"><p class="sub">${esc(S.zstate || "The Map tab reads the site: buildings, trees, ground, Landsat and the street-heat model (SOLWEIG).")}</p><button class="btn" data-view="map" style="align-self:flex-start;margin-top:8px">Open the Map →</button></div>`;
+  const s = zoneStats(), b = Z.basis, o = Z.sol, sm = o && o.summary, hot = sm ? sm.hottest_hour : null, xs = o && o.extreme_summary;
+  const area = (polyArea(ringOf()) / 1e4).toFixed(1), canopy = Z.canopy ? Z.canopy.tree_cover : null;
+  const card = (title, big, unit, sub, colour) => `<div class="panel s3 ucard"><h4>${title}</h4><div class="stat"${colour ? ` style="color:${colour}"` : ""}>${big}<small>${unit}</small></div><p class="sub">${sub}</p></div>`;
+  let h = `<h2 class="sech">Urban · ${esc(Z.place.name)} <span>${area} ha around the site · ${s ? s.n : 0} buildings · average day of the 1–7 May 2024 heatwave</span></h2><div class="grid">`;
+  h += s ? card("Heat exposure index", s.mean.toFixed(1), "/ 10", `${s.tier.name} · ${s.over} of ${s.n} buildings over the gate of ${b.gate}`, rgbCss(expRgb(s.mean))) : "";
+  h += sm ? card(`Felt heat on the street, ${hot}:00`, sm.mean_utci_at_hottest_c.toFixed(1), "°C UTCI", `air ${sm.air_at_hottest_c} °C · ${pctOf(sm.bands_at_hottest.extreme)} of the open ground in extreme heat stress`, rgbCss(BAND.utci.col(sm.mean_utci_at_hottest_c)))
+          : card("Felt heat on the street", "…", "", esc(S.zstate || "the street-heat model has not run"));
+  h += xs ? card("Hours of extreme heat", xs.median_h.toFixed(0), "h a day", `median of the open ground (UTCI ≥ ${xs.at_c} °C) · ${pctOf(xs.share_6h_or_more)} of it 6 h or more`, xs.median_h >= 1 ? rgbCss(BAND.utci.col(48)) : null) : "";
+  h += Z.surface ? card("Ground and roofs", Z.surface.mean_c.toFixed(0), "°C", `Landsat, ${Z.surface.local_time} on ${Z.surface.date}${Z.green ? ` · ${pctOf(Z.green.share_green)} of the ground green` : ""}${canopy !== null ? ` · trees ${(canopy * 100).toFixed(1)} %` : ""}`, rgbCss(along(JET, .8))) : "";
+  h += `</div><div class="grid" style="margin-top:12px">`;
+  h += urbanTile("utci", hot ?? 12, `Felt heat at ${String(hot ?? 12).padStart(2, "0")}:00`, o ? "SOLWEIG · 2 m" : "screening · 4 m", v => [`${meanOf(v).toFixed(1)} °C`, "street mean, UTCI"]);
+  h += urbanTile("xhours", undefined, "Hours of extreme heat", "SOLWEIG · 2 m", v => [`${pct(v, .5).toFixed(0)} h`, "median of the open ground"]);
+  h += urbanTile("surface", undefined, "Ground temperature", "Landsat · 30 m", v => [`${meanOf(v).toFixed(1)} °C`, `mean, ${Z.surface ? Z.surface.local_time : ""}`]);
+  h += urbanTile("green", undefined, "Green cover", "Landsat NDVI · 30 m", v => [pctOf(Z.green ? Z.green.share_green : v.filter(x => x >= .3).length / v.length), "of the ground green (30 m pixels)"]);
+  h += `</div><div class="grid" style="margin-top:12px">`;
+  const chart = sm && o.air_by_hour;
+  if (chart){
+    const e = lines([{ v: sm.mean_utci_by_hour, c: "var(--viz-s2)", label: "Street mean felt heat (UTCI)" }, { v: o.air_by_hour, c: "var(--viz-context)", dash: true, label: "Air temperature" }],
+      { w: cw(7), h: CH, lo: 26, hi: 54, unit: "°C", limit: 46, limitLabel: "46 °C extreme heat stress", noDates: true,
+        xTicks: [0, 6, 12, 18, 23].map(x => ({ at: x, label: `${String(x).padStart(2, "0")}:00` })), xLabel: i => `${String(i).padStart(2, "0")}:00` });
+    h += `<div class="panel s7"><h4>Felt heat on the street through the day</h4><svg ${e.attrs} viewBox="0 0 ${e.W} ${e.H}" role="img" aria-label="Felt heat on the street by hour">${e.svg}</svg>
+      ${legendHtml([["var(--viz-s2)", "Street mean felt heat (UTCI, SOLWEIG)"], ["var(--viz-context)", "Air temperature, airport", true], ["var(--viz-critical)", "46 °C extreme heat stress"]])}
+      <p class="note">Felt heat adds the sun, the hot ground and walls and the slow street wind to the air. It stays above the air all day and is still ${sm.mean_utci_by_hour[21].toFixed(0)} °C at 21:00, during the evening power cut.</p></div>`;
+  }
+  if (s){
+    const verdict = s.mean < b.safe_below ? `Below ${b.safe_below}: not heat-exposed as built.` : s.mean < b.gate ? `Between ${b.safe_below} and ${b.gate}: street measures (trees, shade) first.` : `At ${b.gate} or more: urban measures alone are unlikely to be enough; assess the homes.`;
+    h += `<div class="panel ${chart ? "s5" : "s12"}"><h4>What drives the exposure</h4><ul class="zdrv">${s.drivers.map(d => `<li title="${esc(d.rule)}"><span>${esc(d.label)}</span><i><u style="width:${(d.points / d.max * 100).toFixed(0)}%"></u></i><b>${d.points.toFixed(1)}<small> of ${d.max.toFixed(1)}</small></b></li>`).join("")}</ul>
+      <div class="zgate" style="margin-top:12px"><b>Decision gate.</b> ${verdict}</div>
+      <div class="ztiers" style="margin-top:10px">${b.tiers.map(t => `<span title="${esc(t.action)}"><i style="background:${rgbCss(expRgb(Math.min(9, t.below - .7)))}"></i>${t.name} <b>${s.tiers[t.name]}</b></span>`).join("")}</div>
+      <div class="urows">${[
+        o && o.svf_summary ? ["Sky view of the open ground", `${Math.round(o.svf_summary.mean * 100)} %`, `most enclosed 10 %: ${Math.round(o.svf_summary.p10 * 100)} % or less`] : null,
+        sm && sm.wind_at_hottest_ms ? [`Street wind at ${hot}:00`, `${sm.wind_at_hottest_ms.mean} m/s`, `airport ${sm.wind_at_hottest_ms.station} m/s`] : null,
+        Z.form && Z.form.site_coverage ? ["Ground built over", pctOf(Z.form.site_coverage), `mean height ${Z.form.mean_height_m} m`] : null,
+      ].filter(Boolean).map(([a2, v, n]) => `<div><span>${a2}</span><b>${v}</b><small>${n}</small></div>`).join("")}</div></div>`;
+  }
+  h += `</div><p class="note" style="margin-top:8px">Street heat: ${o ? esc(o.model) : "OASIS screening model"}, 2 m cells, airport air, sun of 4 May 2024. Ground: Landsat 8/9 ${Z.surface ? Z.surface.date : ""}, 30 m pixels smoothed for reading (heat sensed at 100 m). Exposure: OASIS 1.0 index, physical factors only. Click a map to open it on the Map tab.</p>`;
+  return h;
+}
+// a tile opens its layer on the Map (capture: set before app.js switches the view)
+document.addEventListener("click", e => { const t = e.target.closest("[data-ztile]"); if (!t) return; S.zground = t.dataset.ztile; if (t.dataset.zthour) S.zhour = t.dataset.zthour; S.zsrc = "solweig"; }, true);

@@ -1,6 +1,6 @@
 // ---------------- Results, Compare, Validation ----------------
 // Chart sizes: every chart is CH px high and as wide as its panel. Kit charts (lines, barsMarkup) refit
-// themselves (../viz.js); the others are wrapped in fitChart(fn), which draws fn() first at span * CW
+// themselves (viz.js); the others are wrapped in fitChart(fn), which draws fn() first at span * CW
 // (a placeholder) and again at the box's real width once the page is on screen and on every resize:
 // fn reads its width from cw(span), which returns the measured width while a refit runs.
 const CW = 80, CH = 250;
@@ -54,7 +54,7 @@ function renderResults(){
   const k = key(), st = stats(k), r = hourly(), L = D.loop.find(x => Math.round(x.ac_share * 100) == S.share.slice(2)) || D.loop[0], f = flats(k)[S.flat];
   const dm = { ac4: D.demand.hw, ac15: D.demand.hw_ac15, ac50: D.demand.hw_ac50 }[S.share];
   const e = lines([{ v: D.demand.normal, c: "var(--viz-context)", dash: true, label: "Typical week, AC in 4 %" }, { v: dm, c: "var(--viz-s2)", label: `Heatwave, AC in ${S.share.slice(2)} %` }], { w: cw(7), h: CH, lo: 0, noDates: true, unit: "kW", digits: 2 });
-  let h = `<div class="page">${varsBar()}
+  let h = `<div class="page">${urbanResults()}${varsBar()}
     <h2 class="sech">Block · Sengulam Colony, 24 flats <span>${esc(caseName(k))}</span></h2>
     <div class="grid">
       <div class="panel s3"><h4>Block mean</h4><div class="stat" style="color:${ramp(safeT(st.mean))}">${st.mean.toFixed(0)}<small>of 168 h safe</small></div><p class="sub">${st.min}–${st.max} h across 24 flats</p></div>
@@ -89,12 +89,73 @@ function renderResults(){
         ${ch.map(c => `<tr><td>${esc(c.title)}: ${esc(c.label)}</td><td class="n">${c.safe_hours} h</td><td class="n ${c.safe_hours_gained > 0 ? "ok-t" : c.safe_hours_gained < 0 ? "bad-t" : ""}">${c.safe_hours_gained > 0 ? "+" : ""}${c.safe_hours_gained}</td><td class="n">${c.gain_if_warmer} · ${c.gain_if_cooler}</td><td class="n">${c.cost_inr == null ? "–" : (c.cost_inr < 0 ? "saves ₹" : "₹") + Math.abs(c.cost_inr).toLocaleString("en-IN")}${c.cost_is_estimate ? " (est.)" : ""}</td><td class="n">${c.safe_hours_per_1000_inr ?? "–"}</td></tr>`).join("")}
         ${(r.packages || []).map(p => `<tr class="on"><td><b>${esc(p.title)}</b>: ${esc(p.label)}</td><td class="n">${p.safe_hours} h</td><td class="n ok-t">+${p.safe_hours_gained}</td><td class="n">${p.gain_if_warmer} · ${p.gain_if_cooler}</td><td class="n">–</td><td class="n">–</td></tr>`).join("")}</table>
         <p class="note">Each change run on its own against this flat as it stands; packages combine the best ones. Gains in the "warm · cool" column are with the indoor air 0.6 °C warmer or cooler, the spread of the model's error across the monitored homes.</p></div>
+      ${fieldPanel(r)}
     </div>`;
   }
   const v = OPTIONS.calibration, vd = OPTIONS.validation;
   h += `<h2 class="sech">Is the model right?</h2><div class="panel valcard"><div><b>${v ? v.check_rmse_c : "–"} °C</b><span>hourly error, 12 homes in Dhaka (fit city)</span></div><div><b>${vd ? vd.check_rmse_c : "–"} °C</b><span>17 homes in Delhi, same settings, not fitted</span></div>
     <p class="note">Indoor air modelled hour by hour against loggers in real homes. <button class="btn" data-view="validation">Open Validation →</button></p></div></div>`;
   $("main").innerHTML = h;
+  if (r) loadFields(r);
+}
+
+// ---------------- plan field maps (/api/plan_fields/png, oasis/plan_fields.py) ----------------
+// The value at every 0.2 m of the plan at three hours: midday, the power cut (fans off), the night after.
+// Pictures come from the server (same look as the deck); each is cached for the run.
+const FIELD_KINDS = [["felt", "Felt heat"], ["mrt", "Radiant temperature"], ["speed", "Air speed"], ["air", "Air temperature"]];
+const FIELD_PNG = {};
+function fieldHours(r){
+  const c = r.cut.indexOf(true), cut = c >= 0 ? c : 20;
+  const lab = h => `${1 + Math.floor(h / 24)} May, ${String(h % 24).padStart(2, "0")}:00`;
+  return [[13, `${lab(13)}, fans on`], [cut, `${lab(cut)}${c >= 0 ? ", power cut, fans off" : ""}`], [26, `${lab(26)}, fans on`]];
+}
+function fieldPanel(r){
+  const kind = S.fieldKind || "felt";
+  return `<div class="panel s12"><h4>${FIELD_KINDS.find(f => f[0] === kind)[1]} in the plan <span class="sub">at every 0.2 m · screening, not 3D CFD</span></h4>
+    <div class="seg" role="group" aria-label="Field shown" style="margin-bottom:10px">${FIELD_KINDS.map(([k, l]) => `<button class="${k === kind ? "on" : ""}" data-field="${k}">${l}</button>`).join("")}</div>
+    <div class="pfrow">${fieldHours(r).map(([h, l]) => `<figure><div class="pfimg" data-pfh="${h}"><span class="note"><span class="spin"></span> Drawing ${esc(l)}…</span></div><figcaption>${esc(l)}</figcaption></figure>`).join("")}</div>
+    <p class="note">Radiant temperature from each surface EnergyPlus simulated plus the sun through the windows; air speed from a 2D flow driven by the window flows, plus the ceiling fans when the power is on; felt heat = the room's heat index moved by the point's radiant heat and air speed (ASHRAE 55). The first picture of a run takes a while; the rest are quick.</p></div>`;
+}
+// "U3: top floor, airport air", as in the deck
+const fieldTitle = r => { const [u, st] = r.flat.split("|"), top = +st === D.geom.storeys;
+  const air = { airport: "airport", city: "city centre", street_ac: "street AC" }[r.body.weather] || String(r.body.weather || "airport").replace(/_/g, " ");
+  return `${u}: ${top ? "top floor" : st === "1" ? "ground floor" : `storey ${st}`}, ${air} air`; };
+// one field picture (object URL), fetched once per run, kind and hour
+async function fieldPng(r, kind, h){
+  const id = `${runKey(r.case, r.flat)}|${kind}|${h}`;
+  if (!FIELD_PNG[id]){
+    const res = await fetch("/api/plan_fields/png", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...r.body, hour: h, kind, title: fieldTitle(r) }) });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+    FIELD_PNG[id] = URL.createObjectURL(await res.blob());
+  }
+  return FIELD_PNG[id];
+}
+async function loadFields(r){
+  const kind = S.fieldKind || "felt";
+  for (const [h] of fieldHours(r)){
+    const el = () => document.querySelector(`.pfrow .pfimg[data-pfh="${h}"]`);
+    try {
+      const url = await fieldPng(r, kind, h);
+      if (!el() || S.view !== "results" || (S.fieldKind || "felt") !== kind) return;      // the page moved on
+      el().innerHTML = `<img src="${url}" alt="${kind} field at hour ${h}">`;
+    } catch (e){ if (el()) el().innerHTML = `<span class="note">Could not draw this map: ${esc(e.message)}</span>`; }
+  }
+}
+// Model view, Unit · Field map: the field at the clock's hour (scrub the timeline to move it)
+let FIELD_WAIT = 0;
+function unitFieldHtml(){
+  if (!hourly()) return `<div class="pfimg" style="max-width:560px">${runPrompt("The field map needs the flat run room by room.")}</div>`;
+  return `<div class="pfimg" id="vpfield"><span class="note"><span class="spin"></span> Drawing ${esc(clock(S.hour))}…</span></div>`;
+}
+async function loadUnitField(){
+  const r = hourly(), el = $("vpfield");
+  if (!r || !el) return;
+  const kind = S.fieldKind || "felt", h = S.hour;
+  try {
+    const url = await fieldPng(r, kind, h);
+    const now = $("vpfield");
+    if (now && S.hour === h && (S.fieldKind || "felt") === kind) now.innerHTML = `<img src="${url}" alt="${kind} field at ${clock(h)}">`;
+  } catch (e){ if ($("vpfield")) $("vpfield").innerHTML = `<span class="note">Could not draw this map: ${esc(e.message)}</span>`; }
 }
 
 // A minimal elevation for Compare: each flat one cell at its real place along the front, storeys up;

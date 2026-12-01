@@ -102,7 +102,7 @@ async function runFlat(k = key(), flat = S.flat){
   const hi = a.heat_index, limit = a.unit.scenario.safe_limit_c || 41;
   const rooms = Object.fromEntries(Object.entries(a.unit.rooms).map(([n, r]) => [n, { ...r, safe: r.hi.filter(v => v < limit).length, max: Math.max(...r.hi) }]));
   return RUNS[runKey(k, flat)] = {
-    flat, case: k, design: designParams(), summary: a.summary, hi, out: a.outdoor_temp, tin: a.indoor_temp, cut: a.cut, danger: hi.map(v => v >= limit),
+    flat, case: k, design: designParams(), body, summary: a.summary, hi, out: a.outdoor_temp, tin: a.indoor_temp, cut: a.cut, danger: hi.map(v => v >= limit),
     rooms, geometry: a.unit.geometry, occupied: a.unit.occupied_room, changes: a.changes, packages: a.packages, check: a.check,
     people: a.agents.map(p => ({ ...p, t_core: p.hourly && p.hourly.t_core })), scenario: a.scenario,
   };

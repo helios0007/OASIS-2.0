@@ -95,6 +95,7 @@ button,select,input{font:inherit;color:inherit}
 .mkey p{margin:6px 0 0;font-size:11.5px;color:var(--tx2);line-height:1.4}
 .lramp{display:flex;align-items:center;gap:8px;margin-top:6px;font-family:var(--mono);font-size:11px;color:var(--tx2)}
 .lramp i{flex:1;height:8px;border-radius:4px}
+.lnote{margin-top:4px;font-size:11px;color:var(--tx3,var(--tx2))}
 .lkey{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;font-size:11px;color:var(--tx2)}
 .lkey i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
 @media (max-width:620px){.mkey{position:static;width:auto;margin:0 12px 12px;max-width:none}.mlayers{position:static;margin:0 12px 12px}.mcredit{position:static;margin:0 12px 12px;display:inline-block}}
@@ -292,3 +293,36 @@ tr.on td{background:rgba(239,106,77,.08)}
 .zhits button b{font-size:12.5px;font-weight:600}
 .zhits button span{font-size:11px;color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .zhits .note{margin:6px 8px}
+
+/* plan field maps (Results -> Unit): three hours side by side on white cards, like the deck */
+.pfrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.pfrow figure{margin:0;display:flex;flex-direction:column;gap:8px}
+.pfimg{background:#fff;border-radius:10px;min-height:260px;display:flex;align-items:center;justify-content:center;padding:6px;overflow:hidden}
+.pfimg img{width:100%;height:auto;display:block}
+.pfimg .note{color:#475569}
+.pfrow figcaption{text-align:center;font-weight:600;font-size:13px}
+@media (max-width:900px){.pfrow{grid-template-columns:1fr}}
+.vp-unit.field{inset:92px 16px 46px 16px}
+.vp-unit.field .pfimg{height:100%;max-width:100%;aspect-ratio:1129/1320;min-height:0}
+.vp-unit.field .pfimg img{width:auto;height:100%;max-width:100%;object-fit:contain}
+
+/* ---- Results · Urban (map.js urbanResults) ---- */
+.utile{font:inherit;color:inherit;text-align:left;cursor:pointer;gap:8px;transition:border-color .15s,transform .15s}
+.utile:hover,.utile:focus-visible{border-color:var(--accent);transform:translateY(-1px)}
+.utile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.utile h4{display:flex;justify-content:space-between;gap:8px;margin:0}
+.utile h4 span{font-family:var(--mono);font-size:10.5px;font-weight:400;color:var(--tx3);white-space:nowrap}
+.uimg{background:radial-gradient(circle at 50% 45%,var(--bg3),var(--bg2) 72%);border-radius:var(--rs);aspect-ratio:1;display:grid;place-items:center;overflow:hidden}
+.uimg img{width:100%;height:100%;object-fit:contain;display:block}
+.ufig{display:flex;align-items:baseline;gap:8px}
+.ufig b{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.ufig span{font-size:12px;color:var(--tx3)}
+.utile .lramp{margin-top:0}
+.utile .lnote{font-size:10.5px}
+.ucard .stat{font-size:44px}
+.utile.off{opacity:.6;cursor:default}
+.urows{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:auto;padding-top:14px;border-top:1px solid var(--bd)}
+.urows div{display:flex;flex-direction:column;gap:2px}
+.urows span{font-size:11.5px;color:var(--tx3)}
+.urows b{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.urows small{font-size:11px;color:var(--tx3)}

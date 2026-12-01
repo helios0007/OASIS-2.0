@@ -283,7 +283,7 @@ Other gaps:
 | `scripts/data/make_sample_rhino.py` | Writes the sample Rhino model |
 | `app.py` | Local app with the Rhino upload |
 | `run_server.py`, `backend/main.py` | Web tool server and API |
-| `frontend/` | Web tool page (`index.html`, `app.js`, `style.css`) |
+| `frontend/` | Web tool: the simulation workspace (`index.html`, `app.js`, `data.js`, `map.js`, `views.js`, `sim.css`, `viz.js`) |
 | `oasis/labels.py` | Display names for each design choice |
 | `tool/template.html` | Layout of the tool page |
 | `scripts/checks/check_baseline.py`, `scripts/checks/test_run.py` | Early checks from the first steps |

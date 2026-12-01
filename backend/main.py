@@ -21,7 +21,7 @@ Routes
     GET  /api/projects/{id}                the project file
     POST /api/projects/{id}/climate        run the climate analysis (oasis/climate.py)
     GET  /api/projects/{id}/files/{path}   a chart or data file of the project
-    GET  /              the front end (files in frontend/)
+    GET  /              the simulation workspace (files in frontend/)
 """
 import hashlib
 import json
@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import List, Optional
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field, field_validator
 
@@ -511,7 +511,7 @@ def urban_map(place: Place):
         form = osm_form
     if form is None:
         raise HTTPException(502, " ".join(notes))
-    env, env_notes = urban_env.read_all(place.lat, place.lon, place.radius_m, place.zone)    # sky view, sun, land cover, surface temperature
+    env, env_notes = urban_env.read_all(place.lat, place.lon, place.radius_m, place.zone)    # sky view, sun, land cover, surface temperature, NDVI
     if grid is None:
         env["sky"] = None                                                         # needs the satellite heights
         env_notes = [n for n in env_notes if not n.startswith("Sky view")]
@@ -640,6 +640,8 @@ def env_summary(env):
         out["land_cover"] = e["cover"].get("shares")
     if e.get("surface"):
         out["surface"] = {k: e["surface"][k] for k in ("mean_c", "min_c", "max_c", "date", "local_time")}
+    if e.get("green"):
+        out["green"] = {k: e["green"][k] for k in ("mean", "share_green", "green_at", "date")}
     return out
 
 
@@ -885,6 +887,7 @@ def assess_plan_building(p, plan_id, party, roster, epw, scen):
 class FieldRequest(Building):
     hour: int = Field(0, ge=0, le=24 * 60)          # hour of the tested period (0 = 00:00 on day one)
     kind: Optional[str] = None                      # for /api/plan_fields/png: speed, wind, mrt, felt, air, rh
+    title: Optional[str] = Field(None, max_length=80)   # heading of the PNG (default: the plan's name)
 
 
 FIELD_CACHE = {}
@@ -896,7 +899,7 @@ def field_inputs(b: FieldRequest):
     if not b.plan_id:
         raise HTTPException(422, "The field maps need a flat drawn room by room (a plan).")
     dumped = b.model_dump(exclude_none=True)
-    for k in ("agents", "plan_id", "party_walls", "hour", "kind"):
+    for k in ("agents", "plan_id", "party_walls", "hour", "kind", "title"):
         dumped.pop(k, None)
     weather, cut_start = dumped.pop("weather"), dumped.pop("cut_start_hour", None)
     use_neighbours = dumped.pop("neighbours", True)
@@ -948,9 +951,9 @@ def plan_field_png(b: FieldRequest):
     if b.kind not in plan_fields.KINDS:
         raise HTTPException(422, f"kind must be one of {', '.join(plan_fields.KINDS)}.")
     key, F = field_result(b)
-    png = plan_fields.OUT / "png" / f"{hashlib.sha1(key.encode()).hexdigest()[:12]}_{b.kind}.png"
+    png = plan_fields.OUT / "png" / f"{hashlib.sha1((key + (b.title or '')).encode()).hexdigest()[:12]}_{b.kind}.png"
     if not png.exists():
-        plan_fields.render(F, b.kind, png)
+        plan_fields.render(F, b.kind, png, title=b.title)
     return FileResponse(png, media_type="image/png", filename=f"oasis_{b.kind}_{F['hour']:03d}h.png")
 
 
@@ -1061,5 +1064,12 @@ def project_file(pid: str, path: str):
     return FileResponse(target)
 
 
-# The front end. Mounted last, so the /api routes above win.
+# The front end: the simulation workspace (frontend/). Old /sim/ links still land on it.
+@app.get("/sim", include_in_schema=False)
+@app.get("/sim/", include_in_schema=False)
+def old_sim_address():
+    return RedirectResponse("/")
+
+
+# Mounted last, so the /api routes above win.
 app.mount("/", StaticFiles(directory=config.ROOT / "frontend", html=True), name="frontend")

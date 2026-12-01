@@ -1,1305 +1,513 @@
-// ============================================================================
-// OASIS 2.0 · workspace (front end for backend/main.py)
-//
-// Layout: model panel (left) -> POST /api/assess -> 3D viewport + timeline
-// (centre) and results inspector (right). One hour of the week is "current"
-// everywhere: the 3D view, the timeline cursor, the week grid and the people.
-// Applying a change makes it the new design and re-simulates; every run is
-// kept in a design history so the user can step back.
-// ============================================================================
-
+// ---------------- state ----------------
+const S = { view: "map", mapView: "3d", zone: null, zdraw: null, zpick: null, zbuild: "exposure", zground: "utci", zhour: "11", zshade: "12", zop: .85, vmode: "3d", projMenu: false, editing: null, design: {}, air: "airport", rooms: "felt", unitRoom: null, week: "heatwave", cut: "evening", backup: "none", share: "ac4",
+  draft: null, running: false, flat: "U3|4", hour: 68, playing: false, dock: "timeline", insp: "flat",
+  colourBy: "safe", open: { 4: true, 3: false, 2: false, 1: false }, cmp: ["normal|none|none", "heatwave|none|none", "heatwave|evening|none"] };
+const UNITS = ["U1", "U2", "U3", "U4", "U5", "U6"];
+const WEEK = { normal: "Typical May week", heatwave: "Heatwave 1–7 May 2024" };
+const CUT = { none: "No cut", evening: "Cut 20–21", overload: "Cut 21–24", grid: "Grid fails" };
+const BACKUP = { none: "no backup", inverter: "inverter", generator: "generator" };
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const clamp01 = x => Math.max(0, Math.min(1, x));
-const pad = n => String(n).padStart(2, "0");
-let HOURS = 168;           // hours in the tested period; set from each result (oasis/period.py)
-const TOP_CHANGES = 6;   // changes shown before "Show all"
+const STNAME = s => s === 4 ? "top storey" : s === 1 ? "ground" : `storey ${s}`;
+const flatName = k => { const [u, s] = k.split("|"); return `${u} · ${STNAME(+s)}`; };
+// the block case shown: street air (Urban Weather Generator, AC heat of the share of flats) when it was run for this cut
+const weatherKey = (w = S.week) => w === "heatwave" && S.air === "street" ? `heatwave_${S.share}` : w;
+const key = (w = S.week, c = S.cut, b = S.backup) => { const k = `${weatherKey(w)}|${c}|${c === "none" ? "none" : b}`; return D.flats[k] ? k : `${w}|${c}|${c === "none" ? "none" : b}`; };
+const caseName = k => { const [w, c, b] = k.split("|"); return `${w === "normal" ? "Typical week" : w.startsWith("heatwave_ac") ? `Heatwave, street air (AC ${w.slice(11)} %)` : "Heatwave"}${c === "none" ? "" : " + " + CUT[c].toLowerCase()}${c !== "none" && b !== "none" ? ", " + b : ""}`; };
+const SAVED = ["normal|none|none", "normal|evening|none", "heatwave|none|none", "heatwave|evening|none", "heatwave|overload|none", "heatwave|grid|none", "heatwave|evening|inverter"];
 
-// Which control each design choice uses, and which panel section holds it
-const ORIENTATION = { key: "orientation_deg", title: "Windows face",
-  options: [{ value: 0, label: "North & South" }, { value: 90, label: "East & West" }] };
-const SECTIONS = {
-  "ctl-geometry": [["orientation_deg", "seg"]],          // the floor level is set by the storey (steps.js)
-  "ctl-envelope": [["wall", "select"], ["roof", "select"], ["roof_solar_absorptance", "swatch"], ["shading_depth_m", "seg"]],
-  "ctl-use": [["night_vent", "switch"], ["occupants", "seg"]],
-};
-const CONTROLS = [...Object.values(SECTIONS).flat(), ["weather", "seg"]];
-const ROOF_ONLY = ["roof", "roof_solar_absorptance"];        // no effect on a middle floor
-const ROOF_SWATCH = { 0.7: "#6b665c", 0.4: "#b5afa3", 0.2: "#ffffff" };
-const TITLES = { occupants: "People (internal heat)", night_vent: "Windows open at night", roof: "Roof build-up",
-  shading_depth_m: "Window overhang", weather: "Outdoor air" };
-
-let OPT = null;          // /api/options
-let state = {};          // current design + scenario (Building fields)
-let roster = [];         // household for the JOS-3 check
-let model = null;        // Rhino geometry, or null
-let result = null;       // last /api/assess response
-let ranFor = null;       // payload text of the last result
-let preview = null;      // change compared in the timeline
-let trail = [];          // [{label, safe, snapshot}]
-let pendingLabel = null; // label for the next history entry
-let requestNo = 0;
-let hour = 20;           // current hour of the week
-let hourFor = null;      // scenario + model the current hour was picked for
-let activeIdx = 0;       // highlighted person
-let playTimer = null;
-let showAll = false;
-let tab = "summary";
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
-async function api(path, options) {
-  const response = await fetch(path, options);
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok) {
-    const detail = Array.isArray(body.detail) ? body.detail.map(d => d.msg).join("; ") : body.detail;
-    throw new Error(detail || `Server error (${response.status}).`);
+function flats(k){ return D.flats[k]; }
+function stats(k){
+  const e = Object.entries(flats(k)), v = e.map(x => x[1][0]);
+  const worst = e.reduce((a, b) => b[1][0] < a[1][0] ? b : a);
+  return { mean: v.reduce((a, b) => a + b, 0) / v.length, min: Math.min(...v), max: Math.max(...v), worst: worst[0] };
+}
+// hour-by-hour results exist for a flat once it has been run room by room (unit level, ▶ Simulate)
+function hourly(k = key(), flat = S.flat){ return RUNS[runKey(k, flat)] || null; }
+// ColorBrewer YlOrRd, OASIS 1.0's data palette: kept for data only
+const STOPS = [[0, "#ffffcc"], [.3, "#ffeda0"], [.4, "#feb24c"], [.5, "#fd8d3c"], [.6, "#fc4e2a"], [.7, "#e31a1c"], [.85, "#b10026"], [1, "#800026"]];
+function ramp(t){
+  t = Math.max(0, Math.min(1, t));
+  for (let i = 1; i < STOPS.length; i++) if (t <= STOPS[i][0]) {
+    const [a, ca] = STOPS[i - 1], [b, cb] = STOPS[i], u = (t - a) / (b - a);
+    const p = c => [1, 3, 5].map(j => parseInt(c.slice(j, j + 2), 16));
+    return "rgb(" + p(ca).map((x, j) => Math.round(x + (p(cb)[j] - x) * u)).join(",") + ")";
   }
-  return body;
+  return STOPS[STOPS.length - 1][1];
 }
+const safeT = h => (168 - h) / 108;           // 168 h safe = pale, 60 h = deep red
+const hiT = hi => (hi - 27) / 25;             // felt heat 27 °C pale, 52 °C deep red
+const day = h => Math.floor(h / 24), hh = h => h % 24;
+const clock = h => S.week !== "normal" ? `${["Wed", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"][day(h)]} ${day(h) + 1} May · ${String(hh(h)).padStart(2, "0")}:00` : `Day ${day(h) + 1} · ${String(hh(h)).padStart(2, "0")}:00`;
 
-function status(text, kind) {
-  $("status-text").textContent = text;
-  $("status").className = "status " + (kind || "");
-}
-
-const limit = () => OPT.scenario.safe_limit_c;
-const weatherChoice = () => ({ key: "weather", title: "Outdoor air",
-  options: OPT.scenario.weathers.filter(w => w.available).map(w => ({ value: w.key, label: w.label })) });
-const choice = key => key === ORIENTATION.key ? ORIENTATION : key === "weather" ? weatherChoice() : OPT.choices.find(c => c.key === key);
-const labelOf = (key, value) => (choice(key)?.options.find(o => o.value === value) || {}).label ?? String(value);
-const isCut = h => !!result?.cut?.[h];
-// The first scored day of the result (or of the chosen period before any run)
-const firstDay = () => new Date((result?.scenario?.period?.start || state.period?.start || OPT.scenario.period.default.start) + "T00:00:00");
-const dayDate = d => { const t = firstDay(); t.setDate(t.getDate() + d); return t; };
-const dayName = d => dayDate(d).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-const dayNum = d => dayDate(d).getDate();
-window.OASIS_DAY = dayName;          // the 3D view's clock (viewer3d.js)
-// The period as words: "1 May–7 May 2024, recorded"
-function periodText(pr = state.period) {
-  pr = pr || OPT.scenario.period.default;
-  const f = x => new Date(x + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
-  return `${f(pr.start)}–${f(pr.end)}${pr.source === "typical" ? ", typical year" : " " + pr.start.slice(0, 4) + ", recorded"}`;
-}
-const hourName = h => `${dayName(Math.floor(h / 24))} · ${pad(h % 24)}:00`;
-const signed = n => (n > 0 ? "+" : "") + n;
-const cutLabel = (start, len = 1) => start === null || start === undefined ? "no power cut"
-  : len >= 24 ? "no power all week" : `power cut ${pad(start)}:00–${pad((start + len) % 24)}:00`;
-// The change or package compared in the timeline, as a <select> value and back
-const previewKey = c => !c ? "" : result.changes.includes(c) ? `c${result.changes.indexOf(c)}` : `p${(result.packages || []).indexOf(c)}`;
-const previewFrom = v => v === "" ? null : v[0] === "c" ? result.changes[+v.slice(1)] : result.packages[+v.slice(1)];
-const weatherOf = key => OPT.scenario.weathers.find(w => w.key === key) || OPT.scenario.weathers[0];
-
-// Small technical note under an option (from the physics the server reports)
-function optionNote(key, value) {
-  const ph = OPT.physics || {};
-  if (key === "wall" && ph.walls?.[value]) return `U ${ph.walls[value].u_value}`;
-  if (key === "roof" && ph.roofs?.[value]) return `U ${ph.roofs[value].u_value}`;
-  return "";
-}
-
-// ---------------------------------------------------------------------------
-// Toasts (stack bottom-right, update in place, optional action)
-// ---------------------------------------------------------------------------
-const ICONS = {
-  success: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
-  error: `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></svg>`,
-  loading: `<span class="spinner"></span>`,
-};
-const PLAY_ICON = `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M6 4l14 8-14 8z"/></svg>`;
-const PAUSE_ICON = `<svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>`;
-const toasts = new Map();   // id -> {el, timer, left, started}
-
-function toast(message, { id = String(Math.random()), type = "", detail = "", action = null, duration = 4000 } = {}) {
-  let t = toasts.get(id);
-  if (!t) {
-    const el = document.createElement("li");
-    $("toaster").prepend(el);
-    t = { el };
-    toasts.set(id, t);
-    el.addEventListener("mouseenter", () => pauseToast(t));
-    el.addEventListener("mouseleave", () => resumeToast(id, t));
-  }
-  t.el.className = `toast ${type}`;
-  t.el.innerHTML = `${ICONS[type] ? `<span class="t-ico">${ICONS[type]}</span>` : ""}
-    <span class="t-msg">${esc(message)}${detail ? `<small>${esc(detail)}</small>` : ""}</span>
-    ${action ? `<button type="button" class="t-action">${esc(action.label)}</button>` : ""}`;
-  if (action) t.el.querySelector(".t-action").onclick = () => { action.onClick(); dismiss(id); };
-  clearTimeout(t.timer);
-  t.left = type === "loading" ? Infinity : duration;
-  resumeToast(id, t);
-  return id;
-}
-function pauseToast(t) { clearTimeout(t.timer); if (t.left !== Infinity) t.left -= performance.now() - t.started; }
-function resumeToast(id, t) {
-  if (t.left === Infinity) return;
-  t.started = performance.now();
-  t.timer = setTimeout(() => dismiss(id), Math.max(800, t.left));
-}
-function dismiss(id) {
-  const t = toasts.get(id);
-  if (!t) return;
-  toasts.delete(id);
-  clearTimeout(t.timer);
-  t.el.classList.add("out");
-  setTimeout(() => t.el.remove(), 220);
-}
-document.addEventListener("visibilitychange", () => {
-  for (const [id, t] of toasts) document.hidden ? pauseToast(t) : resumeToast(id, t);
-});
-
-// ---------------------------------------------------------------------------
-// Intro
-// ---------------------------------------------------------------------------
-function enterApp(thenPickFile) {
-  const intro = $("intro");
-  if (intro.hidden) return;
-  intro.classList.add("leaving");
-  setTimeout(() => {
-    intro.hidden = true;
-    intro.classList.remove("leaving");
-    $("app").hidden = false;
-    $("app").classList.add("entering");
-    window.scrollTo(0, 0);
-    if (result) { renderStrip(); renderChart(); setHour(hour); }     // sized now that the workspace is visible
-    if (thenPickFile) { setMode("home"); $("file").click(); }
-  }, 200);
-}
-function showIntro() {
-  $("app").hidden = true;
-  $("app").classList.remove("entering");
-  $("intro").hidden = false;
-}
-
-// ---------------------------------------------------------------------------
-// Model panel controls
-// ---------------------------------------------------------------------------
-function controlHtml([key, kind]) {
-  const c = choice(key);
-  if (!c) return "";
-  const title = esc(TITLES[key] || c.title);
-  const head = `<span class="control-label">${title}<small data-note="${key}"></small></span>`;
-
-  if (kind === "switch") {
-    return `<div class="control switch-row" data-key="${key}">
-      <span class="control-label">${title}</span>
-      <span class="switch"><input type="checkbox" name="${key}" aria-label="${title}"><span></span></span></div>`;
-  }
-  if (kind === "select") {
-    const opts = c.options.map((o, i) => {
-      const note = optionNote(key, o.value);
-      return `<option value="${i}">${esc(o.label)}${note ? ` · ${esc(note)}` : ""}</option>`;
-    }).join("");
-    return `<label class="control" data-key="${key}">${head}<select class="select" name="${key}">${opts}</select></label>`;
-  }
-  const opts = c.options.map((o, i) => {
-    const sw = kind === "swatch" ? `<i class="swatch" style="background:${ROOF_SWATCH[o.value] || "transparent"}"></i>` : "";
-    return `<label><input type="radio" name="${key}" value="${i}"><span>${sw}${esc(o.label)}</span></label>`;
-  }).join("");
-  return `<div class="control" data-key="${key}">${head}<div class="seg">${opts}</div></div>`;
-}
-
-function cutOptionsHtml() {
-  const hottest = result?.peaks?.normal?.typical_hour;
-  let html = `<option value="">No power cut</option>`;
-  for (let h = 0; h < 24; h++) {
-    const note = h === OPT.baseline.cut_start_hour ? " · evening load shedding" : h === hottest ? " · room's hottest hour" : "";
-    html += `<option value="${h}">from ${pad(h)}:00${note}</option>`;
-  }
-  return html;
-}
-
-// Measured power cuts (scripts/data/get_outages.py), shown beside the chosen cut
-function outageText() {
-  const m = OPT.scenario.measured_outages, h = m?.hot_season;
-  if (!h || !h.days_monitored) return "";
-  return `In ${h.monitors} monitored Chennai homes (April–June ${h.first_day.slice(0, 4)}–${h.last_day.slice(0, 4)}), an evening cut came on ${Math.round(h.share_of_days_with_evening_cut * 100)}% of days and a cut at any hour on ${Math.round(h.share_of_days_with_cut * 100)}%. Half the cuts were over within ${Math.round(h.duration_min_median)} minutes; 1 in 10 lasted more than ${Math.round(h.duration_min_p90)} minutes.`;
-}
-function outageHint() {
-  const text = outageText();
-  return text ? `<p class="hint sm muted" style="margin-top:6px;line-height:1.45"><span class="tagline measured">Measured</span>${esc(text)} A cut every evening is the stress case.</p>` : "";
-}
-
-// The scenario block on its own, so the Climate tab can refresh it when it adds weather
-// (future 2030 / 2050, an uploaded file) without binding the form's listeners twice.
-function renderScenario() {
-  const site = OPT.site;
-  const nb = site?.shading ? `<div class="control switch-row">
-      <span class="control-label">Neighbour shading<small>${esc(site.name)}, from the Neighbourhood zone</small></span>
-      <span class="switch"><input type="checkbox" name="neighbours" aria-label="Neighbour shading" ${state.neighbours !== false ? "checked" : ""}><span></span></span></div>` : "";
-  const P = OPT.scenario.period, pr = state.period || P.default;
-  $("ctl-scenario").innerHTML = `
-    <label class="control"><span class="control-label">Period tested</span>
-      <select class="select" id="period-preset"><option value="">Your own dates</option>${PERIOD_PRESETS.map(([l], i) =>
-        `<option value="${i}">${esc(l)}</option>`).join("")}</select></label>
-    <div class="control" style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
-      <select class="select" id="period-source" aria-label="Weather of the period" style="grid-column:1 / -1">${P.sources.map(x =>
-        `<option value="${x.key}">${esc(x.label)}</option>`).join("")}</select>
-      <input class="select" type="date" id="period-start" aria-label="First day">
-      <input class="select" type="date" id="period-end" aria-label="Last day">
-    </div>
-    <p class="hint sm muted" id="period-hint" style="margin:-4px 0 12px;line-height:1.45"></p>
-    ${controlHtml(["weather", "select"])}${nb}
-    <p class="hint sm muted" id="weather-hint" style="margin:-4px 0 12px;line-height:1.45"></p>
-    <label class="control"><span class="control-label">Power cut (fans off)</span>
-      <select class="select" id="cut_start_hour">${cutOptionsHtml()}</select></label>
-    <label class="control"><span class="control-label">Cut length, every day</span>
-      <select class="select" id="cut_length_h">${OPT.scenario.cut_lengths.map(c =>
-        `<option value="${c.hours}">${esc(c.label)} · ${esc(c.note)}</option>`).join("")}</select></label>
-    ${outageHint()}
-    <p class="hint sm muted" style="margin-top:6px;line-height:1.45">Every run starts ${OPT.scenario.spinup_days} warm-up days before the first day tested.</p>`;
-}
-
-// Quick choices for the period (typical year: the year 2001 is a placeholder, only month and day count)
-const PERIOD_PRESETS = [["Heatwave, 1–7 May 2024", { source: "recorded", start: "2024-05-01", end: "2024-05-07" }],
-  ["Typical hot week, 10–16 May", { source: "typical", start: "2001-05-10", end: "2001-05-16" }],
-  ["Hot season 2024, April–June", { source: "recorded", start: "2024-04-01", end: "2024-06-30" }],
-  ["Typical hot season, April–June", { source: "typical", start: "2001-04-01", end: "2001-06-30" }]];
-
-// Read the period controls into state.period
-function readPeriod(t) {
-  if (t.id === "period-preset") {
-    if (t.value !== "") state.period = { ...PERIOD_PRESETS[+t.value][1] };
-    return;
-  }
-  const source = $("period-source").value;
-  let start = $("period-start").value, end = $("period-end").value;
-  if (!start || !end) return;
-  if (source === "typical") { start = "2001" + start.slice(4); end = "2001" + end.slice(4); }
-  else if (start.startsWith("2001")) { start = "2024" + start.slice(4); end = "2024" + end.slice(4); }   // typical -> recorded: a real year
-  state.period = { source, start, end };
-}
-
-function buildForm() {
-  for (const [id, controls] of Object.entries(SECTIONS)) $(id).innerHTML = controls.map(controlHtml).join("");
-  renderScenario();
-
-  $("form").addEventListener("change", e => {
-    const t = e.target, key = t.name;
-    if (t.id.startsWith("period-")) readPeriod(t);
-    else if (t.id === "cut_start_hour") state.cut_start_hour = t.value === "" ? null : +t.value;
-    else if (t.id === "cut_length_h") state.cut_length_h = +t.value;
-    else if (t.id === "party" || t.closest("#ctl-flat")) return;     // the Flat section has its own handler (steps.js)
-    else if (key && t.type === "radio") state[key] = choice(key).options[+t.value].value;
-    else if (key && t.type === "checkbox") state[key] = t.checked;
-    else if (key && t.tagName === "SELECT") state[key] = choice(key).options[+t.value].value;
-    readNumbers();
-    syncForm();
-  });
-  $("form").addEventListener("input", e => { if (e.target.type === "number") { readNumbers(); syncForm(); } });
-  $("form").addEventListener("submit", e => { e.preventDefault(); simulate(); });
-  $("form").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.type === "number") { e.preventDefault(); simulate(); } });
-}
-
-function readNumbers() {
-  if (model) return;                       // geometry comes from the Rhino model
-  for (const id of ["length_m", "width_m", "height_m"]) {
-    const v = parseFloat($(id).value);
-    if (!Number.isNaN(v)) state[id] = v;
-  }
-  const w = parseFloat($("wwr_pct").value);
-  if (!Number.isNaN(w)) state.wwr = w / 100;
-}
-
-// Push state into the controls and refresh locks, notes and the stale flag
-function syncForm() {
-  for (const [key] of CONTROLS) {
-    const c = choice(key);
-    if (!c) continue;
-    const i = c.options.findIndex(o => o.value === state[key]);
-    document.querySelectorAll(`input[type=radio][name="${key}"]`).forEach(r => { r.checked = +r.value === i; });
-    const sel = document.querySelector(`select[name="${key}"]`);
-    if (sel) sel.value = String(i);
-    const box = document.querySelector(`input[type=checkbox][name="${key}"]`);
-    if (box) box.checked = !!state[key];
-  }
-  $("cut_start_hour").value = state.cut_start_hour === null ? "" : String(state.cut_start_hour);
-  $("cut_length_h").value = String(state.cut_length_h);
-  $("cut_length_h").disabled = state.cut_start_hour === null;
-  const pr = state.period || OPT.scenario.period.default, P = OPT.scenario.period;
-  const src = P.sources.find(x => x.key === pr.source);
-  $("period-source").value = pr.source;
-  $("period-start").value = pr.start; $("period-end").value = pr.end;
-  for (const id of ["period-start", "period-end"]) {      // recorded: the station's record; typical: one year
-    $(id).min = pr.source === "typical" ? "2001-01-01" : P.first_recorded;
-    $(id).max = pr.source === "typical" ? "2001-12-31" : (P.last_recorded || "");
-  }
-  const i = PERIOD_PRESETS.findIndex(([, v]) => v.source === pr.source && v.start === pr.start && v.end === pr.end);
-  $("period-preset").value = i < 0 ? "" : String(i);
-  const nd = Math.round((new Date(pr.end) - new Date(pr.start)) / 864e5) + 1;
-  $("period-hint").innerHTML = `<span class="tagline ${src.source.toLowerCase()}">${esc(src.source)}</span>${nd} days (${nd * 24} h). ${esc(src.note)}`
-    + (pr.source === "typical" ? " The year shown is not used." : "")
-    + (nd > P.max_days ? ` <b>At most ${P.max_days} days can be run.</b>` : "")
-    + (nd > 14 ? " Long periods take longer to run." : "");
-  const w = weatherOf(state.weather);
-  $("weather-hint").innerHTML = `<span class="tagline ${w.source.toLowerCase()}">${esc(w.source)}</span>${esc(w.note)}`;
-
-  const active = document.activeElement;
-  for (const id of ["length_m", "width_m", "height_m"]) if (active !== $(id)) $(id).value = +state[id].toFixed(2);
-  if (active !== $("wwr_pct")) $("wwr_pct").value = Math.round(state.wwr * 100);
-
-  // A Rhino model fixes geometry, windows and orientation
-  $("geometry").classList.toggle("locked", !!model);
-  document.querySelectorAll('input[name="orientation_deg"]').forEach(r => { r.disabled = !!model; });
-
-  // Middle floor: the roof belongs to the flat above
-  const middle = state.floor === "middle";
-  for (const key of ROOF_ONLY) {
-    const el = document.querySelector(`.control[data-key="${key}"]`);
-    if (!el) continue;
-    el.classList.toggle("off", middle);
-    el.querySelectorAll("input, select").forEach(r => { r.disabled = middle; });
-    el.querySelector("[data-note]").textContent = middle ? "flat above" : "";
-  }
-
-  const area = model?.report?.inside_area_m2 ?? state.length_m * state.width_m;   // a plan: the rooms, not the outline
-  $("area").textContent = `${area.toFixed(1)} m² · ${(area * state.height_m).toFixed(0)} m³`;
-  $("doc-name").textContent = model
-    ? `${model.report.file}${model.plan_id ? ` · ${model.report.rooms} rooms` : " · single room"}`
-    : `Single room · ${state.length_m.toFixed(1)} × ${state.width_m.toFixed(1)} × ${state.height_m.toFixed(1)} m`;
-  $("scenario").textContent = `${OPT.scenario.city} · ${periodText()} · ${w.label.toLowerCase()} air · ${cutLabel(state.cut_start_hour, state.cut_length_h)}`;
-
-  const stale = result && JSON.stringify(payload()) !== ranFor;
-  $("run").classList.toggle("stale", !!stale);
-  refreshEstimate(!!stale);
-  if (!$("run").disabled) $("run-text").textContent = stale ? "Update results" : "Run simulation";
-  $("undo").disabled = trail.length < 2 || $("run").disabled;
-  if (typeof renderContext === "function") renderContext();
-}
-
-// Instant surrogate estimate for a design that has not been simulated yet
-let estimateTimer = null, estimateNo = 0;
-function refreshEstimate(stale) {
-  const el = $("estimate");
-  clearTimeout(estimateTimer);
-  const no = ++estimateNo;
-  if (!stale || model?.plan_id) { el.hidden = true; return; }
-  estimateTimer = setTimeout(async () => {
-    try {
-      const e = (await api("/api/predict", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload()) })).estimate;
-      if (no !== estimateNo) return;
-      el.hidden = !e;
-      if (!e) return;
-      el.textContent = `AI estimate ≈ ${e.safe_hours} safe h${e.outside.length ? " · outside trained range" : ""}`;
-      el.title = `XGBoost surrogate, before the simulation: about ${e.safe_hours} safe hours (typical error ${e.mae_hours} h on rooms it has not seen), heat dose about ${e.hazard_hours_ch.toLocaleString()} °C·h.`
-        + (e.outside.length ? ` Outside the trained range: ${e.outside.join(", ")}.` : "") + " Run the simulation for the result.";
-    } catch (_) { el.hidden = true; }
-  }, 250);
-}
-
-function payload() {
-  const keys = ["length_m", "width_m", "height_m", "orientation_deg", "floor", "wall", "roof",
-    "roof_solar_absorptance", "wwr", "shading_depth_m", "night_vent", "occupants", "weather", "cut_start_hour", "cut_length_h", "neighbours", "period"];
-  const p = Object.fromEntries(keys.map(k => [k, state[k]]));
-  if (model) Object.assign(p, model.geometry);   // dims, orientation and glass per wall
-  if (model?.plan_id) { p.plan_id = model.plan_id; if (model.party) p.party_walls = model.party; }
-  if (state.storey) p.storey = state.storey;                         // the Flat step (steps.js)
-  if (!model?.plan_id && state.shared_walls?.length) p.shared_walls = state.shared_walls;
-  p.agents = roster;
-  return p;
-}
-
-// ---------------------------------------------------------------------------
-// Household: compact list in the panel, editor in a drawer
-// ---------------------------------------------------------------------------
-// Categorical slots of the chart kit (viz.css), in fixed order: the same person keeps the same colour
-const AGENT_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map(i => `var(--viz-s${i})`);
-const ROLES = { elderly: "Elderly, at home", homemaker: "Homemaker, cooks", worker: "Worker, away by day", child: "Child" };
-const adult = a => a.age >= (OPT.body_model?.min_age ?? 18);
-
-function renderPeople() {
-  $("people").innerHTML = roster.map((a, i) => `<li>
-    <span class="avatar" style="background:${AGENT_COLORS[i % AGENT_COLORS.length]}">${esc((a.name || "?")[0].toUpperCase())}</span>
-    <span class="who">${esc(a.name)}<br><small>${a.age} y · ${esc(ROLES[a.role] || a.role)}</small></span>
-    <small>${adult(a) ? "JOS-3" : "heat index"}</small></li>`).join("");
-}
-
-function renderRoster() {
-  $("roster").innerHTML = roster.map((a, i) => `
-    <div class="roster" data-i="${i}">
-      <div class="roster-top">
-        <span class="avatar" style="background:${AGENT_COLORS[i % AGENT_COLORS.length]}">${esc((a.name || "?")[0].toUpperCase())}</span>
-        <input type="text" data-f="name" value="${esc(a.name)}" aria-label="Name">
-        ${roster.length > 1 ? `<button type="button" class="tb-btn tb-icon" data-del="${i}" aria-label="Remove ${esc(a.name)}">
-          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>` : ""}
-      </div>
-      <div class="roster-grid">
-        <label>Age<input type="number" data-f="age" min="1" max="100" value="${a.age}"></label>
-        <label>Sex<select data-f="sex">
-          <option value="female"${a.sex === "female" ? " selected" : ""}>Female</option>
-          <option value="male"${a.sex === "male" ? " selected" : ""}>Male</option></select></label>
-        <label>Day<select data-f="role">${Object.entries(ROLES).map(([v, l]) =>
-          `<option value="${v}"${a.role === v ? " selected" : ""}>${l}</option>`).join("")}</select></label>
-        <label>Height (cm)<input type="number" data-f="height_cm" min="60" max="220" value="${a.height_cm}"></label>
-        <label>Weight (kg)<input type="number" data-f="weight_kg" min="8" max="160" value="${a.weight_kg}"></label>
-        <label>Clothing (clo)<input type="number" data-f="clothing_clo" min="0.2" max="1.2" step="0.05" value="${a.clothing_clo}"></label>
-      </div>
-      ${adult(a) ? "" : `<p class="note">Under 18: not run through JOS-3 (adult model). Covered by the heat-index safe hours.</p>`}
-    </div>`).join("");
-}
-
-function bindHousehold() {
-  $("roster").addEventListener("change", e => {
-    const box = e.target.closest(".roster"), f = e.target.dataset.f;
-    if (!box || !f) return;
-    const v = e.target.type === "number" ? parseFloat(e.target.value) : e.target.value;
-    if (e.target.type === "number" && Number.isNaN(v)) return;
-    roster[+box.dataset.i][f] = v;
-    if (f === "age") renderRoster();
-  });
-  $("roster").addEventListener("click", e => {
-    const del = e.target.closest("[data-del]");
-    if (!del) return;
-    roster.splice(+del.dataset.del, 1);
-    renderRoster();
-  });
-  $("add-person").addEventListener("click", () => {
-    roster.push({ id: `p_${Date.now()}`, name: `Person ${roster.length + 1}`, age: 45, sex: "female",
-      height_cm: 162, weight_kg: 64, clothing_clo: 0.4, role: "homemaker" });
-    renderRoster();
-    $("roster").lastElementChild?.querySelector("input")?.focus();
-  });
-  $("edit-household").addEventListener("click", e => { e.preventDefault(); openSheet(); });
-  $("sheet-close").addEventListener("click", () => closeSheet(false));
-  $("overlay").addEventListener("click", () => closeSheet(false));
-  $("sheet-done").addEventListener("click", () => closeSheet(true));
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("sheet").hidden) closeSheet(false); });
-}
-
-let rosterBefore = null;
-function openSheet() {
-  rosterBefore = JSON.stringify(roster);
-  renderRoster();
-  $("overlay").hidden = $("sheet").hidden = false;
-  requestAnimationFrame(() => { $("overlay").classList.add("open"); $("sheet").classList.add("open"); });
-  $("sheet-close").focus();
-}
-function closeSheet(save) {
-  if (!save && rosterBefore) roster = JSON.parse(rosterBefore);
-  $("overlay").classList.remove("open");
-  $("sheet").classList.remove("open");
-  setTimeout(() => { $("overlay").hidden = $("sheet").hidden = true; }, 400);
-  renderPeople();
-  if (save && JSON.stringify(roster) !== rosterBefore) {
-    pendingLabel = "Household edited";
-    simulate();
-  }
-  $("edit-household").focus();
-}
-
-// ---------------------------------------------------------------------------
-// Rhino import
-// ---------------------------------------------------------------------------
-function setModel(data, quiet) {
-  model = data;
-  Object.assign(state, {
-    length_m: data.geometry.length_m, width_m: data.geometry.width_m,
-    height_m: data.geometry.height_m, orientation_deg: data.geometry.orientation_deg,
-  });
-  const r = data.report;
-  const glass = Object.entries(r.windows || {})
-    .map(([side, w]) => `${side[0].toUpperCase()} ${w.area_m2} m²`).join(" · ") || "no windows";
-  $("model").innerHTML = `
-    <div class="model-head"><span>${esc(r.file)}</span><button type="button" class="link" id="unload">Remove</button></div>
-    <span class="muted">${esc(r.size)}</span>
-    <span class="muted">Glass: ${esc(glass)} (${r.window_to_wall_pct} % of walls)</span>
-    ${data.unit && block ? `<span class="muted">Flat ${esc(data.unit.id)} of ${block.units.length}, ${esc(data.unit.position)}: ${data.unit.shared.length
-      ? `walls shared with ${esc([...new Set(data.unit.shared.map(s => s.with))].join(" and "))} (${esc(data.unit.shared.map(s => `${s.room.replace(/_/g, " ")} ${s.wall}`).join(", "))})`
-      : "no walls shared"}. Click another flat to switch.</span>${blockPlanHtml(block, data.unit.id)}` : ""}
-    ${data.plan_id ? `<span class="muted">Simulated room by room (one zone per room, AirflowNetwork)</span>
-    <label class="control"><span class="control-label">Shared walls</span>
-      <select class="select" id="party">
-        <option value="">${data.unit ? "From the block (walls next to other flats)" : "As drawn (none marked = all face outside)"}</option>
-        <option value="windowless">Every wall without a window is shared</option>
-      </select></label>` : ""}
-    ${(r.warnings || []).map(w => `<span class="warn">${esc(w)}</span>`).join("")}`;
-  $("model").hidden = false;
-  $("unload").onclick = () => { block = null; clearModel(); pendingLabel = "Back to the single room"; syncForm(); simulate(); };
-  if (data.unit && block) bindBlockPlan(block);
-  else block = null;
-  if (data.plan_id) {
-    $("party").value = data.party || "";
-    $("party").onchange = e => { model = { ...model, party: e.target.value || null }; syncForm(); };
-  }
-  if (quiet) return;
-  pendingLabel = `Imported ${r.file}`;
-  toast(`Imported ${r.file}`, { type: "success", detail: data.plan_id
-    ? `${r.rooms} rooms: simulated room by room.` : "Room size and windows now come from the model." });
-  syncForm();
-  simulate();
-}
-function clearModel() { model = null; $("model").hidden = true; }
-
-async function loadRhino(promise) {
-  try {
-    const data = await promise;
-    if (data.block) return showBlock(data.block);
-    setModel(data);
-  } catch (err) { toast("Could not read the model", { type: "error", detail: err.message, duration: 6000 }); }
-}
-
-// A block file (a whole floor, several flats): draw the floor, the user picks the flat
-let block = null;
-function blockPlanHtml(b, chosen) {
-  const pts = b.units.flatMap(u => u.outline);
-  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const x0 = Math.min(...xs) - 0.5, x1 = Math.max(...xs) + 0.5, y0 = Math.min(...ys) - 0.5, y1 = Math.max(...ys) + 0.5;
-  const shapes = b.units.map(u => {
-    const poly = u.outline.map(([x, y]) => `${(x - x0).toFixed(2)},${(y1 - y).toFixed(2)}`).join(" ");
-    const cx = u.outline.reduce((s, p) => s + p[0], 0) / u.outline.length - x0;
-    const tip = `${u.id}: ${u.position}, ${u.floor_area_m2} m² of rooms${u.next_to.length ? `, shares walls with ${u.next_to.join(" and ")}` : ""}`;
-    return `<g class="unit-shape${u.id === chosen ? " on" : ""}" data-unit="${esc(u.id)}" tabindex="0" role="button" aria-label="${esc(tip)}">
-      <title>${esc(tip)}</title><polygon points="${poly}"/>
-      <text x="${cx.toFixed(2)}" y="${((y1 - y0) / 2).toFixed(2)}">${esc(u.id)}</text></g>`;
-  }).join("");
-  return `<svg class="block-pick" viewBox="0 0 ${(x1 - x0).toFixed(2)} ${(y1 - y0).toFixed(2)}" aria-label="Floor plan: pick a flat">${shapes}</svg>`;
-}
-function bindBlockPlan(b) {
-  $("model").querySelectorAll(".unit-shape").forEach(g => {
-    const go = () => pickUnit(b, g.dataset.unit);
-    g.addEventListener("click", go);
-    g.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
-  });
-}
-function showBlock(b) {
-  block = b;
-  model = null;
-  $("model").innerHTML = `
-    <div class="model-head"><span>${esc(b.file)}</span><button type="button" class="link" id="unload">Remove</button></div>
-    <span class="muted">A whole floor with ${b.units.length} flats. Pick the flat to assess: click it on the plan or choose it below.</span>
-    ${blockPlanHtml(b, null)}
-    <label class="control"><span class="control-label">Flat</span>
-      <select class="select" id="unit-pick"><option value="">Choose a flat…</option>
-        ${b.units.map(u => `<option value="${esc(u.id)}">${esc(u.id)} · ${esc(u.position)}${u.next_to.length ? ` · next to ${esc(u.next_to.join(", "))}` : ""}</option>`).join("")}
-      </select></label>`;
-  $("model").hidden = false;
-  $("unload").onclick = () => { block = null; clearModel(); };
-  $("unit-pick").onchange = e => { if (e.target.value) pickUnit(b, e.target.value); };
-  bindBlockPlan(b);
-  toast(`${b.file}: ${b.units.length} flats`, { type: "success", detail: "Pick the flat to assess." });
-}
-async function pickUnit(b, unit) {
-  try {
-    const data = await api("/api/rhino/unit", { method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ block_id: b.id, unit, file: b.file }) });
-    if (data.unit?.storeys && typeof flat !== "undefined") {     // the block's storeys go to the Flat step
-      flat.storeys = data.unit.storeys;
-      flat.from.storeys = "plan";
-      setStorey(Math.min(state.storey || flat.storeys, flat.storeys), state.storey ? flat.from.storey : "assumed");
+// ---------------- 3D block from the real plan (Three.js) ----------------
+// D.geom: every flat's room rectangles, balconies, outline and the 3 stair cores, in metres
+// (x along the block, y = plan's up = rear). Three.js: X = x, Y = height, Z = -y.
+let VIEW = null, THUMBS = [];
+function disposeViews(){ if (typeof ZVIEW !== "undefined" && ZVIEW){ ZVIEW.dispose(); ZVIEW = null; } if (VIEW){ VIEW.dispose(); VIEW = null; } THUMBS.forEach(v => v.dispose()); THUMBS = []; }
+class BlockView {
+  constructor(el, opts = {}){
+    this.el = el; this.opts = opts; this.flats = {}; this.mode = "3d"; this.storey = 4;
+    const G = D.geom, FTF = G.ftf, PL = G.plinth, RH = 2.85;
+    const r = this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    el.appendChild(r.domElement); r.clippingPlanes = []; this.cut = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0);
+    const scene = this.scene = new THREE.Scene();
+    scene.add(new THREE.HemisphereLight(0xcfe0ff, 0x0a0e14, 0.85));
+    const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(-20, 40, 30); scene.add(sun);
+    const xs = Object.values(G.outline).flat().map(p => p[0]), ys = Object.values(G.outline).flat().map(p => p[1]);
+    this.cx = (Math.min(...xs) + Math.max(...xs)) / 2; this.cz = -(Math.min(...ys) + Math.max(...ys)) / 2;
+    this.top = PL + G.storeys * FTF;
+    const edgeMat = new THREE.LineBasicMaterial({ color: 0x0a0e14, transparent: true, opacity: .55 });
+    const box = (x0, y0, x1, y1, z0, z1, mat, edges = true) => {
+      const g = new THREE.BoxGeometry(x1 - x0, z1 - z0, y1 - y0), m = new THREE.Mesh(g, mat);
+      m.position.set((x0 + x1) / 2, (z0 + z1) / 2, -(y0 + y1) / 2);
+      if (edges){ m.add(new THREE.LineSegments(new THREE.EdgesGeometry(g), edgeMat)); }
+      return m;
+    };
+    const slabMat = new THREE.MeshLambertMaterial({ color: 0x3a4658, side: THREE.DoubleSide }), coreMat = new THREE.MeshLambertMaterial({ color: 0x1c2430 });
+    const railMat = new THREE.MeshLambertMaterial({ color: 0x94a3b8, transparent: true, opacity: .18 });
+    // ground and plinth
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(120, 80), new THREE.MeshLambertMaterial({ color: 0x0d1219 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.set(this.cx, -0.01, this.cz); scene.add(ground);
+    scene.add(box(Math.min(...xs) - .3, Math.min(...ys) - 1.5, Math.max(...xs) + .3, Math.max(...ys) + .3, 0, PL, slabMat, false));
+    G.cores.forEach(([x0, y0, x1, y1]) => scene.add(box(x0, y0 + 1.2, x1, y1, PL, this.top + .9, coreMat)));
+    for (const u of Object.keys(G.units)){
+      const U = G.units[u], ol = G.outline[u];
+      for (let s = 1; s <= G.storeys; s++){
+        const z0 = PL + (s - 1) * FTF, grp = new THREE.Group(), k = `${u}|${s}`, mats = [], rms = [];
+        grp.userData.storey = s;
+        // floor slab under the flat, from its outline
+        const shape = new THREE.Shape(ol.map(([x, y]) => new THREE.Vector2(x, y)));
+        const sg = new THREE.ExtrudeGeometry(shape, { depth: 0.15, bevelEnabled: false });
+        const slab = new THREE.Mesh(sg, slabMat); slab.rotation.x = -Math.PI / 2; slab.position.y = z0; grp.add(slab);
+        for (const [room, rects] of Object.entries(U.rooms)) rects.forEach(([x0, y0, x1, y1]) => {
+          const mat = new THREE.MeshLambertMaterial({ color: 0x888888, transparent: true, opacity: room === "toilet" || room === "store" ? .82 : .95, side: THREE.DoubleSide });
+          const m = box(x0, y0, x1, y1, z0 + .15, z0 + .15 + RH, mat); m.userData.flat = k; m.userData.room = room; mats.push(mat); rms.push(room); grp.add(m);
+        });
+        U.balconies.forEach(([x0, y0, x1, y1]) => { grp.add(box(x0, y0, x1, y1, z0, z0 + .12, slabMat, false)); grp.add(box(x0, y0, x1, y1, z0 + .12, z0 + 1.05, railMat, false)); });
+        if (s === G.storeys){ const roof = new THREE.Mesh(sg, slabMat); roof.rotation.x = -Math.PI / 2; roof.position.y = z0 + .15 + RH; roof.userData.roof = true; grp.add(roof); this.roofs = (this.roofs || []).concat(roof); }
+        scene.add(grp); this.flats[k] = { grp, mats, rms, edges: grp.children.filter(c => c.userData.flat).map(c => c.children[0]) };
+      }
     }
-    setModel(data);
-    if (typeof renderFlat === "function") renderFlat();
-  } catch (err) { toast(`Could not use flat ${unit}`, { type: "error", detail: err.message, duration: 6000 }); }
-}
-function upload(file) {
-  const form = new FormData();
-  form.append("file", file);
-  loadRhino(api("/api/rhino", { method: "POST", body: form }));
-}
-
-function bindRhino() {
-  $("pick").addEventListener("click", () => $("file").click());
-  $("file").addEventListener("change", e => { if (e.target.files[0]) upload(e.target.files[0]); e.target.value = ""; });
-  // Drag a .3dm anywhere onto the workspace
-  const app = $("app"), left = document.querySelector(".panel.left");
-  app.addEventListener("dragover", e => { e.preventDefault(); left.classList.add("over"); });
-  app.addEventListener("dragleave", e => { if (!app.contains(e.relatedTarget)) left.classList.remove("over"); });
-  app.addEventListener("drop", e => {
-    e.preventDefault(); left.classList.remove("over");
-    if (e.dataTransfer.files[0]) upload(e.dataTransfer.files[0]);
-  });
-
-  const menu = $("samples"), btn = $("samples-btn");
-  const close = () => { menu.hidden = true; btn.setAttribute("aria-expanded", "false"); };
-  btn.addEventListener("click", e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute("aria-expanded", String(!menu.hidden)); });
-  document.addEventListener("click", close);
-  document.addEventListener("keydown", e => { if (e.key === "Escape") close(); });
-  api("/api/samples").then(list => {
-    menu.innerHTML = `<button type="button" data-sample="">Single test room</button>` + list.map(s =>
-      `<button type="button" data-sample="${esc(s.id)}">${esc(s.name)}</button>`).join("");
-    menu.querySelectorAll("[data-sample]").forEach(b => b.addEventListener("click", () => {
-      if (b.dataset.sample) return loadRhino(api(`/api/rhino/sample?name=${encodeURIComponent(b.dataset.sample)}`, { method: "POST" }));
-      clearModel();
-      Object.assign(state, { length_m: OPT.baseline.length_m, width_m: OPT.baseline.width_m, height_m: OPT.baseline.height_m, orientation_deg: 0 });
-      pendingLabel = "Single room (default)";
-      syncForm(); simulate();
-    }));
-  }).catch(() => { $("samples-menu").hidden = true; });
-}
-
-// ---------------------------------------------------------------------------
-// Simulation
-// ---------------------------------------------------------------------------
-async function simulate() {
-  const text = JSON.stringify(payload());
-  const no = ++requestNo;
-  const t0 = performance.now();
-  const before = result?.summary.safe_hours;
-  status("Simulating", "busy");
-  const onIntro = !$("intro").hidden;      // no toasts over the intro page
-  if (!onIntro && result) toast("Simulating the heatwave week", { id: "sim", type: "loading", detail: "EnergyPlus: your design and every single change" });
-  $("run").disabled = true;
-  $("run-text").textContent = "Simulating…";
-  $("undo").disabled = true;
-  $("center").classList.add("busy");
-  $("result").classList.add("dim");
-  $("error").hidden = true;
-  if (playTimer) togglePlay();
-
-  try {
-    const res = await api("/api/assess", { method: "POST", headers: { "Content-Type": "application/json" }, body: text });
-    if (no !== requestNo) return;
-    result = res;
-    ranFor = text;
-    if (typeof stepRan === "function") stepRan(res, text);       // steps.js: the step's own result
-    if (preview) preview = res.changes.find(c => c.parameter === preview.parameter && c.value === preview.value) || null;
-    const label = pendingLabel || (trail.length ? "Edited inputs" : "Starting design");
-    trail.push({ label, safe: res.summary.safe_hours, snapshot: { state: { ...state }, model, roster: JSON.stringify(roster) } });
-    pendingLabel = null;
-    render();
-    const secs = ((performance.now() - t0) / 1000).toFixed(1);
-    status("Ready", "ok");
-    $("sb-time").textContent = `last run ${secs} s`;
-    const d = before === undefined ? null : res.summary.safe_hours - before;
-    if (toasts.has("sim")) toast(`${res.summary.safe_hours} of ${res.summary.hours_total} hours safe`, {
-      id: "sim", type: "success",
-      detail: (d === null ? label : `${label} · ${signed(d)} h`) + ` · ${secs} s`,
-      action: trail.length > 1 ? { label: "Undo", onClick: undo } : null,
-    });
-  } catch (err) {
-    if (no !== requestNo) return;
-    $("error").textContent = err.message;
-    $("error").hidden = false;
-    $("loading").hidden = true;
-    status("Failed", "bad");
-    toast("Simulation failed", { id: "sim", type: "error", detail: err.message, duration: 8000 });
-  } finally {
-    if (no === requestNo) {
-      $("run").disabled = false;
-      $("center").classList.remove("busy");
-      $("result").classList.remove("dim");
-      syncForm();
+    this.persp = new THREE.PerspectiveCamera(32, 1, .5, 400);
+    this.ortho = new THREE.OrthographicCamera(-20, 20, 10, -10, .5, 200);
+    this.cam = this.persp; this.home();
+    if (opts.interactive){
+      this.ctl = new THREE.OrbitControls(this.persp, r.domElement);
+      this.ctl.target.set(this.cx, this.top * .45, this.cz); this.ctl.enableDamping = true; this.ctl.maxPolarAngle = Math.PI * .49;
+      this.ctl.minDistance = 12; this.ctl.maxDistance = 120;
+      let down = null;
+      r.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
+      r.domElement.addEventListener("pointerup", e => { if (down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 5) this.pick(e); down = null; });
+    }
+    this.ro = new ResizeObserver(() => this.resize()); this.ro.observe(el); this.resize();
+    const loop = () => { this.raf = requestAnimationFrame(loop); if (this.ctl) this.ctl.update(); r.render(scene, this.cam); };
+    loop();
+  }
+  home(){
+    this.persp.position.set(this.cx - 17, this.top + 13, this.cz + 36);
+    this.persp.lookAt(this.cx, this.top * .45, this.cz);
+    if (this.ctl){ this.ctl.target.set(this.cx, this.top * .45, this.cz); this.ctl.update(); }
+  }
+  resize(){
+    const w = this.el.clientWidth || 300, h = this.el.clientHeight || 200;
+    this.renderer.setSize(w, h, false); this.persp.aspect = w / h; this.persp.updateProjectionMatrix();
+    this.aspect = w / h; this.fitOrtho();
+  }
+  fitOrtho(){
+    const a = this.aspect || 2, o = this.ortho;
+    // section: the whole height with room for the tools above and the legend below (40 % margin)
+    if (this.mode === "section"){ const hv = Math.max(8.5, (this.top || 17) * .5 * 1.4), hw = 9; Object.assign(o, a * hv > hw ? { left: -hv * a, right: hv * a, top: hv, bottom: -hv } : { left: -hw, right: hw, top: hw / a, bottom: -hw / a }); }
+    else { const half = 17; Object.assign(o, a > 2.2 ? { left: -half * .9 * a / 2.2 * 1.05, right: half * .9 * a / 2.2 * 1.05, top: half * .45, bottom: -half * .45 } : { left: -half, right: half, top: half / a, bottom: -half / a }); }
+    o.updateProjectionMatrix();
+  }
+  // 3d: orbit · plan: from above, storeys over `storey` hidden · section: cut across the block through the flat's living room
+  setMode(mode, storey, flat){
+    this.mode = mode; this.storey = storey;
+    for (const f of Object.values(this.flats)) f.grp.visible = mode !== "plan" || f.grp.userData.storey <= storey;
+    (this.roofs || []).forEach(m => m.visible = mode !== "plan");
+    this.renderer.clippingPlanes = [];
+    if (mode === "plan"){
+      this.cam = this.ortho; const y = D.geom.plinth + storey * D.geom.ftf + 20;
+      this.ortho.position.set(this.cx, y, this.cz - .01); this.ortho.up.set(0, 0, -1); this.ortho.lookAt(this.cx, 0, this.cz);
+      if (this.ctl) this.ctl.enabled = false;
+    } else if (mode === "section"){
+      const lv = D.geom.units[(flat || "U3|4").split("|")[0]].rooms.living[0], x = (lv[0] + lv[2]) / 2;
+      this.cut.constant = x; this.renderer.clippingPlanes = [this.cut];   // keeps everything with plan x below the cut
+      this.cam = this.ortho; this.ortho.up.set(0, 1, 0);
+      this.ortho.position.set(x + 40, this.top * .5, this.cz); this.ortho.lookAt(x, this.top * .5, this.cz);
+      if (this.ctl) this.ctl.enabled = false;
+    } else { this.cam = this.persp; if (this.ctl) this.ctl.enabled = true; }
+    this.fitOrtho();
+  }
+  paint(colourOf, selected){
+    for (const [k, f] of Object.entries(this.flats)){
+      const cv = colourOf(k), on = k === selected, c = typeof cv === "string" ? new THREE.Color(cv) : null;
+      f.mats.forEach((m, i) => { m.color.copy(c || new THREE.Color(cv[f.rms[i]] || "#2a3445")); m.emissive && m.emissive.set(on ? 0x3a1208 : 0x000000); });
+      f.edges.forEach(e => { e.material = on ? BlockView.selMat : BlockView.edgeMat; });
     }
   }
+  pick(e){
+    const b = this.renderer.domElement.getBoundingClientRect(), ray = new THREE.Raycaster();
+    ray.setFromCamera({ x: (e.clientX - b.left) / b.width * 2 - 1, y: -(e.clientY - b.top) / b.height * 2 + 1 }, this.cam);
+    const hit = ray.intersectObjects(Object.values(this.flats).filter(f => f.grp.visible).map(f => f.grp), true).find(h => h.object.userData.flat);
+    if (hit && this.opts.onPick) this.opts.onPick(hit.object.userData.flat);
+  }
+  dispose(){ cancelAnimationFrame(this.raf); this.ro.disconnect(); this.renderer.dispose(); this.renderer.forceContextLoss && this.renderer.forceContextLoss(); this.renderer.domElement.remove(); }
 }
+BlockView.edgeMat = new THREE.LineBasicMaterial({ color: 0x0a0e14, transparent: true, opacity: .55 });
+BlockView.selMat = new THREE.LineBasicMaterial({ color: 0xef6a4d });
 
-function applyChange(c) {
-  state[c.parameter] = c.value;
-  pendingLabel = `${c.title}: ${c.label}`;
-  if (preview && preview.parameter === c.parameter) preview = null;
-  syncForm();
-  simulate();
-}
-
-function undo() {
-  if (trail.length < 2) return;
-  trail.pop();
-  const prev = trail.pop();                 // added back when the run finishes
-  state = { ...prev.snapshot.state };
-  roster = JSON.parse(prev.snapshot.roster);
-  if (prev.snapshot.model) setModel(prev.snapshot.model, true); else clearModel();
-  renderPeople();
-  pendingLabel = prev.label;
-  syncForm();
-  simulate();
-}
-
-// ---------------------------------------------------------------------------
-// Tabs
-// ---------------------------------------------------------------------------
-function bindTabs() {
-  document.querySelectorAll(".tab").forEach(b => b.addEventListener("click", () => setTab(b.dataset.tab)));
-  document.querySelector(".tabs").addEventListener("keydown", e => {
-    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-    const tabs = [...document.querySelectorAll(".tab")];
-    const i = tabs.findIndex(t => t.dataset.tab === tab);
-    const next = tabs[(i + (e.key === "ArrowRight" ? 1 : tabs.length - 1)) % tabs.length];
-    setTab(next.dataset.tab); next.focus();
+// ---------------- front elevation from the real plan ----------------
+// Looking at the block from the front (plan y = 0 side, where the verandahs are). Each flat is its front
+// width (living + kitchen), one storey high, coloured by safe hours; windows from the rooms on the front.
+function elevationSvg(k, opts = {}){
+  const G = D.geom, FTF = G.ftf, PL = G.plinth, N = G.storeys, sc = 10, f = flats(k);
+  const xs = Object.values(G.outline).flat().map(p => p[0]), X0 = Math.min(...xs), X1 = Math.max(...xs);
+  const top = PL + N * FTF, H = (top + 1.4) * sc, W = (X1 - X0) * sc, LM = 26, BM = 22;
+  const X = x => LM + (x - X0) * sc, Y = z => H - z * sc;
+  let s = `<rect x="${X(X0) - 4}" y="${Y(PL)}" width="${W + 8}" height="${PL * sc}" fill="#283242"/>`;
+  // stair cores: full height and a little over the roof, slit windows on each landing
+  G.cores.forEach(([x0, , x1]) => {
+    s += `<rect x="${X(x0)}" y="${Y(top + .9)}" width="${(x1 - x0) * sc}" height="${(top + .9 - PL) * sc}" fill="#151b24" stroke="#0a0e14" stroke-width="1"/>`;
+    for (let i = 0; i < N; i++) s += `<rect x="${X((x0 + x1) / 2) - 3}" y="${Y(PL + i * FTF + 2.4)}" width="6" height="${1.2 * sc}" fill="#0a0e14"/>`;
   });
-}
-function setTab(name) {
-  tab = name;
-  document.querySelectorAll(".tab").forEach(b => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
-  document.querySelectorAll(".tabpanel").forEach(p => { p.hidden = p.dataset.panel !== name; });
-  if (!result) return;
-  if (name === "people") { renderAgentCards(hour); renderAgentChart(); }
-  setHour(hour);
-}
-
-// ---------------------------------------------------------------------------
-// Rendering
-// ---------------------------------------------------------------------------
-// The hour the workspace opens on: the hottest power-cut hour, or the hottest hour
-function pickHour() {
-  const hi = result.heat_index, cut = result.cut;
-  let best = -1;
-  for (let h = 0; h < HOURS; h++) if (cut[h] && (best < 0 || hi[h] > hi[best])) best = h;
-  if (best < 0) best = hi.indexOf(Math.max(...hi));
-  return best;
-}
-
-function render() {
-  $("loading").hidden = true;
-  const p = JSON.parse(ranFor);
-  HOURS = result.heat_index.length;                 // the tested period (7 days by default)
-  if (hour >= HOURS) hour = 0;
-  const key = JSON.stringify([p.plan_id || "box", p.weather, p.cut_start_hour, p.cut_length_h, p.period]);
-  const fresh = key !== hourFor;                    // a new model or scenario: jump to its critical hour
-  if (fresh) { hour = pickHour(); hourFor = key; }
-  if (typeof flat !== "undefined") result.unit.context = { ...(result.unit.context || {}), storeys: flat.storeys };   // steps.js
-  const draw = () => window.OASIS3D.show(result.unit, { keepView: true, hour });
-  if (window.OASIS3D) draw(); else window.addEventListener("oasis3d-ready", draw, { once: true });
-
-  $("cut_start_hour").innerHTML = cutOptionsHtml();
-  $("sb-engine").textContent = result.unit.single_room
-    ? "EnergyPlus 26.2 · single zone · AirflowNetwork"
-    : `EnergyPlus 26.2 · ${Object.keys(result.unit.geometry.rooms).length} zones · AirflowNetwork`;
-  $("sb-weather").textContent = `Weather: ${weatherOf(result.scenario.weather).label.toLowerCase()}, ${weatherOf(result.scenario.weather).source.toLowerCase()}`;
-
-  renderScore();
-  renderWeek();
-  renderPeaks();
-  renderTrail();
-  renderChanges();
-  renderPackages();
-  renderCompare();
-  renderCheck();
-  renderBasis();
-  if (typeof renderSun === "function") renderSun();
-  if (typeof renderDiagrams === "function") renderDiagrams();
-  renderStrip();
-  renderChart();
-  setTab(tab);
-}
-
-function cellColour(hi) {
-  const lim = limit();
-  if (hi < lim) {
-    const t = clamp01((hi - 28) / (lim - 28));
-    return `color-mix(in oklab, var(--safe-warm) ${Math.round(t * 100)}%, var(--safe))`;
-  }
-  const t = clamp01((hi - lim) / 8);
-  return `color-mix(in oklab, var(--heat-deep) ${Math.round(t * 100)}%, var(--heat))`;
-}
-
-function renderScore() {
-  const s = result.summary, lim = limit();
-  $("score").textContent = s.safe_hours;
-  $("score-of").textContent = `/ ${s.hours_total} h safe`;
-  // Model error band: the same run scored with the room warmer and cooler by the home-to-home error
-  const band = $("score-range"), err = OPT.scenario.temp_error_c;
-  band.hidden = s.safe_hours_low === undefined;
-  if (!band.hidden) {
-    band.textContent = `Likely ${s.safe_hours_low}–${s.safe_hours_high} h`;
-    band.title = `The model's mean error differs from home to home by about ${err} °C (12 monitored homes). With the room ${err} °C warmer this design has ${s.safe_hours_low} safe hours, ${err} °C cooler ${s.safe_hours_high}.`;
-  }
-  const R = 27, C = 2 * Math.PI * R;
-  $("gauge").innerHTML = `<svg viewBox="0 0 64 64" width="64" height="64">
-    <circle class="track" cx="32" cy="32" r="${R}" fill="none" stroke-width="7"/>
-    <circle class="arc" cx="32" cy="32" r="${R}" fill="none" stroke-width="7" stroke-linecap="butt"
-      stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C * (1 - s.safe_hours / HOURS)).toFixed(1)}" transform="rotate(-90 32 32)"/>
-    <text x="32" y="36" text-anchor="middle" font-size="12" font-weight="600" fill="currentColor" font-family="var(--mono)">${Math.round(s.safe_hours / HOURS * 100)}%</text></svg>`;
-  const days = Math.round(s.danger_hours / 24 * 10) / 10;
-  const first = trail[0]?.safe;
-  const delta = trail.length > 1 ? s.safe_hours - first : null;
-  const deltaHtml = delta === null ? "" : `<span class="delta ${delta >= 0 ? "up" : "down"}">${signed(delta)} h vs start</span>`;
-  $("verdict").innerHTML = s.danger_hours === 0
-    ? `Below ${lim} °C felt heat all week.${deltaHtml}`
-    : `<b>${s.danger_hours} h</b> (about ${days} days) above ${lim} °C felt heat.${deltaHtml}`;
-
-  const cutTotal = result.cut.filter(Boolean).length;
-  const p = result.peaks;
-  const cutStat = cutTotal
-    ? `<div class="stat"><span>Power-cut hours in danger</span><b>${s.cut_hours_in_danger}<small> of ${cutTotal}</small></b><em>${p.cut.length_h >= 24 ? "no power all week" : `${pad(p.cut.start_hour)}:00–${pad(p.cut.end_hour % 24)}:00`}, fan off</em></div>`
-    : `<div class="stat"><span>Power cut</span><b>none</b><em>fans run every hour</em></div>`;
-  const ext = s.safe_hours_extended_hi;
-  // Second headline: cuts only as often as measured in Chennai (Prayas ESMI), not the chosen scenario
-  const measuredStat = s.safe_hours_measured_cuts === null || s.safe_hours_measured_cuts === undefined ? ""
-    : `<div class="stat" title="Expected safe hours if the fan is off only as often as power was measured to be off in each hour of the day (Prayas ESMI voltage records, Chennai, April–June). A cut anywhere in an hour counts as no fan for that hour."><span>With cuts as measured</span><b>${Math.round(s.safe_hours_measured_cuts)}<small> h safe</small></b><em>main score = stress case</em></div>`;
-  $("stats").innerHTML = `
-    <div class="stat"><span>Hours in danger</span><b>${s.danger_hours}<small> h</small></b><em>felt heat ≥ ${lim} °C</em></div>
-    ${cutStat}
-    ${measuredStat}
-    <div class="stat"><span>Peak felt heat</span><b>${s.max_heat_index_c}<small> °C</small></b><em>${p ? `room hottest around ${pad(p.normal.typical_hour)}:00` : "heat index"}</em></div>
-    <div class="stat"><span>Peak indoor air</span><b>${s.max_indoor_temp_c}<small> °C</small></b><em>mean ${s.mean_indoor_temp_c} °C</em></div>
-    <div class="stat"><span>Heat over the limit</span><b>${Math.round(s.degree_hours_over_limit)}<small> °C·h</small></b><em>degree-hours above ${lim} °C</em></div>
-    <div class="stat"><span>Cross-check</span><b>${ext ?? "–"}<small> h safe</small></b><em>extended heat index</em></div>
-    <div class="stat"><span>Heat dose</span><b>${Math.round(s.hazard_hours_ch).toLocaleString()}<small> °C·h</small></b><em>felt heat above ${OPT.scenario.dose.caution_c} °C, summed</em></div>
-    <div class="stat"><span>Illness likely after</span><b>${doseTime(s.hours_to_elderly_limit)}</b><em>elderly; adults ${doseTime(s.hours_to_young_limit).replace("Not", "not")}</em></div>`;
-  renderBands();
-}
-
-// When the week's running heat dose passes a Chen et al. (2024) limit
-function doseTime(h) {
-  if (h === null || h === undefined) return "Not reached";
-  return `${dayName(Math.floor((h - 1) / 24))}, ${pad((h - 1) % 24)}:00`;
-}
-
-// Hours of the week in each NWS heat-index band
-const BAND_NAMES = { below_caution: "Below 27", caution: "Caution 27–32", extreme_caution: "Extreme caution 32–41",
-  danger: "Danger 41–54", extreme_danger: "Extreme danger 54+" };
-function renderBands() {
-  const rows = Object.entries(BAND_NAMES).map(([k, name]) => [k, name, result.summary[`band_${k}_h`] || 0]);
-  $("bands").innerHTML = rows.filter(r => r[2]).map(([k, name, n]) =>
-    `<i class="band b-${k}" style="flex:${n}" title="${name} °C: ${n} h"></i>`).join("");
-  $("bands-key").innerHTML = rows.filter(r => r[2]).map(([k, name, n]) =>
-    `<span><i class="band b-${k}"></i>${name} · <b>${n} h</b></span>`).join("");
-}
-
-// Two peaks: the normal daily peak, and the peak during the power cut.
-// The cut only removes the fan credit, so every hour can be tested as a cut hour.
-function renderPeaks() {
-  const p = result.peaks;
-  if (!p) return;
-  const lim = limit(), n = p.normal, c = p.cut, w = p.by_hour[p.worst_cut_hour], days = p.days;
-  $("peaks").innerHTML = `
-    <div class="peak"><span>Normal peak, fan on</span><b>${pad(n.typical_hour)}:00 · ${n.max_heat_index_c} °C</b><em>felt heat; air up to ${n.max_indoor_temp_c} °C</em></div>
-    ${c ? `<div class="peak"><span>During the ${c.length_h >= 24 ? "week without power" : `${pad(c.start_hour)}:00 cut`}</span><b>${c.max_heat_index_c} °C</b><em>above ${lim} °C on ${c.nights_in_danger} of ${c.days} days</em></div>` : ""}
-    <div class="peak"><span>Worst hour for a cut</span><b>${pad(w.hour)}:00 · ${w.max_heat_index_no_fan_c} °C</b><em>above the limit on ${w.days_in_danger} of ${days} days</em></div>`;
-  const hiMin = 30, hiMax = Math.max(...p.by_hour.map(r => r.max_heat_index_no_fan_c), lim + 5);
-  $("cutscan").innerHTML = p.by_hour.map(r => {
-    const hgt = Math.max(4, Math.round(100 * (r.max_heat_index_no_fan_c - hiMin) / (hiMax - hiMin)));
-    const cut = c && isCut(r.hour);
-    return `<div class="cs-col${cut ? " cut" : ""}${r.hour === n.typical_hour ? " peak-h" : ""}" title="${pad(r.hour)}:00 · fan off: up to ${r.max_heat_index_no_fan_c} °C felt · ${r.days_in_danger}/${days} days above ${lim} °C">
-      <span class="cs-n">${r.days_in_danger || ""}</span>
-      <span class="cs-bar" style="height:${hgt}%;background:${cellColour(r.max_heat_index_no_fan_c)}"></span>
-      <span class="cs-h">${r.hour === n.typical_hour ? "▲" : ""}${pad(r.hour)}</span>
-    </div>`;
-  }).join("");
-}
-
-function renderTrail() {
-  $("trail-card").hidden = trail.length < 2;
-  $("trail").innerHTML = trail.map((t, i) => {
-    const d = i ? t.safe - trail[i - 1].safe : null;
-    const ds = d === null ? "" : ` <span class="${d >= 0 ? "up" : "down"}">(${signed(d)})</span>`;
-    return `<li><span>${esc(t.label)}</span><span class="h2">${t.safe} h${ds}</span></li>`;
-  }).join("");
-}
-
-// ----- Interventions -------------------------------------------------------
-// Cost of a change or package (oasis/costs.py): "₹9,000 · 4.3 h per ₹1,000".
-// "est." marks a rate that is not yet checked against a schedule of rates.
-function costText(c) {
-  if (c.cost_inr === null || c.cost_inr === undefined) return "";
-  const rupees = n => `₹${Math.abs(n).toLocaleString("en-IN")}`, est = c.cost_is_estimate ? " (est.)" : "";
-  if (c.cost_inr === 0) return " · no extra cost";
-  if (c.cost_inr < 0) return ` · saves ${rupees(c.cost_inr)}${est}`;
-  return ` · ${rupees(c.cost_inr)}${est}` + (c.safe_hours_per_1000_inr ? ` · ${c.safe_hours_per_1000_inr} h per ₹1,000` : "");
-}
-// The change that buys the most safe hours per rupee (free changes that gain hours come first)
-function bestValue(list) {
-  const value = c => c.safe_hours_gained <= 0 || c.cost_inr === null || c.cost_inr === undefined ? -1
-    : c.cost_inr <= 0 ? Infinity : c.safe_hours_per_1000_inr;
-  const best = list.reduce((a, c) => value(c) > value(a) ? c : a, list[0]);
-  return value(best) > 0 ? best : null;
-}
-
-function renderChanges() {
-  const list = result.changes;
-  if (!list.length) {
-    $("changes").innerHTML = `<li class="none">No single changes left to test for this design.</li>`;
-    $("show-all").hidden = true;
-    return;
-  }
-  const maxGain = Math.max(1, ...list.map(c => Math.abs(c.safe_hours_gained)));
-  const helpful = list.filter(c => c.safe_hours_gained > 0).length, value = bestValue(list);
-  const shown = showAll ? list : list.slice(0, Math.max(1, Math.min(TOP_CHANGES, helpful || 1)));
-  $("changes").innerHTML = shown.map((c, i) => {
-    const g = c.safe_hours_gained;
-    // the gain at the two ends of the model error band; "sure" = it helps (or harms) at both ends
-    const ends = c.gain_if_warmer === undefined ? null : [c.gain_if_warmer, c.gain_if_cooler].sort((a, b) => a - b);
-    const sure = ends && g !== 0 && Math.sign(ends[0]) === Math.sign(g) && Math.sign(ends[1]) === Math.sign(g);
-    const bandText = !ends ? "" : ` · ${signed(ends[0])} to ${signed(ends[1])} h within model error${g !== 0 && !sure ? " (not certain)" : ""}`;
-    return `<li class="change${preview === c ? " on" : ""}" data-i="${list.indexOf(c)}" title="Click to compare in the timeline">
-      <span class="what">${esc(c.title)}: ${esc(c.label)}${i === 0 && g > 0 ? `<span class="best">Best</span>` : ""}${c === value ? `<span class="best">Best value</span>` : ""}<small>now ${esc(labelOf(c.parameter, state[c.parameter]))} · ${c.safe_hours} safe h · peak ${c.max_heat_index_c} °C${bandText}${costText(c)}</small></span>
-      <span class="gain ${g > 0 ? "up" : g < 0 ? "down" : "muted"}">${signed(g)} h</span>
-      <span class="bar${g < 0 ? " neg" : ""}"><i style="width:${(Math.abs(g) / maxGain * 100).toFixed(1)}%"></i></span>
-      <button type="button" class="btn btn-outline btn-sm" data-apply="${list.indexOf(c)}">Apply</button>
-    </li>`;
-  }).join("");
-  $("changes").querySelectorAll("[data-apply]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); applyChange(list[+b.dataset.apply]); }));
-  $("changes").querySelectorAll(".change").forEach(li => li.addEventListener("click", () => {
-    const c = list[+li.dataset.i];
-    setPreview(preview === c ? null : c);
-  }));
-  const hidden = list.length - shown.length;
-  $("show-all").hidden = !showAll && hidden === 0;
-  $("show-all").textContent = showAll ? "Show fewer" : `Show all ${list.length} changes (${hidden} more)`;
-}
-
-function setPreview(c) {
-  preview = c;
-  $("compare").value = previewKey(c);
-  renderChanges(); renderPackages(); renderWeek(); renderChart(); setHour(hour);
-}
-
-// Packages: the best single changes simulated together
-function renderPackages() {
-  const list = result.packages || [];
-  $("packages-block").hidden = !list.length;
-  if (!list.length) return;
-  const maxGain = Math.max(1, ...list.map(k => k.safe_hours_gained), ...list.map(k => k.sum_of_single_gains));
-  $("packages").innerHTML = list.map((k, i) => {
-    const g = k.safe_hours_gained, lost = k.sum_of_single_gains - g;
-    return `<li class="change${preview === k ? " on" : ""}" data-i="${i}" title="Click to compare in the timeline">
-      <span class="what">${k.changes.map(c => `${esc(c.title)}: ${esc(c.label)}`).join(" + ")}
-        <small>${k.safe_hours} safe h · peak ${k.max_heat_index_c} °C · dose ${Math.round(k.hazard_hours_ch).toLocaleString()} °C·h${costText(k)}</small>
-        <small>On their own these add up to ${signed(k.sum_of_single_gains)} h${lost > 0 ? `: ${lost} h overlap` : lost < 0 ? `: ${-lost} h more together` : ""}</small></span>
-      <span class="gain ${g > 0 ? "up" : g < 0 ? "down" : "muted"}">${signed(g)} h</span>
-      <span class="bar"><i style="width:${(Math.max(0, g) / maxGain * 100).toFixed(1)}%"></i></span>
-      <button type="button" class="btn btn-outline btn-sm" data-pack="${i}">Apply</button>
-    </li>`;
-  }).join("");
-  $("packages").querySelectorAll("[data-pack]").forEach(b => b.addEventListener("click", e => { e.stopPropagation(); applyPackage(list[+b.dataset.pack]); }));
-  $("packages").querySelectorAll(".change").forEach(li => li.addEventListener("click", () => {
-    const k = list[+li.dataset.i];
-    setPreview(preview === k ? null : k);
-  }));
-}
-
-function applyPackage(k) {
-  for (const c of k.changes) state[c.parameter] = c.value;
-  pendingLabel = `Package: ${k.label}`;
-  preview = null;
-  syncForm();
-  simulate();
-}
-
-function renderCompare() {
-  const sel = $("compare");
-  sel.innerHTML = `<option value="">No change</option>` + result.changes.map((c, i) =>
-    `<option value="c${i}">${esc(c.title)}: ${esc(c.label)} (${signed(c.safe_hours_gained)} h)</option>`).join("")
-    + (result.packages || []).map((k, i) =>
-      `<option value="p${i}">${esc(k.title)}: ${esc(k.label)} (${signed(k.safe_hours_gained)} h)</option>`).join("");
-  sel.value = previewKey(preview);
-}
-
-// ----- Week grid (Summary) -------------------------------------------------
-function renderWeek() {
-  const week = $("week");
-  const built = `${HOURS}@${firstDay().toDateString()}`;      // rebuilt when the period changes
-  if (week.dataset.built !== built) {
-    let html = `<span></span>`;
-    for (let h = 0; h < 24; h++) html += `<span class="hr">${pad(h)}</span>`;
-    for (let d = 0; d < Math.ceil(HOURS / 24); d++) {
-      html += `<span class="day">${dayName(d)}</span>`;
-      for (let h = 0; h < 24; h++) html += `<span class="cell" data-h="${d * 24 + h}"></span>`;
+  for (const u of Object.keys(G.units)){
+    const U = G.units[u], front = Object.values(U.rooms).flat().filter(r => r[1] < .5);
+    const fx0 = Math.min(...G.outline[u].filter(p => p[1] === 0).map(p => p[0])), fx1 = Math.max(...G.outline[u].filter(p => p[1] === 0).map(p => p[0]));
+    for (let st = 1; st <= N; st++){
+      const z0 = PL + (st - 1) * FTF, fk = `${u}|${st}`, v = f[fk][0], t = safeT(v), on = opts.pick && S.flat === fk;
+      const ink = t > .55 ? "#fff" : "#1a1206";
+      s += `<g ${opts.pick ? `class="pick" data-flat="${fk}" tabindex="0" role="button" aria-label="${flatName(fk)}, ${v} safe hours"` : ""} style="${opts.pick ? "cursor:pointer" : ""}">`;
+      s += `<rect x="${X(fx0)}" y="${Y(z0 + FTF)}" width="${(fx1 - fx0) * sc}" height="${FTF * sc}" fill="${ramp(t)}" stroke="${on ? "#ef6a4d" : "#0a0e14"}" stroke-width="${on ? 2.4 : 1}"><title>${flatName(fk)}: ${v} h safe</title></rect>`;
+      front.forEach(([x0, , x1]) => { const w = (x1 - x0) * .55, c = (x0 + x1) / 2;
+        s += `<rect x="${X(c - w / 2)}" y="${Y(z0 + .15 + 2.1)}" width="${w * sc}" height="${1.2 * sc}" fill="#0a0e14" opacity=".55"/>`; });
+      // verandah: slab edge and rail across its width
+      U.balconies.filter(b => b[1] < 0).forEach(([x0, , x1]) => {
+        s += `<rect x="${X(x0)}" y="${Y(z0 + .12)}" width="${(x1 - x0) * sc}" height="1.6" fill="#3a4658"/>`;
+        s += `<rect x="${X(x0)}" y="${Y(z0 + 1.05)}" width="${(x1 - x0) * sc}" height="${.93 * sc}" fill="#94a3b8" opacity=".16" stroke="#94a3b8" stroke-opacity=".35" stroke-width=".6"/>`; });
+      if (!opts.small || opts.labels) s += `<text x="${X(fx0) + 4}" y="${Y(z0 + FTF) + 11}" font-family="Inter" font-weight="800" font-size="10.5" fill="${ink}">${v}</text>`;
+      s += `</g>`;
     }
-    week.innerHTML = html;
-    week.dataset.built = built;
-    const pick = e => { if (e.target.dataset.h && (e.type === "click" || e.buttons === 1)) setHour(+e.target.dataset.h); };
-    week.addEventListener("click", pick);
-    week.addEventListener("mouseover", pick);
+    s += `<text x="${X((fx0 + fx1) / 2)}" y="${H + 14}" text-anchor="middle" font-family="JetBrains Mono" font-size="9.5" fill="#8592a8">${u}</text>`;
   }
-  const lim = limit();
-  const series = preview ? preview.heat_index : result.heat_index;
-  week.querySelectorAll(".cell").forEach(cell => {
-    const i = +cell.dataset.h;
-    cell.style.background = cellColour(series[i]);
-    cell.classList.toggle("cut", isCut(i));
-    cell.title = `${hourName(i)} · felt ${series[i]} °C`;
-    // A dot marks hours the compared change turns from danger to safe
-    cell.classList.toggle("flip", !!preview && result.heat_index[i] >= lim && series[i] < lim);
+  s += `<rect x="${X(X0)}" y="${Y(top + .15)}" width="${W}" height="${.15 * sc}" fill="#3a4658"/>`;   // roof slab edge
+  for (let st = 1; st <= N; st++) s += `<text x="${LM - 8}" y="${Y(PL + (st - .5) * FTF) + 3}" text-anchor="end" font-family="JetBrains Mono" font-size="9.5" fill="#8592a8">${st}</text>`;
+  s += `<line x1="${LM - 6}" y1="${H}" x2="${LM + W + 6}" y2="${H}" stroke="#64748b"/>`;
+  return `<svg viewBox="0 0 ${LM + W + 10} ${H + BM}" role="img" aria-label="Front elevation, 24 flats coloured by safe hours" style="width:100%;height:auto;display:block">${s}</svg>`;
+}
+
+// ---------------- charts ----------------
+// Line charts through the shared kit (viz.js): same look, legend rules and hover as the main tool.
+// series [{v, c, label, short, dash (context series), w (> 2: emphasised, < 1.5: dimmed)}]
+// o: w, h, lo, hi, dp, unit, digits, bands [[from, to)], limit, limitLabel, playhead, phId, noDates, xLabel
+let TL = null;                         // the timeline chart's x scale (tick() moves its playhead)
+function lines(series, o = {}){
+  const n = series[0].v.length, days = Math.ceil(n / 24);
+  const dated = S.week === "heatwave" && !o.noDates;
+  const m = Viz.lineMarkup({
+    w: o.w || 1000, h: o.h || 150, lo: o.lo, hi: o.hi, yDigits: o.dp, fit: !o.phId, unit: o.unit ?? "", digits: o.digits ?? 1,
+    series: series.map((x, i) => ({ label: x.label || `series ${i + 1}`, short: x.short, values: x.v, color: x.c, context: !!x.dash, dim: x.w !== undefined && x.w < 1.5 })),
+    refs: o.limit ? [{ value: o.limit, label: o.limitLabel, inPlot: true }] : [],
+    bands: (o.bands || []).map(([p, q]) => [p, q - 1]),
+    xTicks: o.xTicks || (n >= 48 ? Array.from({ length: days }, (_, d) => ({ at: d * 24 + 12, center: true, label: dated ? `${d + 1} May` : `day ${d + 1}` })) : []),
+    xGrid: Array.from({ length: Math.max(0, days - 1) }, (_, d) => (d + 1) * 24),
+    xLabel: o.xLabel || (i => n === 168 ? clock(i) : `hour ${i}`), legend: false, endLabels: false, cursor: o.playhead,
   });
+  const g = o.phId ? m.g.replace('class="v-play"', `class="v-play" id="${o.phId}"`) : m.g;
+  return { svg: g, attrs: m.attrs, X: m.X, W: m.W, H: m.H, L: m.L, R: m.R };
+}
+// [colour, label, context?] -> the kit's legend
+function legendHtml(items){ return Viz.legend(items.map(([c, t, dash]) => ({ label: t, color: c, kind: c === "var(--viz-band)" ? "band" : c === "var(--viz-critical)" ? "ref" : "line" }))); }
+function bars24(k){
+  const f = flats(k), ks = Object.keys(f).sort((a, b) => f[a][0] - f[b][0]);
+  const m = Viz.barsMarkup({ w: 480, h: 150, hi: 168, unit: "h", valueName: "safe hours", aria: "Safe hours per flat",
+    caption: "24 flats, fewest safe hours to most",
+    items: ks.map(x => ({ label: flatName(x), value: f[x][0], color: ramp(safeT(f[x][0])), ring: x === S.flat })) });
+  return m.svg;
+}
+function gauge(v, max, limit){
+  const a0 = Math.PI * .8, a1 = Math.PI * 2.2, cx = 100, cy = 92, r = 74, A = t => a0 + (a1 - a0) * t;
+  const arc = (t0, t1, c, w) => { const p = t => [cx + r * Math.cos(A(t)), cy + r * Math.sin(A(t))]; const [x0, y0] = p(t0), [x1, y1] = p(t1); return `<path d="M${x0},${y0} A${r},${r} 0 ${(t1 - t0) * (a1 - a0) > Math.PI ? 1 : 0} 1 ${x1},${y1}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`; };
+  const t = Math.min(v / max, 1), lt = limit / max;
+  const [lx, ly] = [cx + (r + 12) * Math.cos(A(lt)), cy + (r + 12) * Math.sin(A(lt))];
+  return `<svg class="gauge" viewBox="0 0 200 170" role="img" aria-label="Transformer hot spot">${arc(0, 1, "#1e2734", 12)}${arc(0, t, t > .9 * lt ? "#fc4e2a" : "#feb24c", 12)}<line x1="${cx + (r - 10) * Math.cos(A(lt))}" y1="${cy + (r - 10) * Math.sin(A(lt))}" x2="${lx}" y2="${ly}" stroke="#f87171" stroke-width="2"/><text x="${cx}" y="${cy + 8}" text-anchor="middle" font-family="Inter" font-weight="800" font-size="34" fill="#e8edf4">${v}</text><text x="${cx}" y="${cy + 28}" text-anchor="middle" font-family="JetBrains Mono" font-size="11" fill="#94a3b8">°C hot spot · fails at ${limit}</text></svg>`;
 }
 
-// ----- Timeline dock: heat strip + chart -----------------------------------
-const CHART = { L: 38, R: 64 };      // plot margins in px; the strip uses the same (style.css .strip)
-
-function renderStrip() {
-  const strip = $("strip");
-  const series = preview ? preview.heat_index : result.heat_index;
-  strip.innerHTML = series.map((v, h) =>
-    `<i class="${isCut(h) ? "cut" : ""}${h % 24 === 0 && h ? " day" : ""}" style="background:${cellColour(v)}"></i>`).join("");
+// ---------------- design edits: the changes OASIS ranks (/api/options choices) ----------------
+let DESIGN = {};
+const DESIGN_KEYS = ["wall", "roof", "roof_solar_absorptance", "shading_depth_m", "night_vent"];
+function buildDesign(opt){
+  DESIGN = {};
+  for (const c of opt.choices.filter(c => DESIGN_KEYS.includes(c.key))){
+    const values = c.options.map(o => o.value), base = values.findIndex(v => v === opt.baseline[c.key]);
+    DESIGN[c.key] = { title: c.title, key: c.key, values, labels: c.options.map(o => o.label), base: Math.max(0, base) };
+  }
+}
+const designPick = n => S.design[n] ?? DESIGN[n].base;
+const designChanged = n => designPick(n) !== DESIGN[n].base;
+const designNote = () => Object.keys(DESIGN).filter(designChanged).map(n => `${DESIGN[n].title.toLowerCase()}: ${DESIGN[n].labels[designPick(n)]}`).join(", ");
+// a design change that has not been run for this flat yet
+const designDirty = () => Object.keys(DESIGN).some(designChanged) && !hourly();
+// ---------------- header ----------------
+function renderHeader(){
+  const st = S.running ? `<span class="pill run">Simulating ${flatName(S.flat)}…</span>` : S.draft || designDirty() ? `<span class="pill stale">${designDirty() ? "Design changed" : "Settings changed"}</span>` : (hourly() ? `<span class="pill ok">● ${flatName(S.flat)} run room by room</span>` : `<span class="pill ok">● Block results</span>`);
+  $("hdr").innerHTML = `<span class="logo">OASIS<small>2.0</small></span>
+    <button class="proj" data-act="proj" aria-expanded="${S.projMenu}">Sengulam Colony block ▾</button>
+    ${S.projMenu ? `<div class="projmenu" role="menu"><div class="sec" style="padding:4px 10px 6px">Projects</div>
+      <button role="menuitem" data-act="proj"><b>Sengulam Colony block</b><small>Kannagi Nagar · G+3, 24 flats · open</small></button>
+      <button role="menuitem" data-act="newproj"><b>+ New project</b><small>Pick a place on the map, then load a block</small></button></div>` : ""}
+    <nav class="views" role="tablist">${[["map", "Map"], ["climate", "Climate"], ["model", "Model"], ["results", "Results"], ["compare", "Compare"], ["validation", "Validation"]].map(([v, l]) => `<button role="tab" class="${S.view === v ? "on" : ""}" data-view="${v}">${l}</button>`).join("")}</nav>
+    <span class="spacer"></span><span class="case-chip">${esc(caseName(key()))}</span>${st}
+    <button class="btn primary" data-act="simulate" ${S.running ? "disabled" : ""} title="Runs ${flatName(S.flat)} room by room in EnergyPlus, then JOS-3">▶ Simulate ${S.flat.split("|")[0]}·${S.flat.split("|")[1]}</button>`;
 }
 
-function bindStrip() {
-  const strip = $("strip");
-  const at = e => {
-    const r = strip.getBoundingClientRect();
-    setHour(Math.max(0, Math.min(HOURS - 1, Math.floor((e.clientX - r.left) / r.width * HOURS))));
+// ---------------- model view ----------------
+function renderTree(){
+  const f = flats(key());
+  let s = `<div class="sec">Model</div>
+    <button class="node" data-view="map"><span class="car">▸</span>Site · Kannagi Nagar area</button><button class="node" data-view="climate"><span class="car">▸</span>Climate · Chennai</button>
+    <button class="node"><span class="car">▾</span>Sengulam Colony block <span class="v">G+3</span></button>`;
+  [4, 3, 2, 1].forEach(st => {
+    s += `<button class="node l1" data-open="${st}"><span class="car">${S.open[st] ? "▾" : "▸"}</span>${st === 4 ? "Storey 4 · top" : st === 1 ? "Storey 1 · ground" : "Storey " + st}</button>`;
+    if (S.open[st]) UNITS.forEach(u => { const k = `${u}|${st}`, v = f[k][0];
+      s += `<button class="node l2 ${S.flat === k ? "on" : ""}" data-flat="${k}"><span class="sw" style="background:${ramp(safeT(v))}"></span>${u}<span class="v">${v} h</span></button>`; });
+  });
+  s += `<button class="node l1" data-dock="people"><span class="car">▸</span>Households · 24</button>
+    <button class="node l1" data-dock="grid"><span class="car">▸</span>Colony transformer</button>
+    <div class="sec" style="margin-top:8px">Runs</div>`;
+  SAVED.forEach(k => s += `<button class="node ${key() === k && !S.draft ? "on" : ""}" data-load="${k}"><span class="sw" style="background:${ramp(safeT(stats(k).mean))}"></span>${esc(caseName(k))}<span class="v">${stats(k).mean.toFixed(0)}</span></button>`);
+  $("tree").innerHTML = s;
+}
+function renderViewport(){
+  const m = S.vmode, field = m === "unit" && S.colourBy === "field", byHour = S.colourBy !== "safe", [u, st] = S.flat.split("|");
+  const hint = m === "unit" ? "the flat's rooms · click a room" : m === "plan" ? "storeys above hidden · click a flat" : m === "section" ? `cut through ${u}'s living room · front ←→ rear` : "drag to orbit · click a flat";
+  $("vpover").innerHTML = `
+    <div class="vp-tools"><div class="seg" role="group" aria-label="View">
+      <button class="${m === "3d" ? "on" : ""}" data-vmode="3d">3D</button><button class="${m === "plan" ? "on" : ""}" data-vmode="plan">Plan · storey ${st}</button><button class="${m === "section" ? "on" : ""}" data-vmode="section">Section · ${u}</button><button class="${m === "unit" ? "on" : ""}" data-vmode="unit">Unit · ${u}·${st}</button></div>
+      <div class="seg" role="group" aria-label="Colour by"><button class="${!byHour ? "on" : ""}" data-colour="safe">Safe hours</button><button class="${S.colourBy === "hour" || (S.colourBy === "field" && m !== "unit") ? "on" : ""}" data-colour="hour">Felt heat at this hour</button>${m === "unit" ? `<button class="${field ? "on" : ""}" data-colour="field" title="Value at every 0.2 m of the plan, as in the deck">Field map</button>` : ""}</div>
+      ${field ? `<div class="seg" role="group" aria-label="Field shown">${FIELD_KINDS.map(([k, l]) => `<button class="${k === (S.fieldKind || "felt") ? "on" : ""}" data-field="${k}">${l}</button>`).join("")}</div>` : ""}</div>
+    <div class="vp-tools r"><button class="ib" data-act="resetcam" aria-label="Reset view" title="Reset view">⟲</button><button class="ib" data-act="fullscreen" aria-label="Full screen" title="Full screen">⤢</button></div>
+    ${m === "section" ? `<div class="vp-sec"><span>Front · verandah</span><span>Rear · balcony</span></div>` : ""}
+    <div class="vp-legend"${field ? " hidden" : ""}><span>${byHour ? "27 °C" : "168 h safe"}</span><span class="ramp"></span><span>${byHour ? "52 °C felt" : "60 h safe"}</span><span>· ${byHour && !hourly() ? "hourly after ▶ Simulate" : hint}</span></div>
+    ${m === "unit" ? `<div class="vp-unit${field ? " field" : ""}" id="vpunit">${field ? unitFieldHtml() : unitPlanSvg()}</div>` : ""}
+    <div class="vp-clock" id="vpclock">${clock(S.hour)}</div>
+    ${S.draft || S.running || designDirty() ? `<div class="stale-veil"><div>${S.running ? `<b>Simulating ${flatName(S.flat)}</b><p class="note" style="margin:6px 0 0">EnergyPlus room by room with the calibrated airflow model, then JOS-3 for the household. About 30 s.</p>` : `<b>${designDirty() ? "Design changed" : esc(caseName(S.draft))}</b><p class="note" style="margin:6px 0 10px">${designDirty() ? esc(designNote()) + ". " : "Settings changed. "}${designDirty() ? "The block shows the design as drawn. " : ""}Run this flat to see it.</p><button class="btn primary" data-act="simulate">▶ Simulate</button>`}</div></div>` : ""}`;
+  if ($("vpc")) $("vpc").style.visibility = m === "unit" ? "hidden" : "visible";
+  if (VIEW){ VIEW.setMode(m === "unit" ? "3d" : m, +st, S.flat); VIEW.paint(flatColour(key(), byHour), S.flat); }
+  if (field) loadUnitField();
+}
+function flatColour(k, byHour){
+  return fk => {
+    const r = hourly(k, fk);
+    if (byHour) return r ? Object.fromEntries(Object.entries(r.rooms).map(([n, x]) => [n, ramp(hiT(x.hi[S.hour]))])) : "#2a3445";
+    if (r) return Object.fromEntries(Object.entries(r.rooms).map(([n, x]) => [n, ramp(safeT(x.safe))]));
+    return ramp(safeT(flats(k)[fk][0]));
   };
-  strip.addEventListener("pointerdown", e => { strip.setPointerCapture(e.pointerId); at(e); });
-  strip.addEventListener("pointermove", e => { if (e.buttons === 1) at(e); });
-  strip.addEventListener("keydown", e => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, PageUp: -24, PageDown: 24 }[e.key];
-    if (step) { e.preventDefault(); setHour((hour + step + HOURS) % HOURS); }
-  });
 }
 
-// Power-cut hours as runs [from, to] (the chart's bands), and the day ticks of the period
-function cutBands() {
-  const b = [];
-  for (let h = 0; h < HOURS; h++) if (isCut(h)) { const last = b[b.length - 1]; if (last && last[1] === h - 1) last[1] = h; else b.push([h, h]); }
-  return b;
+function timelineHtml(){
+  const r = hourly();
+  if (!r) return runPrompt();
+  const bands = []; r.cut.forEach((c, i) => { if (c && !r.cut[i - 1]) bands.push([i, i + 1]); });
+  const c = lines([{ v: r.out, c: "var(--viz-context)", dash: true, label: "Outdoor air" }, { v: r.hi, c: Viz.slot(2), label: "Felt heat indoors" }], { lo: 24, hi: 56, h: 150, w: 1500, unit: "°C", noDates: S.week === "normal", limit: 41, limitLabel: "41 °C safe limit", bands, playhead: S.hour, phId: "ph" });
+  TL = c;
+  let ticks = ""; r.danger.forEach((d, i) => { if (d) ticks += `<rect x="${c.X(i) - 1.6}" y="0" width="3.2" height="10" rx="1" fill="var(--viz-critical)"/>`; });
+  let fans = ""; r.cut.forEach((x, i) => fans += `<rect x="${c.X(i) - 2.9}" y="0" width="5.6" height="8" fill="${x ? "var(--viz-critical)" : "var(--viz-grid)"}"/>`);
+  return `<div class="transport">
+      <button class="ib" data-step="-24" aria-label="Back one day">⏮</button><button class="ib" data-act="play" aria-label="${S.playing ? "Pause" : "Play"}">${S.playing ? "❚❚" : "▶"}</button><button class="ib" data-step="24" aria-label="Forward one day">⏭</button>
+      <span class="readout" id="tlread">${clock(S.hour)} <span>·</span> indoor ${r.hi[S.hour]} °C <span>·</span> outdoor air ${r.out[S.hour]} °C <span>·</span> fans ${r.cut[S.hour] ? "off" : "on"}</span>
+      <span class="spacer"></span>${legendHtml([[Viz.slot(2), `Felt heat indoors, room in use, ${flatName(S.flat)}`], ["var(--viz-context)", "Outdoor air"], ["var(--viz-critical)", "41 °C safe limit"], ["var(--viz-band)", "Power cut (fans off)"]])}</div>
+    <div class="tlwrap"><svg class="tl" id="tl" ${c.attrs} viewBox="0 0 ${c.W} ${c.H + 34}" role="img" aria-label="Week timeline">${c.svg}
+      <g transform="translate(0,${c.H + 4})"><text x="${c.L - 6}" y="9" text-anchor="end">unsafe</text>${ticks}</g>
+      <g transform="translate(0,${c.H + 20})"><text x="${c.L - 6}" y="8" text-anchor="end">fans</text>${fans}</g></svg></div>`;
 }
-function dayAxis(plotW) {
-  const nDays = Math.ceil(HOURS / 24), dayW = plotW / nDays, every = Math.max(1, Math.ceil(60 / dayW));
-  const ticks = [], grid = [];
-  for (let d = 0; d < nDays; d++) {
-    if (d && (dayW >= 6 || d % every === 0)) grid.push(d * 24);
-    if (d % every === 0) ticks.push({ at: d * 24, label: dayW > 60 || every > 1 ? dayName(d) : dayNum(d) });
+function dockBody(){
+  const k = key(), st = stats(k), ck = D.checks;
+  if (S.dock === "timeline") return timelineHtml();
+  if (S.dock === "rooms") return roomsDock();
+  if (S.dock === "results") return `<div class="grid"><div class="s7">${bars24(k)}</div><div class="s5"><table><tr><th>Run</th><th>Block mean</th><th>Range</th></tr>${SAVED.map(x => { const s = stats(x); return `<tr class="${x === k ? "on" : ""}"><td>${esc(caseName(x))}</td><td class="n">${s.mean.toFixed(1)} h</td><td class="n">${s.min}–${s.max}</td></tr>`; }).join("")}</table></div></div>`;
+  if (S.dock === "people"){
+    const r = hourly();
+    if (!r) return runPrompt("JOS-3 runs with each flat: a household of four, each body hour by hour.");
+    const ppl = r.people.filter(p => p.modelled), cols = ppl.map((p, i) => Viz.slot(i + 1));
+    const c = lines(ppl.map((p, i) => ({ v: p.t_core, c: cols[i], label: p.name })), { lo: 36.6, hi: 38.3, dp: 1, digits: 2, unit: "°C", h: 120, limit: 38, limitLabel: "38.0 °C core limit", playhead: S.hour });
+    return `<div class="grid"><div class="s7">${legendHtml(ppl.map((p, i) => [cols[i], p.name]))}<div class="tlwrap"><svg class="tl" ${c.attrs} viewBox="0 0 ${c.W} ${c.H}" role="img" aria-label="Core temperature">${c.svg}</svg></div></div>
+      <div class="s5"><table><tr><th>Person</th><th>Unsafe h</th><th>Peak core</th><th>Sweat</th></tr>${r.people.map(p => p.modelled ? `<tr><td>${esc(p.name)} · ${p.age}</td><td class="n">${p.summary.danger_hours}</td><td class="n">${p.summary.max_core_temp_c} °C</td><td class="n">${p.summary.total_sweat_liters ?? "–"}${p.summary.total_sweat_liters != null ? " L" : ""}</td></tr>` : `<tr><td>${esc(p.name)} · ${p.age}</td><td colspan="3" class="note">Not modelled: JOS-3 is an adult model</td></tr>`).join("")}</table>
+      <p class="note">Unsafe when the core reaches 38.0 °C (ISO 7933). Hours at home only.</p></div></div>`;
   }
-  return { ticks, grid };
-}
-
-// The week's felt heat (viz.js): indoors, with the previewed change, outdoor air; the safe limit,
-// the power-cut hours; drag to pick the hour, hover for the values.
-function renderChart() {
-  if (!result || !$("chart").clientWidth) return;
-  const { L, R } = CHART, ax = dayAxis($("chart").clientWidth - L - R);
-  const series = [{ label: "Felt heat indoors", short: "indoors", values: result.heat_index, color: Viz.slot(2) }];
-  if (preview) series.push({ label: `With ${preview.label.toLowerCase()}`, short: "with change", values: preview.heat_index, color: Viz.slot(1) });
-  series.push({ label: "Outdoor air", short: "outdoor", values: result.outdoor_temp, color: "var(--viz-context)", context: true });
-  Viz.line($("chart"), {
-    series, h: 150, L, R, unit: "°C", digits: 1,
-    refs: [{ value: limit(), label: `${limit()} °C safe limit` }],
-    bands: cutBands(), extraLegend: cutBands().length ? [{ label: "power cut (fans off)", kind: "band" }] : [],
-    xTicks: ax.ticks, xGrid: ax.grid, xLabel: h => hourName(h) + (isCut(h) ? " · power cut" : ""),
-    onScrub: setHour, cursor: hour, aria: `Felt heat through the period against the ${limit()} °C limit`,
-  });
-}
-
-// One current hour everywhere: readout, strip, week grid, chart cursors, people, 3D
-function setHour(h) {
-  hour = h;
-  if (!result) return;
-  const lim = limit(), v = result.heat_index[h];
-  let txt = `<b>${hourName(h)}</b>${isCut(h) ? `<span class="chip">POWER CUT</span>` : " · "}felt <span class="${v >= lim ? "hot-v" : ""}">${v} °C</span>`
-    + ` · air ${result.indoor_temp[h]} °C · RH ${result.humidity[h]} % · outdoor ${result.outdoor_temp[h]} °C`;
-  if (preview) txt += ` · with change <span class="${preview.heat_index[h] >= lim ? "hot-v" : ""}">${preview.heat_index[h]} °C</span>`;
-  $("readout").innerHTML = txt;
-  $("strip").setAttribute("aria-valuenow", h);
-  $("strip").setAttribute("aria-valuetext", hourName(h));
-
-  $("strip").querySelector("i.on")?.classList.remove("on");
-  $("strip").children[h]?.classList.add("on");
-  document.querySelectorAll(".week .cell.on").forEach(c => c.classList.remove("on"));
-  document.querySelector(`.week .cell[data-h="${h}"]`)?.classList.add("on");
-  $("chart")._viz?.setCursor(h);
-  $("agent-chart")._viz?.setCursor(h);
-  if (tab === "people") renderAgentCards(h);
-  window.OASIS3D?.setHour(h);
-  if (typeof renderDiagrams === "function") renderDiagrams();
-}
-
-function togglePlay() {
-  if (playTimer) { clearInterval(playTimer); playTimer = null; $("play").innerHTML = PLAY_ICON; $("play").setAttribute("aria-label", "Play"); return; }
-  $("play").innerHTML = PAUSE_ICON; $("play").setAttribute("aria-label", "Pause");
-  playTimer = setInterval(() => setHour((hour + 1) % HOURS), 450);
-}
-
-// ----- People (JOS-3) ------------------------------------------------------
-const BODY = () => OPT.body_model || { core_caution_c: 37.5, core_limit_c: 38.0, core_critical_c: 38.5, v_under_fan: 0.8, v_still: 0.1, min_age: 18 };
-
-function activeAgent() {
-  const a = result.agents || [];
-  if (!a[activeIdx]?.modelled) activeIdx = Math.max(0, a.findIndex(x => x.modelled));
-  return a[activeIdx]?.modelled ? a[activeIdx] : null;
-}
-function selectAgent(i, fromViewer) {
-  activeIdx = i;
-  renderAgentCards(hour); renderAgentChart(); setHour(hour);
-  if (!fromViewer) window.OASIS3D?.focus(result.agents[i]?.id ?? null);
-}
-
-function renderCheck() {
-  const c = result.check;
-  if (!c) { $("check").textContent = "No adults in the household, so the body check did not run."; return; }
-  $("check").innerHTML = `Everyone modelled stays below ${c.core_limit_c.toFixed(1)} °C core in <b>${c.household_safe_hours}</b> of ${HOURS} h.
-    The body model agrees with the heat index in ${c.hours_agree} h; in ${c.hi_safe_but_body_over_limit} h the heat index says safe while someone
-    is over the limit (most affected: ${esc(c.most_affected)}).`;
-}
-
-function renderAgentCards(h) {
-  const wrap = $("agent-cards");
-  if (!result.agents) { wrap.innerHTML = ""; return; }
-  activeAgent();
-  wrap.innerHTML = result.agents.map((ag, idx) => {
-    const meta = `${ag.age} y · ${esc(ag.sex)} · ${ag.height_cm} cm · ${ag.weight_kg} kg`;
-    if (!ag.modelled) {
-      return `<div class="agent-card off"><div class="ac-title">${esc(ag.name)}</div><div class="ac-meta">${meta}</div>
-        <p class="ac-quote" style="font-style:normal;margin-top:6px">${esc(ag.note)}</p></div>`;
-    }
-    const st = ag.hourly.status[h] || "safe", tc = ag.hourly.t_core[h];
-    return `<div class="agent-card${idx === activeIdx ? " active" : ""}" data-idx="${idx}" tabindex="0">
-      <div class="ac-head">
-        <div><div class="ac-title"><span style="color:${AGENT_COLORS[idx % AGENT_COLORS.length]}">●</span> ${esc(ag.name)}</div><div class="ac-meta">${meta}</div></div>
-        <span class="ac-status ${st}">${esc(st)}</span>
-      </div>
-      <div class="ac-vitals">
-        <div class="ac-vital"><span>Core</span><b class="${tc >= BODY().core_limit_c ? "hot-v" : ""}">${tc.toFixed(2)} °C</b></div>
-        <div class="ac-vital"><span>Skin</span><b>${ag.hourly.t_skin[h].toFixed(1)} °C</b></div>
-        <div class="ac-vital"><span>Skin wet</span><b>${ag.hourly.wettedness_pct[h]} %</b></div>
-        <div class="ac-vital"><span>Sweat</span><b>${ag.hourly.sweat_gh[h]} g/h</b></div>
-      </div>
-      <p class="ac-quote">“${esc(ag.hourly.feedback[h])}”</p>
-      <div class="ac-foot"><span>${esc(ag.hourly.activity[h])}</span>
-        <span><b>${ag.summary.safe_hours}</b> of ${ag.summary.hours_at_home} h at home below ${BODY().core_limit_c.toFixed(1)} °C · max ${ag.summary.max_core_temp_c} °C</span></div>
-    </div>`;
-  }).join("");
-  wrap.querySelectorAll(".agent-card[data-idx]").forEach(card => {
-    card.addEventListener("click", () => selectAgent(+card.dataset.idx));
-    card.addEventListener("keydown", e => { if (e.key === "Enter") selectAgent(+card.dataset.idx); });
-  });
-}
-
-function renderAgentChart() {
-  const wrap = $("agent-chart");
-  if (!wrap.clientWidth) return;
-  if (!result.agents?.some(a => a.modelled)) { wrap.innerHTML = ""; return; }
-  const ax = dayAxis(wrap.clientWidth - 46), lim = BODY().core_limit_c;
-  const series = result.agents.map((ag, idx) => ag.modelled ? {
-    label: ag.name, short: ag.name.split(" ")[0], values: ag.hourly.t_core,
-    color: AGENT_COLORS[idx % AGENT_COLORS.length], dim: activeIdx !== null && activeIdx !== undefined && idx !== activeIdx,
-  } : null).filter(Boolean);
-  Viz.line(wrap, {
-    series, h: 190, lo: 36.4, hi: Math.max(39.0, lim + 0.2), unit: "°C", digits: 2, yDigits: 1,
-    refs: [{ value: lim, label: `${lim} °C core limit` }], bands: cutBands(),
-    xTicks: ax.ticks, xGrid: ax.grid, xLabel: h => hourName(h) + (isCut(h) ? " · power cut" : ""),
-    onScrub: setHour, cursor: hour, aria: "JOS-3 core temperature for each person",
-  });
-}
-
-// ----- Basis: what the result rests on -------------------------------------
-function renderBasis() {
-  const sc = OPT.scenario, ev = OPT.evidence || {}, cal = OPT.calibration, p = JSON.parse(ranFor), s = result.summary;
-  const w = weatherOf(p.weather), hw = ev.heatwave, city = ev.city;
-  const row = (name, tag, val, src) => `<div class="basis-row"><div class="top"><span>${name}</span><span class="tagline ${tag.toLowerCase()}">${tag}</span></div>
-    <div class="val">${val}</div><div class="src">${src}</div></div>`;
-  const ph = OPT.physics, wall = ph.walls[p.wall], roof = ph.roofs[p.roof];
-  const rows = [
-    row("Outdoor weather", w.source, `${esc(w.label)} air · ${esc(result.scenario.period_label || periodText())}`,
-      esc(w.note) + (hw ? ` Week mean outdoor heat index ${hw.week_stats.mean_heat_index_c} °C (typical-year file: ${hw.typical_year_week.mean_heat_index_c} °C). ${hw.hours_from_station}/${hw.hours_needed} hours from the station; sunlight from ERA5.` : "")),
-    row("Building physics", "Calibrated", cal ? `Internal mass ${cal.adopted.internal_mass_m2} m², appliances ${cal.adopted.appliances_peak_w} W, AirflowNetwork` : "Calibrated defaults",
-      cal ? `Fitted on ${cal.homes} monitored Dhaka homes: hourly error ${cal.adopted_scores.fit_rmse} °C (check period ${cal.adopted_scores.check_rmse} °C). Checked on Delhi homes without refitting.` : ""),
-    ...(s.safe_hours_low === undefined ? [] : [row("Model error", "Measured", `${s.safe_hours_low}–${s.safe_hours_high} safe hours with the room ${sc.temp_error_c} °C warmer or cooler`,
-      `In the 12 monitored homes the model's mean error differs from home to home by ${sc.temp_error_c} °C (one standard deviation). That part does not average out over a week, so every score and every gain is repeated at both ends. The hour-to-hour error and the model's mean warm lean (+0.3 °C) are not in the range.`)]),
-    row("Window use", p.night_vent ? "Observed" : "Chosen", p.night_vent ? "Open day and night" : "Shut 22:00–06:00",
-      p.night_vent ? "What homes without AC do; every calibration home had its windows open."
-        : "Not validated: no monitored home shut its windows at night. Treat this case with care."),
-    row("Ceiling fan", "Standard", `Cooling effect about ${sc.fan_credit_c} °C at ${sc.fan_air_speed_ms} m/s`, "ASHRAE 55-2023 (SET method), worked out every hour from the room's air, radiant temperature and humidity. Off during the power cut."),
-    row("Power cut", "Chosen", p.cut_start_hour === null || p.cut_start_hour === undefined ? "None" : p.cut_length_h >= 24 ? "No power all week" : `${pad(p.cut_start_hour)}:00–${pad((p.cut_start_hour + (p.cut_length_h || 1)) % 24)}:00 every day`, `A scenario, not a forecast: one hour is evening load shedding, the long cases follow the outage studies (Chen 2024, Shi 2025). The cut only takes the fan away. The summary also shows the worst hour of the day for a cut.${outageText() ? " Measured (Prayas ESMI voltage records): " + outageText() : ""}`),
-    row("Heat dose", "Literature", `Felt heat above ${sc.dose.caution_c} °C, summed: ${Math.round(s.hazard_hours_ch).toLocaleString()} °C·h this week`, `Chen et al. 2024: illness likely above ${sc.dose.elderly_ch} °C·h (elderly) and ${sc.dose.young_ch.toLocaleString()} °C·h (young adults), or a peak near ${sc.dose.hi_max_c} °C. From a body model in a 7-day Guangzhou outage; not checked on Indian occupants. Here the fan's cooling effect is already taken off the felt heat.`),
-    row("Safe limit", "Chosen", `Heat index below ${sc.safe_limit_c} °C`, `US NWS “Danger” band. Cross-check with the extended heat index (Lu &amp; Romps 2022): ${s.safe_hours_extended_hi ?? "–"} safe hours, peak ${s.max_extended_hi_c ?? "–"} °C. The NWS value is the more cautious count.`),
-    ...(result.cost_basis && result.cost_basis.length ? [row("Costs", "Estimate", "Extra cost of each change on this home, new build",
-      `Rate × the home's own roof, wall and window areas, minus the choice it replaces. In a plan, walls shared with a neighbour count half. Published: cool roof ₹300/m² (Telangana Cool Roof Policy 2023–28), 50 mm insulation board ₹1,005/m² (CPWD DSR 2023). Walls, overhang, mesh, lime wash and the screed over the insulation are market estimates, not yet checked against the Tamil Nadu PWD rates. Changes stay ranked by safe hours.`)] : []),
-    row("Constructions", "Standard", `Wall U ${wall.u_value} · roof U ${roof.u_value} W/m²K · glass U ${ph.glass_u}`, `Wall ${wall.heat_capacity_kj} and roof ${roof.heat_capacity_kj} kJ/m²K heat capacity. Material values from BIS SP 41.`),
-  ];
-  const cityLine = city ? `Chennai's city-centre station is ${signed(city.season.dawn_0530_d_temp_c)} °C vs the airport at dawn and ${signed(city.season.afternoon_1430_d_temp_c)} °C at 14:30 (Apr–Jun 2016–25), with ${Math.round(city.season.wind_ratio_mean * 100)} % of its wind.` : "";
-  $("basis").innerHTML = `
-    <h3 class="h" style="margin:0 0 8px">Inputs of this run</h3>
-    <div class="basis-table">${rows.join("")}</div>
-    <h3 class="h" style="margin:16px 0 8px">Known limits</h3>
-    <ul class="lims">
-      <li class="ok"><b>City air and wind: measured</b>${cityLine} Switch the outdoor air under Scenario to test it.</li>
-      <li class="ok"><b>Heat index range: cross-checked</b>Every run is also scored with the extended heat index, valid at any temperature and humidity.</li>
-      <li class="part"><b>Daily peak about 2 h early</b>${cal ? `The model's room peaks around ${cal.peak_hour_sim}:00, monitored homes around ${cal.peak_hour_meas}:00.` : ""} The 20:00 hour is right. Roof and internal mass are ruled out as the cause; daytime window use needs sensors.</li>
-      <li><b>Street AC heat</b>Air beside AC outdoor units is not in either station. The +1 °C case is from studies in Paris and Phoenix.</li>
-      <li><b>No Chennai homes yet</b>The calibration homes are in Dhaka. A Chennai field campaign is planned for 2027.</li>
-      <li><b>Children</b>No validated body model for children: they are covered by the heat index only.</li>
-    </ul>`;
-}
-
-// ---------------------------------------------------------------------------
-// Bindings
-// ---------------------------------------------------------------------------
-function bindTimeline() {
-  bindStrip();
-  $("compare").addEventListener("change", e => setPreview(previewFrom(e.target.value)));
-  $("play").addEventListener("click", togglePlay);
-  $("step-back").addEventListener("click", () => setHour((hour + HOURS - 1) % HOURS));
-  $("step-fwd").addEventListener("click", () => setHour((hour + 1) % HOURS));
-  $("show-all").addEventListener("click", () => { showAll = !showAll; renderChanges(); });
-  $("undo").addEventListener("click", undo);
-  // A flat clicked in the 3D block: that flat on that storey becomes the model, and it runs
-  window.addEventListener("oasis3d-pick-flat", async e => {
-    const { unit, storey } = e.detail;
-    if (!block) return;
-    if (typeof setStorey === "function") setStorey(storey, "you");
-    pendingLabel = `${unit}, storey ${storey}`;
-    if (model?.unit?.id === unit) { syncForm(); if (typeof renderFlat === "function") renderFlat(); simulate(); }
-    else await pickUnit(block, unit);
-  });
-  window.addEventListener("oasis3d-focus", e => {
-    const i = (result?.agents || []).findIndex(a => a.id === e.detail);
-    if (i >= 0 && result.agents[i].modelled) selectAgent(i, true);
-  });
-  document.addEventListener("keydown", e => {
-    if (e.target.matches("input, select, textarea") || $("app").hidden || !result) return;
-    if (e.key === " ") { e.preventDefault(); togglePlay(); }
-    if (e.key === "ArrowRight" && !e.target.matches(".tab, .strip")) setHour((hour + 1) % HOURS);
-    if (e.key === "ArrowLeft" && !e.target.matches(".tab, .strip")) setHour((hour + HOURS - 1) % HOURS);
-  });
-  let timer = null;
-  new ResizeObserver(() => {
-    clearTimeout(timer);
-    timer = setTimeout(() => { if (result && !$("app").hidden) { renderChart(); if (tab === "people") renderAgentChart(); setHour(hour); } }, 120);
-  }).observe($("dock"));
-}
-
-function bindTheme() {
-  const root = document.documentElement;
-  try { const saved = localStorage.getItem("oasis-theme"); if (saved) root.dataset.theme = saved; } catch (_) {}
-  const isDark = () => root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-  $("theme").addEventListener("click", () => {
-    root.dataset.theme = isDark() ? "light" : "dark";
-    try { localStorage.setItem("oasis-theme", root.dataset.theme); } catch (_) {}
-  });
-}
-
-// ---------------------------------------------------------------------------
-// Start
-// ---------------------------------------------------------------------------
-async function start() {
-  bindTheme();
-  $("start").addEventListener("click", () => enterApp(false));
-  $("start-rhino").addEventListener("click", () => enterApp(true));
-  $("home").addEventListener("click", showIntro);
-  try {
-    OPT = await api("/api/options");
-  } catch (err) {
-    status("Server not reachable", "bad");
-    $("loading").hidden = true;
-    $("error").textContent = `Could not reach the OASIS server (${err.message}). Start it with: python run_server.py`;
-    $("error").hidden = false;
-    return;
+  if (S.dock === "grid"){
+    const L = D.loop.slice(1), hw = { ac4: D.demand.hw, ac15: D.demand.hw_ac15, ac50: D.demand.hw_ac50 }[S.share];
+    const c = lines([{ v: D.demand.normal, c: "var(--viz-context)", dash: true, label: "Typical week, AC in 4 %" }, { v: hw, c: Viz.slot(2), label: `Heatwave, AC in ${S.share.slice(2)} %` }], { h: 120, lo: 0, noDates: true, unit: "kW", digits: 1 });
+    return `<div class="grid"><div class="s7">${legendHtml([["var(--viz-context)", "Typical week, AC in 4 %"], [Viz.slot(2), `Heatwave, AC in ${S.share.slice(2)} %`]])}<div class="tlwrap"><svg class="tl" ${c.attrs} viewBox="0 0 ${c.W} ${c.H}" role="img" aria-label="Block electricity">${c.svg}</svg></div><span class="note">kW drawn by the 24 flats</span></div>
+      <div class="s5"><table><tr><th>AC in</th><th>Street</th><th>kW/flat</th><th>Load</th><th>Hot spot</th><th>Cut</th></tr>${L.map(x => `<tr class="${Math.round(x.ac_share * 100) == S.share.slice(2) ? "on" : ""}"><td class="n">${Math.round(x.ac_share * 100)} %</td><td class="n">+${x.street_night_c}</td><td class="n">${x.peak_kw_per_flat.toFixed(2)}</td><td class="n">${Math.round(x.max_loading * 100)} %</td><td class="n">${x.max_hot_spot_c}</td><td class="n">${x.outage_hours} h</td></tr>`).join("")}</table>
+      <p class="note">Heatwave week. The transformer fails above a 140 °C hot spot (IEC 60076-7); its rating is assumed until TNPDCL data arrives.</p></div></div>`;
   }
-  const sc = OPT.scenario;
-  $("intro-scenario").textContent = `${sc.city} · ${periodText(sc.period.default)} heatwave · power cut ${pad(sc.cut_start_hour)}:00–${pad(sc.cut_end_hour)}:00`;
-  const cal = OPT.calibration;
-  $("sb-cal").textContent = cal ? `Calibrated on ${cal.homes} monitored homes · error ${cal.adopted_scores.fit_rmse} °C` : "";
-
-  state = { ...OPT.baseline, period: { ...OPT.scenario.period.default } };
-  roster = JSON.parse(JSON.stringify(OPT.default_agents || []));
-  buildForm();
-  bindHousehold();
-  bindRhino();
-  bindTabs();
-  bindTimeline();
-  renderPeople();
-  $("run").addEventListener("click", simulate);
-  syncForm();
-  status("Ready", "ok");
-  openDefaultFlat();          // runs while the intro is showing
+  if (S.dock === "checks"){
+    const row = (l, m, t, src, ok) => `<tr><td>${l}</td><td class="n">${m}</td><td class="n">${t}</td><td>${src}</td><td class="${ok === undefined ? "" : ok ? "ok-t" : "bad-t"}">${ok === undefined ? "–" : ok ? "✓" : "✗"}</td></tr>`;
+    return `<table><tr><th>Check</th><th>Model</th><th>Target</th><th>Source</th><th></th></tr>
+      ${row("Flat without AC, kWh a month", ck.flat_kwh_month_model, ck.flat_kwh_month_reported, "Reported", true)}
+      ${row("AC draw while running", ck.ac.mean_draw_running_kw + " kW", ck.ac.measured_draw_kw + " kW", "Measured", false)}
+      ${row("AC hours a night, typical May", ck.ac_typical_week_hours, "6.2", "Measured (fitted)", true)}
+      ${row("Peak per °C of night minimum, AC 4 %", ck.demand.peak_per_c_tmin_pct + " %", ck.demand.reported_tn_pct_per_c + " %", "Measured, Tamil Nadu", undefined)}
+      ${row("Indoor air, 12 monitored homes (Dhaka), hourly RMSE", (OPTIONS.calibration ? OPTIONS.calibration.check_rmse_c : "–") + " °C", "–", "Measured loggers", undefined)}</table>
+      <p class="note">Model against measured homes, hour by hour: <button class="btn" data-view="validation">Open Validation</button></p>`;
+  }
+}
+function renderDock(){
+  $("dock").innerHTML = `<div class="dtabs" role="tablist">${[["timeline", "Timeline"], ["rooms", "Rooms"], ["people", "People"], ["results", "Block"], ["grid", "Grid"], ["checks", "Checks"]].map(([a, b]) => `<button role="tab" class="${S.dock === a ? "on" : ""}" data-dock="${a}">${b}</button>`).join("")}</div><div class="dbody" id="dbody">${dockBody()}</div>`;
+  const tl = $("tl");
+  if (tl && S.dock === "timeline"){
+    const seek = e => { const b = tl.getBoundingClientRect(), vb = tl.viewBox.baseVal, x = (e.clientX - b.left) / b.width * vb.width;
+      S.hour = Math.max(0, Math.min(167, Math.floor((x - TL.L) / (vb.width - TL.L - TL.R) * 168))); tick(); };
+    tl.onpointerdown = e => { tl.setPointerCapture(e.pointerId); seek(e); tl.onpointermove = seek; };
+    tl.onpointerup = () => tl.onpointermove = null;
+  }
+}
+function renderInspector(){
+  const k = key(), f = flats(k)[S.flat], st = stats(k), [u, s] = S.flat.split("|"), r = hourly();
+  const pos = (D.units.find(x => x.id === u) || {}).position || "";
+  const area = (D.units.find(x => x.id === u) || {}).floor_area_m2;
+  let body = "";
+  if (S.insp === "flat"){
+    body = `<div class="box"><h3>Block run · ${esc(caseName(k))}</h3><div class="big">${f[0]}<small>of 168 h safe</small></div>
+        <div class="row" style="margin-top:8px"><span>Within the model's error</span><b>${f[3]}–${f[4]} h</b></div>
+        <div class="row" style="margin-top:8px"><span>Peak felt heat</span><b>${f[1]} °C</b></div><div class="row"><span>Heat dose</span><b>${f[2].toLocaleString()} °C·h</b></div><div class="row"><span>Block mean · worst flat</span><b>${st.mean.toFixed(0)} h · ${flatName(st.worst)}</b></div></div>
+      ${unitBox(r)}
+      <div class="box"><h3 id="nowh">At ${clock(S.hour)}</h3>${r ? `<div class="now" id="nowbox">${nowBox(r)}</div>` : `<p class="note">Hour by hour after ▶ Simulate.</p>`}</div>
+      <div class="box"><h3>Flat</h3>
+        ${[["Rooms", `${Object.keys(D.geom.units[u].rooms).length} · ${area} m²`], ["Storey", `${s} of 4 · ${STNAME(+s)}`], ["Position", pos], ["Fan", "ceiling, off in a cut"], ["People", "4"]].map(([a, b]) => `<div class="row"><span>${a}</span><b>${b}</b></div>`).join("")}</div>
+      <div class="box"><h3>Design</h3>${Object.entries(DESIGN).map(([n, d]) => {
+        const i = designPick(n), roofless = (n === "roof" || n === "roof_solar_absorptance") && +s !== D.geom.storeys;
+        return `<div class="row"><span>${esc(d.title)}</span><b class="${designChanged(n) ? "chg" : ""}">${roofless ? "flat above · " : ""}${esc(d.labels[i])}<button class="edit" data-edit="${n}" aria-expanded="${S.editing === n}">${S.editing === n ? "done" : "edit"}</button></b></div>${S.editing === n ? `<div class="opts" role="group" aria-label="${esc(d.title)}">${d.labels.map((o, j) => `<button class="${i === j ? "on" : ""}" data-design="${n}:${j}">${esc(o)}</button>`).join("")}</div>` : ""}`; }).join("")}
+        <p class="note" style="margin:6px 0 0">A change is run for this flat with ▶ Simulate. The 24-flat block results are for the design as drawn (python scripts/simulate/run_block.py).</p></div>`;
+  } else {
+    const d = S.draft ? S.draft.split("|") : [S.week, S.cut, S.backup], seg = (name, opts, cur) => `<div class="seg" role="group">${opts.map(([a, b]) => `<button class="${cur === a ? "on" : ""}" data-draft="${name}:${a}">${b}</button>`).join("")}</div>`;
+    body = `<div class="box">
+      <div class="field"><label>Weather</label>${seg("week", [["normal", "Typical May week"], ["heatwave", "Heatwave 2024"]], d[0])}</div>
+      <div class="field"><label>Power cut</label>${seg("cut", [["none", "None"], ["evening", "20–21"], ["overload", "21–24"], ["grid", "When grid fails"]], d[1])}</div>
+      <div class="field"><label>Backup in the flat</label>${seg("backup", [["none", "None"], ["inverter", "Inverter"], ["generator", "Generator"]], d[1] === "none" ? "none" : d[2])}</div>
+      <div class="field"><label>Flats with a bedroom AC (street heat, grid)</label><div class="seg" role="group">${[["ac4", "4 % today"], ["ac15", "15 %"], ["ac50", "50 %"]].map(([a, b]) => `<button class="${S.share === a ? "on" : ""}" data-share="${a}">${b}</button>`).join("")}</div></div>
+      <div class="field"><label>Outdoor air</label><div class="seg" role="group"><button class="${S.air === "airport" ? "on" : ""}" data-air="airport">Airport, measured</button><button class="${S.air === "street" ? "on" : ""}" data-air="street">+ street AC heat</button></div>
+        ${S.air === "street" && D.street[S.share] ? `<p class="note" style="margin:6px 0 0">Urban Weather Generator, AC in ${S.share.slice(2)} % of flats: street air ${D.street[S.share].night_c.toFixed(2)} °C warmer at night, ${D.street[S.share].max_c.toFixed(2)} °C at most. Block results with this air for the heatwave${S.cut === "overload" ? " (not run with the 21–24 cut: airport air shown)" : ""}; a single flat runs with airport air.</p>` : ""}</div>
+      <button class="btn primary" style="width:100%" data-act="simulate" ${S.running ? "disabled" : ""}>▶ Simulate ${S.draft ? esc(caseName(S.draft)) : "again"}</button>
+      <p class="note">▶ Simulate runs the selected flat room by room (EnergyPlus 26.2, calibrated airflow network, about 30 s), then JOS-3 for its household. The 24-flat block comes from python scripts/simulate/run_block.py.</p></div>`;
+  }
+  $("insp").innerHTML = `<div class="ih"><h2>${flatName(S.flat)}</h2><p>Sengulam Colony block · ${pos}</p></div>
+    <div class="itabs" role="tablist"><button role="tab" class="${S.insp === "flat" ? "on" : ""}" data-insp="flat">Flat</button><button role="tab" class="${S.insp === "run" ? "on" : ""}" data-insp="run">Run settings</button></div>${body}`;
+}
+function nowBox(r){
+  const v = r.hi[S.hour], bad = r.danger[S.hour];
+  return `<div><b>${v} °C</b><span>indoor felt, room in use</span></div><div><b>${r.out[S.hour]} °C</b><span>outdoor air</span></div><div><b>${r.cut[S.hour] ? "Off" : "On"}</b><span>fans</span></div><div><b><span class="status ${bad ? "unsafe" : "safe"}">${bad ? "Unsafe" : "Safe"}</span></b><span>this hour</span></div>`;
+}
+function renderModel(){
+  disposeViews();
+  $("main").innerHTML = `<div class="ws"><aside class="tree" id="tree" aria-label="Model tree"></aside><section class="vp" id="vp"><div class="vp-canvas" id="vpc"></div><div class="vp-over" id="vpover"></div></section><section class="dock" id="dock"></section><aside class="insp" id="insp" aria-label="Inspector"></aside></div>`;
+  VIEW = new BlockView($("vpc"), { interactive: true, onPick: fk => { S.flat = fk; S.open[+fk.split("|")[1]] = true; renderTree(); renderViewport(); renderDock(); renderInspector(); } });
+  renderTree(); renderViewport(); renderDock(); renderInspector();
+}
+// cheap per-hour update while playing or scrubbing
+function tick(){
+  const r = hourly();
+  if ($("vpclock")) $("vpclock").textContent = clock(S.hour);
+  if ($("vpunit") && S.colourBy === "hour") $("vpunit").innerHTML = unitPlanSvg();
+  if ($("vpunit") && S.colourBy === "field"){ clearTimeout(FIELD_WAIT); FIELD_WAIT = setTimeout(loadUnitField, S.playing ? 1e9 : 350); }   // drawn once the hour settles
+  if (VIEW) VIEW.paint(flatColour(key(), S.colourBy !== "safe"), S.flat);
+  if (r && $("ph")){
+    const x = TL ? TL.X(S.hour) : 0;
+    $("ph").setAttribute("x1", x); $("ph").setAttribute("x2", x); $("ph").setAttribute("visibility", "visible");
+    if ($("tlread")) $("tlread").innerHTML =`${clock(S.hour)} <span>·</span> indoor ${r.hi[S.hour]} °C <span>·</span> outdoor air ${r.out[S.hour]} °C <span>·</span> fans ${r.cut[S.hour] ? "off" : "on"}`;
+  } else if (S.dock === "people" && $("dbody")) $("dbody").innerHTML = dockBody();
+  if ($("nowbox") && r) $("nowbox").innerHTML = nowBox(r);
+  if ($("nowh")) $("nowh").textContent = "At " + clock(S.hour);
 }
 
-// The tool opens on the study block: Sengulam Colony (TNUHDB, G+3), flat U3 in the middle of the row,
-// on the top storey. Without the block file it falls back to the single test room.
-const DEFAULT_BLOCK = "sengulam_block", DEFAULT_UNIT = "U3";
-async function openDefaultFlat() {
-  try {
-    const data = await api(`/api/rhino/sample?name=${DEFAULT_BLOCK}`, { method: "POST" });
-    if (!data.block) throw new Error("not a block file");
-    showBlockQuiet(data.block);
-    await pickUnit(data.block, DEFAULT_UNIT);
-  } catch (_) { simulate(); }
+// Results, Compare, Climate, Validation, Map and the unit level are in their own files
+// ---------------- render + actions ----------------
+function render(){
+  renderHeader();
+  if (S.view !== "model") disposeViews();
+  ({ map: renderMap, climate: renderClimate, model: renderModel, results: renderResults, compare: renderCompare, validation: renderValidation })[S.view]();
+  requestAnimationFrame(refitAll);          // charts at their panel's real width (views.js)
 }
-function showBlockQuiet(b) {                     // showBlock without the "pick a flat" toast
-  const t = window.toast; window.toast = () => {};
-  try { showBlock(b); } finally { window.toast = t; }
+let toastT;
+function toast(m){ const t = $("toast"); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => t.hidden = true, 2600); }
+let playT = null;
+function setPlaying(on){ S.playing = on; clearInterval(playT); if (on) playT = setInterval(() => { S.hour = (S.hour + 1) % 168; tick(); }, 140); if (S.view === "model" && $("dock")) renderDock(); }
+function applyKey(k){ const [w, c, b] = k.split("|"); S.week = w; S.cut = c; S.backup = b; S.draft = null; }
+// Compare: run the selected flat room by room for every compared case that has no run yet, one at a time
+// (the server runs one EnergyPlus batch at a time anyway and keeps each result in its cache)
+const CMPQ = [], CMPFAIL = {}; let CMPRUN = null;
+const cmpId = (k, flat = S.flat) => runKey(k, flat);
+function cmpState(k){ const id = cmpId(k); return { running: CMPRUN === id, failed: CMPFAIL[id] }; }
+function cmpQueue(){
+  for (const k of S.cmp){
+    const id = cmpId(k);
+    if (hourly(k) || caseParams(k).why || CMPFAIL[id] || CMPRUN === id || CMPQ.some(q => q.id === id)) continue;
+    CMPQ.push({ id, k, flat: S.flat });
+  }
+  cmpPump();
+}
+async function cmpPump(){
+  if (CMPRUN || S.running || !CMPQ.length) return;
+  const q = CMPQ.shift();
+  if (RUNS[q.id] || q.id !== runKey(q.k, q.flat)) return cmpPump();      // done meanwhile, or the design changed
+  CMPRUN = q.id; if (S.view === "compare") render();
+  try { await runFlat(q.k, q.flat); }
+  catch (e){ CMPFAIL[q.id] = e.message; }
+  CMPRUN = null;
+  if (S.view === "compare") render(); else cmpPump();
 }
 
-start();
+async function simulate(){
+  if (S.running) return;
+  if (S.draft) applyKey(S.draft);
+  const part = () => { renderHeader(); if (S.view === "model"){ renderTree(); renderViewport(); renderDock(); renderInspector(); } else render(); };
+  const why = caseParams(key()).why;
+  if (why){ part(); return toast(why); }
+  S.running = true; setPlaying(false); part();
+  try { const r = await runFlat(); toast(`Finished ${flatName(S.flat)}: ${r.summary.safe_hours} of 168 h safe`); }
+  catch (e){ toast(`The run failed: ${e.message}`); }
+  S.running = false; part(); cmpPump();
+}
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-view],[data-flat],[data-open],[data-dock],[data-insp],[data-load],[data-colour],[data-vmode],[data-mapv],[data-edit],[data-design],[data-air],[data-layer],[data-draft],[data-room],[data-rooms],[data-share],[data-pick],[data-cmp],[data-act],[data-step],[data-toast],[data-cmprun],[data-field]");
+  if (!el || el.disabled) return;
+  const d = el.dataset;
+  if (d.view){ S.view = d.view; setPlaying(false); return render(); }
+  if (d.field){ S.fieldKind = d.field; return S.view === "model" ? renderViewport() : render(); }
+  if (d.flat){ S.flat = d.flat; S.open[+d.flat.split("|")[1]] = true; if (S.view !== "model"){ S.view = "model"; return render(); } renderTree(); renderViewport(); renderDock(); renderInspector(); return; }
+  if (d.open){ S.open[d.open] = !S.open[d.open]; return renderTree(); }
+  if (d.dock){ S.dock = d.dock; if (S.view !== "model"){ S.view = "model"; return render(); } return renderDock(); }
+  if (d.insp){ S.insp = d.insp; return renderInspector(); }
+  if (d.load){ applyKey(d.load); if (S.view === "model"){ renderHeader(); renderTree(); renderViewport(); renderDock(); renderInspector(); return; } return render(); }
+  if (d.colour){ S.colourBy = d.colour; return renderViewport(); }
+  if (d.vmode){ S.vmode = d.vmode; return renderViewport(); }
+  if (d.mapv){ S.mapView = d.mapv; return render(); }
+  if (d.act === "resetcam"){ if (VIEW){ if (S.vmode !== "3d"){ S.vmode = "3d"; renderViewport(); } VIEW.home(); } return; }
+  if (d.act === "fullscreen"){ const vp = $("vp"); if (document.fullscreenElement) document.exitFullscreen(); else if (vp && vp.requestFullscreen) vp.requestFullscreen(); return; }
+  if (d.act === "proj"){ S.projMenu = !S.projMenu; return renderHeader(); }
+  if (d.act === "newproj"){ S.projMenu = false; S.view = "map"; render(); return toast("New project: search a place or click the map, then load a block"); }
+  if (d.layer){ S.layer = d.layer; if (S.mapView === "top" && d.layer !== "exposure") S.mapView = "3d"; return render(); }
+  if (d.edit){ S.editing = S.editing === d.edit ? null : d.edit; return renderInspector(); }
+  if (d.design){ const [n, j] = d.design.split(":"); S.design[n] = +j; renderHeader(); renderViewport(); renderDock(); return renderInspector(); }
+  if (d.room){ S.unitRoom = S.unitRoom === d.room ? null : d.room; if (S.view === "model"){ renderViewport(); renderDock(); return; } return render(); }
+  if (d.rooms){ S.rooms = d.rooms; return S.view === "model" ? renderDock() : render(); }
+  if (d.air){ S.air = d.air; if (S.view === "model"){ renderHeader(); renderTree(); renderViewport(); renderDock(); return renderInspector(); } return render(); }
+  if (d.share){ S.share = d.share; if (S.view === "model"){ renderInspector(); renderDock(); return; } return render(); }
+  if (d.draft){ const [n, v] = d.draft.split(":"); const cur = (S.draft || key()).split("|"); const i = { week: 0, cut: 1, backup: 2 }[n]; cur[i] = v; if (cur[1] === "none") cur[2] = "none"; else if (n === "cut" && cur[2] === "none") cur[2] = "none";
+    const k2 = cur.join("|"); S.draft = k2 === key() ? null : k2; S.insp = "run"; renderHeader(); renderTree(); renderViewport(); renderInspector(); return; }
+  if (d.pick){ const [n, v] = d.pick.split(":"); if (n === "share") S.share = v; else { S[n] = v; if (S.cut === "none") S.backup = "none"; } return render(); }
+  if (d.cmp){ const i = S.cmp.indexOf(d.cmp); if (i >= 0){ if (S.cmp.length > 1) S.cmp.splice(i, 1); } else { if (S.cmp.length >= 3) S.cmp.shift(); S.cmp.push(d.cmp); } return render(); }
+  if (d.step){ S.hour = (S.hour + +d.step + 168) % 168; return tick(); }
+  if (d.act === "play") return setPlaying(!S.playing);
+  if (d.act === "simulate") return simulate();
+  if (d.toast) return toast(d.toast);
+  if (d.cmprun){ delete CMPFAIL[cmpId(d.cmprun)]; return render(); }
+});
+document.addEventListener("keydown", e => {
+  if ((e.key === "Enter" || e.key === " ") && e.target.matches("g[role=button]")){ e.preventDefault(); e.target.dispatchEvent(new MouseEvent("click", { bubbles: true })); }
+  if (S.view === "model" && !e.target.matches("input,select,textarea") && (e.key === "ArrowRight" || e.key === "ArrowLeft") && !e.target.closest(".views,[role=tablist]")){ S.hour = (S.hour + (e.key === "ArrowRight" ? 1 : -1) + 168) % 168; tick(); }
+});
+boot();

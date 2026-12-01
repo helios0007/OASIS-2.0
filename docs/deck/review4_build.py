@@ -59,6 +59,14 @@ _h = pd.read_csv(ROOT / "outputs/scenarios/hourly.csv")
 _h = _h[(_h["weather"] == "airport (measured)") & (_h["design"] == "top floor") & (_h["power_cut"] == "heatwave + power cut 20-21 h")]
 HOURLY_SAFE = (~_h["danger"].astype(bool)).tolist()          # the baseline run, 168 hours
 
+# Measured outdoor felt heat, 1-7 May 2024 (Meenambakkam station hours, the tool's heat index):
+# docs/deck/outdoor_heat.py writes it. Row i = hour i to i+1.
+_o = J(ROOT / "docs/deck/outdoor_heat.json")
+SAFE_LIMIT_C, OUT_HI = _o["safe_limit_c"], _o["heat_index_c"]
+OUT_SAFE = [h < SAFE_LIMIT_C for h in OUT_HI]                 # 168 measured hours
+OUT_CUT = [OUT_HI[d * 24 + 20] for d in range(7)]             # 20:00-21:00, the power-cut hour
+assert len(OUT_SAFE) == 168
+
 prs = Presentation(str(TEMPLATE))
 TPL = list(prs.slides)                        # template slides, 0-based
 BLANK = prs.slide_layouts[6]
@@ -390,19 +398,46 @@ s = add(new_slide()); board(s, "3 . Heat deaths")
 big_number(s, "546,000", "people die from heat every year, worldwide", "heart")
 under(s, "Many of these deaths happen at home, at night, when the body cannot cool down.")
 source(s, "Data · Lancet Countdown on health and climate change, 2025")
-add(TPL[4])                                    # 1st state to declare heatwaves a disaster (local)
 
-s = add(new_slide()); board(s, "4 . What is heat stress?")      # the mock deck's heatmap slide
-text(s, 0.6, 1.0, 12.1, 0.5, "Above 41 °C felt heat, the body can't cool itself", size=SZ_STAT, bold=True)
-n_safe = sum(HOURLY_SAFE)
-text(s, 0.6, 2.35, 3.6, 1.2, [[(f"{n_safe}", {"size": 66, "bold": True, "italic": False, "color": GOLD}),
-                               (" / 168", {"size": 28, "bold": True, "italic": False, "color": MUTED})]], size=SZ_STAT)
-text(s, 0.6, 3.75, 3.4, 1.4, "hours were safe in a top-floor flat during the 2024 heatwave. That's 2½ days out of 7.",
+# 4a: the plain explanation German asked for (no data, three steps + one example)
+s = add(new_slide()); board(s, "4 . What is heat stress?")
+text(s, 1.0, 0.95, 11.33, 0.6, "Heat stress is when the body can't get rid of its heat", size=SZ_STAT + 4, bold=True,
+     align=PP_ALIGN.CENTER)
+STEPS = [("thermo", "1 . The body makes heat", "Even at rest, we have to lose heat all the time to stay at 37 °C."),
+         ("drop", "2 . Sweat must dry to cool", "In humid air, like Chennai's, sweat can't dry. It drips off and doesn't cool."),
+         ("heart", "3 . Heat builds up", "Tiredness and cramps, then heat exhaustion, then heat stroke. Worst at night, when there's no rest.")]
+for i, (ic, head, body) in enumerate(STEPS):
+    x = 0.9 + i * 4.0
+    put_picture(s, ICON[ic], x + 1.36, 1.85, 0.78, 0.78)
+    text(s, x, 2.8, 3.5, 0.4, head, size=SZ_STAT - 2, bold=True, align=PP_ALIGN.CENTER)
+    text(s, x, 3.3, 3.5, 0.9, body, size=SZ_BODY, italic=True, align=PP_ALIGN.CENTER)
+text(s, 1.0, 4.45, 11.33, 0.4, "Felt heat = air temperature + humidity. The same 35 °C day:", size=SZ_BODY, bold=True,
+     align=PP_ALIGN.CENTER)
+stat(s, 2.6, 4.95, 3.8, "feels 37 °C", "35 °C in dry air (40 % humidity)", h=1.0, color=GOLD)
+stat(s, 6.93, 4.95, 3.8, "feels 50 °C", "35 °C in humid air (70 % humidity), like Chennai's", h=1.0)
+text(s, 1.0, 6.2, 11.33, 0.4, [[("At 41 °C felt heat or more, the body can't cool itself. ", {"bold": True, "italic": False}),
+                                ("That's the danger line used in this thesis.", {})]], size=SZ_BODY, italic=True,
+     align=PP_ALIGN.CENTER)
+source(s, "Data · US NWS heat index (felt heat; 'danger' band 39–51 °C: heat exhaustion likely, heat stroke possible); "
+          "Vecellio et al. 2022, J Appl Physiol (humid heat limit for young adults)")
+
+# 4b: what that looks like in Chennai, measured
+s = add(new_slide()); board(s, "4 . Heat stress in Chennai")
+text(s, 0.6, 1.0, 12.1, 0.5, "In the 2024 heatwave, the danger line was crossed almost all week", size=SZ_STAT, bold=True)
+n_out = sum(OUT_SAFE)
+text(s, 0.6, 2.3, 3.6, 1.2, [[(f"{n_out}", {"size": 66, "bold": True, "italic": False, "color": GOLD}),
+                              (" / 168", {"size": 28, "bold": True, "italic": False, "color": MUTED})]], size=SZ_STAT)
+text(s, 0.6, 3.7, 3.4, 1.3, "hours outdoors were below 41 °C felt heat in the 2024 heatwave, almost all before sunrise.",
      size=SZ_STAT, italic=True)
-left = heatmap(s, HOURLY_SAFE, 4.55, 2.2, 0.3, gap=0.045)
-key(s, left, 5.65)
-caption(s, left, 6.0, 8.0, "One square is one hour. Safe hours come mostly before 10 am. Model error band: 28 to 83 safe hours.")
-source(s, "OASIS 2.0 run · EnergyPlus 26.2: top-floor flat, windows open, ceiling fan on except during a 20:00–21:00 power cut · felt heat = US NWS heat index")
+stat(s, 0.6, 5.25, 3.6, "34.7 °C indoors at 8–9 pm",
+     "peak after dark in 50 Chennai homes with sensors (Oct 2025–Apr 2026); rarely below 31 °C, humidity above 75 %", h=1.25)
+left = heatmap(s, OUT_SAFE, 4.55, 2.3, 0.29, gap=0.04)
+key(s, left, 5.0)
+n_cut = sum(h >= SAFE_LIMIT_C for h in OUT_CUT)
+caption(s, left, 5.35, 7.9, f"One square is one hour, measured outdoors. At 8–9 pm, when the power cuts come, felt heat was "
+        f"41 °C or more on {n_cut} of 7 nights (up to {max(OUT_CUT):.1f} °C). Week peak {max(OUT_HI):.0f} °C, mean {sum(OUT_HI) / 168:.0f} °C.")
+source(s, "OASIS analysis · Meteostat hourly, Meenambakkam, 1–7 May 2024; US NWS heat index · Data · "
+          "Climate Trends 2026, 50 Chennai homes (via Down To Earth)")
 
 s = add(new_slide()); board(s, "5 . No AC, and power cuts")
 big_number(s, "92 %", "of Indian homes have no air conditioner. A ceiling fan is what most families have, and a power cut stops it.", "fan")
@@ -514,6 +549,58 @@ stat(s, 9.4, 2.6, 3.4, "5×", "fewer danger hours in ERA5 than measured: the wea
 caption(s, 9.4, 3.95, 3.4, "Chennai's own spread of weather sources: airport, city centre, reanalysis. Which one a designer picks changes the verdict.")
 source(s, "OASIS analysis · Meteostat hourly, Nungambakkam (WMO 43278, 3-hourly) and Meenambakkam (43279); ERA5 via Open-Meteo")
 
+# Tamil Nadu treats heat as a disaster, just before the site. Replaces template slide 5 ("1st state in India ..."): Tamil Nadu
+# was not the first (Odisha, Kerala, Rajasthan, Andhra Pradesh and others notified earlier; The News Minute, Oct 2024).
+_n_out = sum(OUT_SAFE)
+_x = J(A / "summary_1D.json")["exposure_index"]
+s = add(new_slide()); board(s, "Evidence . Heat is now a disaster in Tamil Nadu")
+text(s, 1.0, 0.95, 11.33, 0.6, "Tamil Nadu now treats a heatwave like a flood or a cyclone", size=SZ_STAT + 4, bold=True,
+     align=PP_ALIGN.CENTER)
+# timeline: three dated steps on one line
+line = s.shapes.add_connector(1, Inches(1.4), Inches(2.25), Inches(11.93), Inches(2.25))
+line.line.color.rgb = rgb(MUTED); line.line.width = Pt(1)
+STEPS_TN = [("May 2024", "The heatwave", f"At the airport station, only {_n_out} of 168 hours in 1–7 May were below 41 °C felt heat outdoors.", RED),
+            ("Oct 2024", "Declared a state disaster", "G.O.Ms. No. 419: relief from the State Disaster Response Fund, ₹4 lakh to the family of each heat death.", GOLD),
+            ("Feb 2026", "Heat risk, ward by ward", "Urban cooling guidelines: the state's first ward-level heat risk index, Chennai included. Low-income wards come out at high risk.", GOLD)]
+for i, (when, head, body, c) in enumerate(STEPS_TN):
+    cx = 2.45 + i * 4.22
+    d = s.shapes.add_shape(MSO_SHAPE.OVAL, Inches(cx - 0.12), Inches(2.13), Inches(0.24), Inches(0.24))
+    d.fill.solid(); d.fill.fore_color.rgb = rgb(c); d.line.fill.background(); d.shadow.inherit = False
+    text(s, cx - 1.9, 1.7, 3.8, 0.35, when, size=SZ_BOARD, bold=True, color=c, align=PP_ALIGN.CENTER)
+    box(s, cx - 1.95, 2.6, 3.9, 1.5)
+    text(s, cx - 1.75, 2.75, 3.5, 0.4, head, size=SZ_BODY + 1, bold=True)
+    text(s, cx - 1.75, 3.2, 3.5, 0.85, body, size=SZ_CAP + 1, italic=True)
+# what it means for the colony and the thesis
+stat(s, 0.5, 4.55, 3.9, "₹4 lakh", "paid to the family after a heat death: the relief comes after the harm", h=1.25, color=GOLD)
+stat(s, 4.72, 4.55, 3.9, f"{_x['mean']:.1f} of 10", f"heat exposure at the stand-in colony: \"{_x['tier']}\", all {_x['at_or_above_gate_5_5']} buildings at or over the 5.5 gate", h=1.25)
+text(s, 9.14, 4.55, 3.7, 1.25, "The state now pays for heat deaths and maps heat by ward. This thesis asks what the flat itself can do before that.",
+     size=SZ_BODY + 1, italic=True, anchor=MSO_ANCHOR.MIDDLE)
+source(s, "Data · TN G.O.Ms. No. 419, Oct 2024 (Scroll, DT Next); TN Urban Cooling Guidelines, TNGCC + ICLEI South Asia, Feb 2026 · "
+          "OASIS analysis · Meteostat, Meenambakkam; heat exposure index")
+
+# Ward by ward: the state's heat risk index for Chennai's 200 wards, with the stand-in colony's ward (docs/deck/ward_map.py)
+WM = J(ROOT / "docs/deck/ward_map.json")
+s = add(new_slide()); board(s, "Evidence . Heat risk, ward by ward")
+fig(s, "ward_heat_risk", 0.55, 1.0, 5.0, 6.0)
+text(s, 6.0, 0.95, 6.9, 0.9, "The state's heat map puts the colony's ward at medium risk, but very high vulnerability",
+     size=SZ_STAT + 2, bold=True)
+_h = WM["hri_counts"]
+stat(s, 6.0, 2.1, 3.3, f"{_h['very high']} of 200", "Chennai wards at very high heat risk, mostly dense north and central wards",
+     h=1.25)
+stat(s, 9.55, 2.1, 3.3, "30 %", "of Chennai's people live in those 50 wards, on 12 % of the city's area", h=1.25, color=GOLD)
+_w = WM["site"]
+rows = [["Ward 194 (stand-in colony)", "Class"],
+        ["Hazard: land surface heat", _w["hazard_lst"]],
+        ["Exposure: people and buildings", _w["exposure"]],
+        ["Vulnerability: parks, trees, clinics, water", _w["vulnerability"]],
+        ["Heat risk index", _w["heat_risk_index"]]]
+table(s, rows, 6.0, 3.6, [4.6, 2.25], 1.7, size=SZ_BODY - 1, fills=[[None, None]] * 3 + [[None, RED], [None, None]])
+text(s, 6.0, 5.5, 6.85, 0.9, f"Only {WM['vulnerability_counts']['very high']} wards rate very high vulnerability, and the colony's is one. "
+     "The index reads the ground from a satellite; it cannot see the heat inside a top-floor flat.",
+     size=SZ_BODY, italic=True)
+source(s, "Data · TN Urban Cooling Guidelines, TNGCC + ICLEI South Asia, Feb 2026, Tables 8–11 · "
+          "OASIS analysis · ward boundaries OpenStreetMap (194 of 200 wards)")
+
 # ================= Evidence: site (1D) =================
 add(divider("Evidence . Site", [("A colony of ", {}), H("G+3 blocks"), (", 3 m apart, on ", {}), H("hot, treeless ground"), (".", {})]))
 g, o = S1D["gap_to_nearest_m"], S1D["orientation_long_axis_deg"]
@@ -537,6 +624,23 @@ if S1E:
     stat(s, 9.4, 2.7, 3.4, f"{round(si['paved_share_open'] * 100)} %", f"of the open ground paved; trees {si['tree_share'] * 100:.1f} % of the circle", h=1.25)
     caption(s, 9.4, 4.1, 3.4, f"Kannagi Nagar TNUHDB colony, south Chennai, {S1D['coast_km']:.1f} km from the coast. The case block is treated as a typical design, not at its real location.")
     source(s, src_sw + " · height and gap: OpenStreetMap outlines + Open Buildings (OASIS analysis)")
+
+    # ground from the satellite, in the same look (scripts/analysis/p1e_ground_maps.py)
+    GR_FILE = A / "summary_1E_ground.json"
+    if GR_FILE.exists():
+        GR = J(GR_FILE)
+        gl, gn, gs = GR["lst"], GR["ndvi"], GR["ground_shares"]
+        s = add(new_slide()); board(s, "Site . Hot, treeless ground")
+        for i, (f_, lab) in enumerate([
+                ("lst_c", f"Ground and roofs, {gl['local_time']} on 29 Apr 2024 · mean {gl['mean_c']:.0f} °C"),
+                ("ndvi_c", f"Green cover · {round(gn['share_green'] * 100)} % of the circle green"),
+                ("ground_c", f"Ground · {round(gs['paved'] * 100)} % paved, trees {gs['trees'] * 100:.1f} %")]):
+            x = 0.6 + i * 4.15
+            box(s, x, 1.3, 3.95, 4.7, fill="FFFFFF", line=None, radius=0.03)
+            pic(s, FS / f"{f_}.png", x + 0.05, 1.35, 3.85, 4.6)
+            text(s, x, 6.1, 3.95, 0.3, lab, size=SZ_CAP, bold=True, align=PP_ALIGN.CENTER)
+        source(s, "Data · Landsat 8/9 C2 L2, 29 Apr 2024, 30 m (heat 100 m), smoothed to 2 m for reading · "
+                  "ESA WorldCover 2021 · Meta/WRI canopy · OASIS analysis")
 
     s = add(new_slide()); board(s, "Site . Felt heat on the street")
     for i, (h_, lab) in enumerate([(9, "09:00"), (12, "12:00, the hottest hour"), (15, "15:00")]):
@@ -1029,4 +1133,4 @@ for part, sid in by_part.items():
     if sid not in keep:
         prs.part.drop_rel(sid.rId)
 prs.save(str(OUTFILE))
-print("wrote", OUTFILE, len(keep), "slides; waffle safe hours", n_safe)
+print("wrote", OUTFILE, len(keep), "slides; measured outdoor safe hours", n_out)

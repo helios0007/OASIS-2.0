@@ -1,0 +1,26 @@
+osm,name,tags,lat,lon,ward,hazard_lst,exposure,vulnerability,heat_risk_index
+node/12458756396,Housing Board,amenity=social_facility,13.1901112,80.3131683,3.0,very low,very low,high,low
+way/133593259,All India Radio Housing Board,landuse=residential,13.1870975,80.3122652,3.0,very low,very low,high,low
+way/48048695,TNSCB Colony,landuse=residential,13.1065293,80.2654331,72.0,very high,medium,high,very high
+way/48057027,TNSCB Colony,landuse=residential,13.0946753,80.2491859,74.0,,medium,medium,very high
+way/48042266,TNSCB Colony,landuse=residential,13.0953557,80.267114,77.0,,,low,very high
+way/48042299,TNSCB Colony,landuse=residential,13.0981071,80.2637889,77.0,,,low,very high
+node/14185672303,TNHB Colony,place=neighbourhood,13.1063029,80.1835335,84.0,very high,low,medium,medium
+way/770000639,"TNHB LIG Flats, Ambattur",landuse=residential;residential=apartments,13.0972442,80.1550961,86.0,very high,very low,high,medium
+way/1551349084,TNHB Housing Towers,landuse=residential;residential=apartments,13.0869268,80.1945146,90.0,,,low,high
+way/363855451,TamilNadu Housing Board,building=yes;office=government,13.0874631,80.1977548,90.0,,,low,high
+way/363855487,Tamil Nadu Slum Clearance Board Office Complex,building=commercial,13.0857851,80.1982804,99.0,very high,,medium,high
+way/984879127,TNSCB,building=yes,13.0514251,80.2806823,116.0,high,very high,medium,very high
+way/34828299,TNSCB,landuse=residential,13.0354306,80.2658159,123.0,medium,low,low,medium
+node/8097625770,Brindhavan Towers TNHB KK Nagar,,13.0345611,80.2065247,138.0,high,,medium,high
+way/1419895750,Tamil Nadu Housing Board - Head Office,building=office;office=government,13.0295805,80.2311015,141.0,high,high,high,very high
+way/211634905,Tamil Nadu Housing Board,landuse=commercial,13.0294712,80.2381089,171.0,medium,very low,low,low
+way/211900032,Housing Board,landuse=residential,13.008468,80.2475525,172.0,medium,very low,very high,medium
+node/12557371740,TNHB Colony,place=neighbourhood,12.9914196,80.2120593,177.0,medium,low,medium,medium
+way/355724408,TNHB Amma Thirumana Mandapam,building=community_centre,12.9935932,80.2127265,177.0,medium,low,medium,medium
+way/102032969,Kannagi Nagar TNSCB Flats,landuse=residential,12.9296818,80.2398258,195.0,medium,low,high,medium
+way/401190483,TNHB Sholinganallur 1500 Flats,landuse=residential;residential=apartments,12.8959203,80.2352091,197.0,low,very low,high,very low
+node/14352457271,TNHB,place=neighbourhood,12.887993,80.2342021,,,,,
+way/34618589,TNSCB Semmanchery,landuse=residential,12.8756044,80.2103099,,,,,
+way/1263382955,tnhb,building=apartments,12.8874026,80.2335925,,,,,
+way/1409140345,Tamil Nadu Slum Clearance Board,landuse=residential;residential=apartments,12.877317,80.2079278,,,,,

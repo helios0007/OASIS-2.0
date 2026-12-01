@@ -56,7 +56,7 @@ SIGMA = 5.6697e-8         # W/m2K4
 
 # Starting points on the map. Coordinates point directly to the tenement blocks / stations.
 PLACES = [
-    {"name": "Kannagi Nagar TNUHDB tenements", "lat": 12.9312, "lon": 80.2328},
+    {"name": "Kannagi Nagar TNUHDB tenements", "lat": 12.9329, "lon": 80.2414},   # stand-in site of the thesis (scripts/analysis/p1d_site.py)
     {"name": "Perumbakkam TNUHDB tenements", "lat": 12.8972, "lon": 80.2035},
     {"name": "Perumbakkam Light House Project (PMAY)", "lat": 12.8938, "lon": 80.2012},
     {"name": "KP Park (Pulianthope TNUHDB)", "lat": 13.0992, "lon": 80.2647},

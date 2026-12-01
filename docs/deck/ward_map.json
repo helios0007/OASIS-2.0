@@ -1,0 +1,33 @@
+{
+ "wards_mapped": 194,
+ "wards_missing_in_osm": [
+  124,
+  126,
+  156,
+  165,
+  198,
+  200
+ ],
+ "hri_counts": {
+  "very low": 11,
+  "low": 28,
+  "medium": 45,
+  "high": 66,
+  "very high": 50
+ },
+ "vulnerability_counts": {
+  "very low": 2,
+  "low": 24,
+  "medium": 84,
+  "high": 58,
+  "very high": 14
+ },
+ "site_ward": 194,
+ "site": {
+  "ward": 194,
+  "hazard_lst": "medium",
+  "exposure": "low",
+  "vulnerability": "very high",
+  "heat_risk_index": "medium"
+ }
+}

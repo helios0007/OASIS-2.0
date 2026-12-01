@@ -1,0 +1,23 @@
+{
+ "lst": {
+  "date": "2024-04-29",
+  "local_time": "10:27",
+  "mean_c": 46.0,
+  "min_c": 42.5,
+  "max_c": 47.6,
+  "scene": "LC08_L2SP_142051_20240429_02_T1"
+ },
+ "ndvi": {
+  "date": "2024-04-29",
+  "mean": 0.22,
+  "share_green": 0.109
+ },
+ "ground_shares": {
+  "building": 0.353,
+  "trees": 0.003,
+  "paved": 0.543,
+  "grass": 0.101,
+  "bare soil": 0.0,
+  "water": 0.0
+ }
+}

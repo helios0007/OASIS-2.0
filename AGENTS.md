@@ -34,7 +34,7 @@ It is a design-stage simulation and decision-support tool for new residential bu
 - **Interfaces (3 Front Ends)**:
   1. **Static HTML Tool** (`scripts/surrogate/make_tool.py` + `tool/template.html` → `outputs/oasis_tool.html`): standalone lookup tool backed by the 1,512 pre-simulated sweep results for each outdoor-air case (airport / city centre / street AC, `oasis/scenario.py`).
   2. **Streamlit Local App** (`app.py`): interactive local UI supporting `.3dm` uploads and live EnergyPlus simulations, with the same outdoor-air and power-cut-hour scenario choices as the web tool.
-  3. **FastAPI + Vanilla JS Web Tool** (`run_server.py`, `backend/main.py`, `frontend/`): REST API (`/api/health`, `/api/options`, `/api/rhino`, `/api/assess`, `/api/predict`, `/api/urban`, `/api/urban/exposure`) and single-page web interface with live simulation, caching, and step-by-step intervention application. Three modes: **Climate** (`frontend/climate.js`, `oasis/climate.py`, `/api/projects/*`: climate analysis saved in the project file `oasis/project.py`), **Home**, and **Neighbourhood** (`oasis/urban.py`, `frontend/urban.js`, `oasis/exposure.py`: heat exposure index 0–10 per building; `oasis/urban_heights.py`: Google Open Buildings 2.5D heights + OpenStreetMap footprints → urban form → Urban Weather Generator → outdoor air "Site" and neighbour shading for the Home tab).
+  3. **FastAPI + Vanilla JS Web Tool** (`run_server.py`, `backend/main.py`, `frontend/`): REST API (`/api/health`, `/api/options`, `/api/block`, `/api/assess`, `/api/rhino/*`, `/api/urban/*`, `/api/projects/*`, `/api/validation`, `/api/crosscheck`, ...) and the simulation workspace at `/` (since 2026-12-01; the older single-home page was removed): Map (Overture footprints, exposure index `oasis/exposure.py`, SOLWEIG street heat), Climate (project climate.json), Model (3D block, plan, section, unit; ▶ Simulate runs one flat room by room), Results, Compare, Validation. Default site: the thesis stand-in, Kannagi Nagar TNUHDB G+3 blocks, 12.9329 N 80.2414 E (`oasis/urban.py: PLACES`).
 
 ### How to Run
 Run all commands from the project root (`D:\IAAC\OASIS 2.0`) using the `.venv` Python environment (`.venv\Scripts\activate` or `.venv\Scripts\python.exe`):
@@ -62,8 +62,7 @@ Run all commands from the project root (`D:\IAAC\OASIS 2.0`) using the `.venv` P
 | AC draw vs Prayas 1.16 kW (set-point, room size, leakage, floor) | `python scripts/checks/check_ac_gap.py` | `outputs/ac_gap/ac_gap.csv` |
 | Climate analysis of a location, saved as a project (charts, suggestions) | `python scripts/simulate/run_climate.py --preset chennai` (or `--name X --lat .. --lon .. [--coastal]`) | `outputs/projects/<id>/project.json`, `climate/*.png`, `climate/climate.json` |
 | Start Streamlit app | `streamlit run app.py` | Local browser app (`http://localhost:8501`) |
-| Start FastAPI + Web UI server | `python run_server.py` | `http://127.0.0.1:8000` |
-| New simulation workspace (same server) | `python run_server.py` | `http://127.0.0.1:8000/sim/` (`frontend/sim/`) |
+| Start FastAPI + the web tool (simulation workspace: Map · Climate · Model · Results · Compare · Validation) | `python run_server.py` | `http://127.0.0.1:8000` (`frontend/`) |
 
 ### How to Test & Verify
 There is no `pytest` suite yet; verification uses dedicated check scripts and API probes:
