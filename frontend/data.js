@@ -104,6 +104,6 @@ async function runFlat(k = key(), flat = S.flat){
   return RUNS[runKey(k, flat)] = {
     flat, case: k, design: designParams(), body, summary: a.summary, hi, out: a.outdoor_temp, tin: a.indoor_temp, cut: a.cut, danger: hi.map(v => v >= limit),
     rooms, geometry: a.unit.geometry, occupied: a.unit.occupied_room, changes: a.changes, packages: a.packages, check: a.check,
-    people: a.agents.map(p => ({ ...p, t_core: p.hourly && p.hourly.t_core })), scenario: a.scenario,
+    people: a.agents.map(p => ({ ...p, t_core: p.hourly && p.hourly.t_core })), scenario: a.scenario, street: a.street_coupling,
   };
 }

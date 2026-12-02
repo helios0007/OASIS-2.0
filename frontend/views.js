@@ -90,6 +90,7 @@ function renderResults(){
         ${(r.packages || []).map(p => `<tr class="on"><td><b>${esc(p.title)}</b>: ${esc(p.label)}</td><td class="n">${p.safe_hours} h</td><td class="n ok-t">+${p.safe_hours_gained}</td><td class="n">${p.gain_if_warmer} · ${p.gain_if_cooler}</td><td class="n">–</td><td class="n">–</td></tr>`).join("")}</table>
         <p class="note">Each change run on its own against this flat as it stands; packages combine the best ones. Gains in the "warm · cool" column are with the indoor air 0.6 °C warmer or cooler, the spread of the model's error across the monitored homes.</p></div>
       ${fieldPanel(r)}
+      ${streetPanel(r)}
     </div>`;
   }
   const v = OPTIONS.calibration, vd = OPTIONS.validation;
@@ -97,6 +98,20 @@ function renderResults(){
     <p class="note">Indoor air modelled hour by hour against loggers in real homes. <button class="btn" data-view="validation">Open Validation →</button></p></div></div>`;
   $("main").innerHTML = h;
   if (r) loadFields(r);
+}
+
+// ---------------- what the street passed to the flat (oasis/coupling.py: SOLWEIG -> EnergyPlus) ----------------
+function streetPanel(r){
+  const m = r.street;
+  if (!m) return "";
+  if (!m.used) return `<div class="panel s12"><h4>Street → flat · SOLWEIG not passed to EnergyPlus</h4><p class="sub">${esc(m.why || "")}. ${esc((m.sentences || [])[0] || "")}</p></div>`;
+  const rows = m.items.map(i => `<tr><td>${esc(i.wall)}</td><td>${esc(i.quantity)}</td><td class="n">${typeof i.value === "number" ? (i.value * 100).toFixed(0) + " %" : esc(String(i.value)) + (i.unit === "C" ? " °C" : "")}</td><td>${esc(i.source)}</td><td><code>${esc(i.target)}</code>${i.note ? `<br><span class="note">${esc(i.note)}</span>` : ""}</td></tr>`).join("");
+  const checks = (m.checks || []).length ? m.checks.map(c => `<li><b>${esc(c.level)}</b> · ${esc(c.what)}: ${esc(c.text)}</li>`).join("") : "<li>every value inside its check range</li>";
+  return `<div class="panel s12"><h4>Street → flat · what SOLWEIG passed to EnergyPlus <span class="note">storey ${m.storey}, walls at ${m.z_m} m · SOLWEIG run ${esc(m.solweig_run)}</span></h4>
+    <ul class="sub">${m.sentences.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+    <table><tr><th>Wall</th><th>Quantity</th><th>Value</th><th>From</th><th>Into EnergyPlus</th></tr>${rows}</table>
+    <p class="note">Checks:</p><ul class="note">${checks}</ul>
+    <p class="note">Not passed yet: ${m.not_passed.map(esc).join(" · ")}.</p></div>`;
 }
 
 // ---------------- plan field maps (/api/plan_fields/png, oasis/plan_fields.py) ----------------

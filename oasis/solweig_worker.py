@@ -4,7 +4,8 @@
 
 run_dir holds Building_DSM.tif, DEM.tif, Trees.tif (and Landcover.tif) and met.txt, written by
 oasis/solweig.py. SOLWEIG-GPU (Kamath et al. 2026, after Lindberg et al. 2008) writes multi-band
-UTCI_*.tif and TMRT_*.tif (one band per hour) under run_dir/output_folder/. Only the standard
+UTCI_*.tif and TMRT_*.tif (one band per hour) under run_dir/output_folder/, plus the long-wave
+up and down and the reflected short-wave (Lup, Ldown, Kup) that oasis/coupling.py passes to EnergyPlus. Only the standard
 library and solweig_gpu are imported here, so OASIS itself never links GPL code.
 
 Wind field: with z0_ref_m given, SOLWEIG-GPU's own directional wind-extension coefficients
@@ -47,7 +48,8 @@ def main():
     run_walls_aspect(pre)
     calculate_svf(pre, patch_option=2, overwrite=False)
     run_utci_tiles(base_path=run_dir, preprocess_dir=pre, selected_date_str=date, tile_keys=None,
-                   save_tmrt=True, save_wind=z0_ref is not None)
+                   save_tmrt=True, save_wind=z0_ref is not None,
+                   save_lup=True, save_ldown=True, save_kup=True)     # ground heat and reflected sun for oasis/coupling.py
 
 
 if __name__ == "__main__":

@@ -17,7 +17,9 @@ Inputs, on a 2 m grid in UTM 44N around the site (the same square as urban_heigh
     wind          the station's 10 m wind scaled cell by cell by SOLWEIG-GPU's directional wind-extension
                   coefficients (wakes of the buildings and trees, every 30 degrees), with the airport's
                   open-terrain roughness (Z0_REF_M) as the reference
-Outputs: Tmrt, UTCI and wind each hour; buildings and cells outside the zone are left out.
+Outputs: Tmrt, UTCI and wind each hour; buildings and cells outside the zone are left out. The run
+folder also keeps Lup, Ldown and Kup, which oasis/coupling.py turns into the flat's ground and
+surrounding-surface conditions in EnergyPlus.
 """
 import base64
 import hashlib
@@ -41,7 +43,7 @@ MIN_BUILDING_M = 2.5            # lower than this is not a building (walls, shed
 MAP_HOURS = (9, 11, 12, 15, 18, 21)
 EXTREME_UTCI_C = 46.0           # UTCI extreme heat stress (Broede et al. 2012)
 Z0_REF_M = 0.03                 # roughness where the wind was measured: airport, open terrain (WMO; SOLWEIG-GPU's fallback)
-VERSION = 2                     # 2: wind field (2026-11-24); bump to re-run cached zones
+VERSION = 3                     # 2: wind field (2026-11-24); 3: Lup / Ldown / Kup for the indoor coupling (2026-12-02)
 UMEP_CLASS = {50: 1, 10: 5, 95: 5, 20: 5, 30: 5, 40: 5, 90: 5, 60: 6, 80: 7}   # WorldCover -> UMEP (1 paved, 2 building, 5 grass, 6 bare soil, 7 water)
 OUT = config.OUT / "solweig"
 WORKER = Path(__file__).with_name("solweig_worker.py")
@@ -206,6 +208,8 @@ def run(lat, lon, radius_m, zone, epw, label):
                             ("wind: station 10 m wind x SOLWEIG-GPU directional coefficients (buildings' and trees' wakes), "
                              f"z0_ref {Z0_REF_M} m" if wind_f else "wind: station wind everywhere (no wind field)")],
         "seconds": round(time.time() - t0),
+        "request": {"lat": lat, "lon": lon, "radius_m": radius_m, "zone": zone, "epw": str(epw), "weather": label,
+                    "version": VERSION},           # what oasis/coupling.py looks the run up by
     }
     out |= extras(folder, radius_m, zone)
     done.write_text(json.dumps(out))

@@ -142,6 +142,7 @@ class Building(BaseModel):
     # The days tested (oasis/period.py): {"source": "recorded"|"typical", "start", "end"}; None = 1-7 May 2024
     period: Optional[dict] = None
     neighbours: bool = True               # shade from the Neighbourhood zone (any weather), when there is one
+    street_coupling: bool = True          # what SOLWEIG passes to a plan flat (oasis/coupling.py), when there is a run
     # Where the flat sits in its building (the Flat step): storey 1 = ground level; None = guessed from
     # the floor level (top: building height minus one storey; middle: half way). Walls shared with other flats.
     storey: Optional[int] = Field(None, ge=1, le=60)
@@ -711,8 +712,13 @@ def assess_building(b: Building):
     around = urban.surroundings_for_home() if use_neighbours else None
     if around:
         p["surroundings"] = around                             # neighbour shading from the zone, whatever the weather
+    want_coupling = p.pop("street_coupling", True)
     if plan_id:
+        cpl, cpl_manifest = street_coupling(p, weather, epw, want_coupling)
+        if cpl:
+            p["street_coupling"] = cpl
         out = dict(assess_plan_building(p, plan_id, party, custom_agents or DEFAULT_AGENTS, epw, scen))
+        out["street_coupling"] = cpl_manifest
         ctx_file = PLAN_DIR / f"{plan_id}.block.json"
         if ctx_file.exists():          # a flat picked from a block: the other flats, cores and storeys
             out["unit"] = dict(out["unit"], context=dict(out["unit"].get("context") or {}, block=json.loads(ctx_file.read_text())))
@@ -769,6 +775,30 @@ def home_site(p, around):
     return site, floor_z
 
 
+COUPLING_CACHE = {}
+
+
+def street_coupling(p, weather, epw, wanted=True):
+    """SOLWEIG -> EnergyPlus for a plan flat (oasis/coupling.py): the coupling record to put in p
+    (None when there is nothing to pass) and the manifest the front end shows."""
+    from oasis import coupling
+    s = urban.site()
+    if not wanted or not s:
+        c = {"used": False, "why": "switched off" if not wanted else "no site on the map"}
+        return None, coupling.manifest(c)
+    b = s.get("building") or {}
+    key = (round(s["lat"], 5), round(s["lon"], 5), b.get("x_m"), b.get("y_m"), p.get("storey"), p.get("height_m"), weather,
+           max((f.stat().st_mtime for f in coupling.solweig.OUT.glob("*/result.json")), default=0))
+    if key not in COUPLING_CACHE:
+        COUPLING_CACHE[key] = coupling.build(s["lat"], s["lon"], p.get("storey") or 1, p.get("height_m", 3.0), weather,
+                                             site_xy=(b.get("x_m") or 0.0, b.get("y_m") or 0.0))
+    c = json.loads(json.dumps(COUPLING_CACHE[key]))
+    if not c.get("used"):
+        return None, coupling.manifest(c)
+    coupling.run_series(c, epw, p)
+    return c, coupling.manifest(c, p.get("orientation_deg", 0.0))
+
+
 def plan_geom(p, plan_id, party):
     """An imported plan as oasis/flat_geometry, for the sun and daylight modules."""
     return flat_geometry.plan(PLAN_DIR / f"{plan_id}.3dm", p, party)
@@ -792,7 +822,7 @@ def daylight_map(b: Building):
     check_choices(b)
     dumped = b.model_dump(exclude_none=True)
     plan_id, party = dumped.get("plan_id"), dumped.get("party_walls")
-    for k in ("agents", "plan_id", "party_walls", "cut_start_hour", "cut_length_h", "period"):
+    for k in ("agents", "plan_id", "party_walls", "cut_start_hour", "cut_length_h", "period", "street_coupling"):
         dumped.pop(k, None)
     weather, use_neighbours = dumped.pop("weather"), dumped.pop("neighbours", True)
     try:
@@ -909,10 +939,14 @@ def field_inputs(b: FieldRequest):
         epw = scenario.weather_file(weather, chosen)
     except ValueError as error:
         raise HTTPException(422, str(error))
+    want_coupling = dumped.pop("street_coupling", True)
     p = period.apply(dict(BASELINE, **dumped), chosen)
     around = urban.surroundings_for_home() if use_neighbours else None
     if around:
         p["surroundings"] = around
+    cpl, _ = street_coupling(p, weather, epw, want_coupling)     # the same street as /api/assess
+    if cpl:
+        p["street_coupling"] = cpl
     return PLAN_DIR / f"{b.plan_id}.3dm", p, epw, b.party_walls, cut_hours
 
 
@@ -940,6 +974,7 @@ def plan_field_maps(b: FieldRequest):
         "mrt": "Seated person (0.6 m): every surface's simulated temperature weighted by how much of the view it fills, plus the sun through the windows (SolarCal).",
         "speed": "Wind through the plan (2D flow driven by EnergyPlus's window flows) plus the ceiling fans' downdraught where the power is on. Screening, not 3D CFD.",
         "wind": "Wind alone: 2D lattice Boltzmann flow on a 0.1 m grid, each window pushing in or drawing out the air EnergyPlus sends through it that hour. Screening, not 3D CFD.",
+        "air": "Air carried by the 2D wind through the plan, mixed by the fans, warmed or cooled by each wall, floor and ceiling at its simulated temperature; outdoor air at the open windows. Each room's mean is EnergyPlus's room air temperature. Screening, not 3D CFD.",
         "felt": "Heat index of the room's air, moved by half the point's radiant difference from the room mean and lowered by the cooling of the point's air speed (ASHRAE 55).",
     }.items()}
     return out

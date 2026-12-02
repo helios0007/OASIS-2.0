@@ -1,0 +1,2177 @@
+!- Windows Line endings 
+
+Version,
+    26.2;                     !- Version Identifier
+
+SIMULATIONCONTROL,
+    No,                       !- Do Zone Sizing Calculation
+    No,                       !- Do System Sizing Calculation
+    No,                       !- Do Plant Sizing Calculation
+    No,                       !- Run Simulation for Sizing Periods
+    Yes,                      !- Run Simulation for Weather File Run Periods
+    No,                       !- Do HVAC Sizing Simulation for Sizing Periods
+    1;                        !- Maximum Number of HVAC Sizing Simulation Passes
+
+BUILDING,
+    OASIS 4e4105f58711c7e9,    !- Name
+    0,                        !- North Axis {deg}
+    City,                     !- Terrain
+    0.04,                     !- Loads Convergence Tolerance Value {W}
+    0.4,                      !- Temperature Convergence Tolerance Value {deltaC}
+    FullExterior,             !- Solar Distribution
+    25,                       !- Maximum Number of Warmup Days
+    1;                        !- Minimum Number of Warmup Days
+
+TIMESTEP,
+    4;                        !- Number of Timesteps per Hour
+
+RUNPERIOD,
+    OASIS score from 05/01,    !- Name
+    4,                        !- Begin Month
+    24,                       !- Begin Day of Month
+    ,                         !- Begin Year
+    5,                        !- End Month
+    7,                        !- End Day of Month
+    ,                         !- End Year
+    ,                         !- Day of Week for Start Day
+    Yes,                      !- Use Weather File Holidays and Special Days
+    Yes,                      !- Use Weather File Daylight Saving Period
+    No,                       !- Apply Weekend Holiday Rule
+    Yes,                      !- Use Weather File Rain Indicators
+    Yes,                      !- Use Weather File Snow Indicators
+    No,                       !- Treat Weather as Actual
+    Hour24;                   !- First Hour Interpolation Starting Values
+
+SCHEDULETYPELIMITS,
+    any_number,               !- Name
+    ,                         !- Lower Limit Value
+    ,                         !- Upper Limit Value
+    ,                         !- Numeric Type
+    Dimensionless;            !- Unit Type
+
+SCHEDULE:COMPACT,
+    in_living,                !- Name
+    any_number,               !- Schedule Type Limits Name
+    Through: 12/31,           !- Field 1
+    For: AllDays,             !- Field 2
+    Until: 06:00,             !- Field 3
+    0,                        !- Field 4
+    Until: 08:00,             !- Field 5
+    1,                        !- Field 6
+    Until: 18:00,             !- Field 7
+    0.5,                      !- Field 8
+    Until: 22:00,             !- Field 9
+    1,                        !- Field 10
+    Until: 24:00,             !- Field 11
+    0;                        !- Field 12
+
+SCHEDULE:COMPACT,
+    in_bedroom,               !- Name
+    any_number,               !- Schedule Type Limits Name
+    Through: 12/31,           !- Field 1
+    For: AllDays,             !- Field 2
+    Until: 06:00,             !- Field 3
+    1,                        !- Field 4
+    Until: 22:00,             !- Field 5
+    0,                        !- Field 6
+    Until: 24:00,             !- Field 7
+    1;                        !- Field 8
+
+SCHEDULE:COMPACT,
+    appliance_use,            !- Name
+    any_number,               !- Schedule Type Limits Name
+    Through: 12/31,           !- Field 1
+    For: AllDays,             !- Field 2
+    Until: 06:00,             !- Field 3
+    0.15,                     !- Field 4
+    Until: 08:00,             !- Field 5
+    0.5,                      !- Field 6
+    Until: 18:00,             !- Field 7
+    0.2,                      !- Field 8
+    Until: 22:00,             !- Field 9
+    1,                        !- Field 10
+    Until: 24:00,             !- Field 11
+    0.15;                     !- Field 12
+
+SCHEDULE:COMPACT,
+    windows_open,             !- Name
+    any_number,               !- Schedule Type Limits Name
+    Through: 12/31,           !- Field 1
+    For: AllDays,             !- Field 2
+    Until: 24:00,             !- Field 3
+    1;                        !- Field 4
+
+SCHEDULE:CONSTANT,
+    activity_w,               !- Name
+    any_number,               !- Schedule Type Limits Name
+    100;                      !- Hourly Value
+
+SCHEDULE:CONSTANT,
+    always_on,                !- Name
+    any_number,               !- Schedule Type Limits Name
+    1;                        !- Hourly Value
+
+MATERIAL,
+    plaster,                  !- Name
+    MediumRough,              !- Roughness
+    0.015,                    !- Thickness {m}
+    0.72,                     !- Conductivity {W/m-K}
+    1760,                     !- Density {kg/m3}
+    840,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    brick,                    !- Name
+    MediumRough,              !- Roughness
+    0.23,                     !- Thickness {m}
+    0.81,                     !- Conductivity {W/m-K}
+    1820,                     !- Density {kg/m3}
+    880,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    brick_115,                !- Name
+    MediumRough,              !- Roughness
+    0.115,                    !- Thickness {m}
+    0.81,                     !- Conductivity {W/m-K}
+    1820,                     !- Density {kg/m3}
+    880,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    aac,                      !- Name
+    MediumRough,              !- Roughness
+    0.2,                      !- Thickness {m}
+    0.184,                    !- Conductivity {W/m-K}
+    642,                      !- Density {kg/m3}
+    1240,                     !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    rcc,                      !- Name
+    MediumRough,              !- Roughness
+    0.15,                     !- Thickness {m}
+    1.58,                     !- Conductivity {W/m-K}
+    2288,                     !- Density {kg/m3}
+    880,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    eps,                      !- Name
+    MediumRough,              !- Roughness
+    0.05,                     !- Thickness {m}
+    0.035,                    !- Conductivity {W/m-K}
+    24,                       !- Density {kg/m3}
+    1340,                     !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    screed,                   !- Name
+    MediumRough,              !- Roughness
+    0.04,                     !- Thickness {m}
+    0.72,                     !- Conductivity {W/m-K}
+    1648,                     !- Density {kg/m3}
+    840,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    mortar,                   !- Name
+    MediumRough,              !- Roughness
+    0.012,                    !- Thickness {m}
+    0.72,                     !- Conductivity {W/m-K}
+    1648,                     !- Density {kg/m3}
+    840,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    coba,                     !- Name
+    MediumRough,              !- Roughness
+    0.085,                    !- Thickness {m}
+    0.73,                     !- Conductivity {W/m-K}
+    1646,                     !- Density {kg/m3}
+    880,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    tile,                     !- Name
+    MediumRough,              !- Roughness
+    0.02,                     !- Thickness {m}
+    0.81,                     !- Conductivity {W/m-K}
+    1820,                     !- Density {kg/m3}
+    880,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    roof_top,                 !- Name
+    MediumRough,              !- Roughness
+    0.15,                     !- Thickness {m}
+    1.58,                     !- Conductivity {W/m-K}
+    2288,                     !- Density {kg/m3}
+    880,                      !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+MATERIAL,
+    wood,                     !- Name
+    MediumSmooth,             !- Roughness
+    0.035,                    !- Thickness {m}
+    0.15,                     !- Conductivity {W/m-K}
+    608,                      !- Density {kg/m3}
+    1630,                     !- Specific Heat {J/kg-K}
+    0.9,                      !- Thermal Absorptance
+    0.7,                      !- Solar Absorptance
+    0.7;                      !- Visible Absorptance
+
+WINDOWMATERIAL:SIMPLEGLAZINGSYSTEM,
+    single_glass,             !- Name
+    5.8,                      !- UFactor {W/m2-K}
+    0.8;                      !- Solar Heat Gain Coefficient
+
+CONSTRUCTION,
+    wall,                     !- Name
+    plaster,                  !- Outside Layer
+    brick,                    !- Layer 2
+    plaster;                  !- Layer 3
+
+CONSTRUCTION,
+    floor,                    !- Name
+    plaster,                  !- Outside Layer
+    rcc;                      !- Layer 2
+
+CONSTRUCTION,
+    roof,                     !- Name
+    roof_top,                 !- Outside Layer
+    plaster;                  !- Layer 2
+
+CONSTRUCTION,
+    partition,                !- Name
+    plaster,                  !- Outside Layer
+    brick_115,                !- Layer 2
+    plaster;                  !- Layer 3
+
+CONSTRUCTION,
+    door,                     !- Name
+    wood;                     !- Outside Layer
+
+CONSTRUCTION,
+    window,                   !- Name
+    single_glass;             !- Outside Layer
+
+GLOBALGEOMETRYRULES,
+    UpperLeftCorner,          !- Starting Vertex Position
+    Counterclockwise,         !- Vertex Entry Direction
+    Relative,                 !- Coordinate System
+    Relative,                 !- Daylighting Reference Point Coordinate System
+    Relative;                 !- Rectangular Surface Coordinate System
+
+ZONE,
+    BEDROOM,                  !- Name
+    0,                        !- Direction of Relative North {deg}
+    0,                        !- X Origin {m}
+    0,                        !- Y Origin {m}
+    0,                        !- Z Origin {m}
+    1,                        !- Type
+    1,                        !- Multiplier
+    autocalculate,            !- Ceiling Height {m}
+    autocalculate,            !- Volume {m3}
+    autocalculate,            !- Floor Area {m2}
+    ,                         !- Zone Inside Convection Algorithm
+    ,                         !- Zone Outside Convection Algorithm
+    Yes;                      !- Part of Total Floor Area
+
+ZONE,
+    STORE,                    !- Name
+    0,                        !- Direction of Relative North {deg}
+    0,                        !- X Origin {m}
+    0,                        !- Y Origin {m}
+    0,                        !- Z Origin {m}
+    1,                        !- Type
+    1,                        !- Multiplier
+    autocalculate,            !- Ceiling Height {m}
+    autocalculate,            !- Volume {m3}
+    autocalculate,            !- Floor Area {m2}
+    ,                         !- Zone Inside Convection Algorithm
+    ,                         !- Zone Outside Convection Algorithm
+    Yes;                      !- Part of Total Floor Area
+
+ZONE,
+    TOILET,                   !- Name
+    0,                        !- Direction of Relative North {deg}
+    0,                        !- X Origin {m}
+    0,                        !- Y Origin {m}
+    0,                        !- Z Origin {m}
+    1,                        !- Type
+    1,                        !- Multiplier
+    autocalculate,            !- Ceiling Height {m}
+    autocalculate,            !- Volume {m3}
+    autocalculate,            !- Floor Area {m2}
+    ,                         !- Zone Inside Convection Algorithm
+    ,                         !- Zone Outside Convection Algorithm
+    Yes;                      !- Part of Total Floor Area
+
+ZONE,
+    KITCHEN,                  !- Name
+    0,                        !- Direction of Relative North {deg}
+    0,                        !- X Origin {m}
+    0,                        !- Y Origin {m}
+    0,                        !- Z Origin {m}
+    1,                        !- Type
+    1,                        !- Multiplier
+    autocalculate,            !- Ceiling Height {m}
+    autocalculate,            !- Volume {m3}
+    autocalculate,            !- Floor Area {m2}
+    ,                         !- Zone Inside Convection Algorithm
+    ,                         !- Zone Outside Convection Algorithm
+    Yes;                      !- Part of Total Floor Area
+
+ZONE,
+    LIVING,                   !- Name
+    0,                        !- Direction of Relative North {deg}
+    0,                        !- X Origin {m}
+    0,                        !- Y Origin {m}
+    0,                        !- Z Origin {m}
+    1,                        !- Type
+    1,                        !- Multiplier
+    autocalculate,            !- Ceiling Height {m}
+    autocalculate,            !- Volume {m3}
+    autocalculate,            !- Floor Area {m2}
+    ,                         !- Zone Inside Convection Algorithm
+    ,                         !- Zone Outside Convection Algorithm
+    Yes;                      !- Part of Total Floor Area
+
+BUILDINGSURFACE:DETAILED,
+    iw_bedroom_south_26.23,    !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    BEDROOM,                  !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_living_north_26.23,    !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_bedroom_north_26.23,    !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    BEDROOM,                  !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_bedroom_west_2.37,     !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    BEDROOM,                  !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    4.61,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    4.61,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_bedroom_west_4.61,     !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    BEDROOM,                  !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_toilet_east_4.61,      !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    4.61,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    4.61,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_bedroom_east_2.37,     !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    BEDROOM,                  !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_store_west_2.37,       !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_store_south_28.20,     !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    STORE,                    !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_kitchen_north_28.20,    !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    29.47,                    !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    29.47,                    !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_store_north_28.20,     !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    STORE,                    !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    29.47,                    !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    29.47,                    !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_store_west_2.37,       !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    STORE,                    !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_bedroom_east_2.37,     !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_store_east_2.37,       !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    STORE,                    !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    29.47,                    !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    29.47,                    !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    29.47,                    !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    29.47,                    !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_toilet_south_24.98,    !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    TOILET,                   !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    24.98,                    !- Vertex 1 Xcoordinate {m}
+    4.61,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    24.98,                    !- Vertex 2 Xcoordinate {m}
+    4.61,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    4.61,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    4.61,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_toilet_north_24.98,    !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    TOILET,                   !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    6.97,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    6.97,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    24.98,                    !- Vertex 3 Xcoordinate {m}
+    6.97,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    24.98,                    !- Vertex 4 Xcoordinate {m}
+    6.97,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    pw_toilet_west_4.61,      !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    TOILET,                   !- Zone Name
+    ,                         !- Space Name
+    Adiabatic,                !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    24.98,                    !- Vertex 1 Xcoordinate {m}
+    6.97,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    24.98,                    !- Vertex 2 Xcoordinate {m}
+    6.97,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    24.98,                    !- Vertex 3 Xcoordinate {m}
+    4.61,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    24.98,                    !- Vertex 4 Xcoordinate {m}
+    4.61,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_toilet_east_4.61,      !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    TOILET,                   !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_bedroom_west_4.61,     !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    4.61,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    4.61,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_toilet_east_5.86,      !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    TOILET,                   !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    6.97,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    6.97,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_kitchen_south_28.20,    !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    KITCHEN,                  !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    29.47,                    !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    29.47,                    !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_kitchen_north_28.20,    !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    KITCHEN,                  !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_store_south_28.20,     !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    29.47,                    !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    29.47,                    !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_kitchen_west_0.23,     !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    KITCHEN,                  !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_living_east_0.23,      !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_kitchen_east_0.23,     !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    KITCHEN,                  !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    29.47,                    !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    29.47,                    !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    29.47,                    !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    29.47,                    !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_living_south_26.23,    !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    LIVING,                   !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_living_north_26.23,    !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    LIVING,                   !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_bedroom_south_26.23,    !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    ew_living_west_0.23,      !- Name
+    Wall,                     !- Surface Type
+    wall,                     !- Construction Name
+    LIVING,                   !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    iw_living_east_0.23,      !- Name
+    Wall,                     !- Surface Type
+    partition,                !- Construction Name
+    LIVING,                   !- Zone Name
+    ,                         !- Space Name
+    Surface,                  !- Outside Boundary Condition
+    iw_kitchen_west_0.23,     !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    roof_bedroom_26.23_2.37,    !- Name
+    Roof,                     !- Surface Type
+    roof,                     !- Construction Name
+    BEDROOM,                  !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    3,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    3,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    floor_bedroom_26.23_2.37,    !- Name
+    Floor,                    !- Surface Type
+    floor,                    !- Construction Name
+    BEDROOM,                  !- Zone Name
+    ,                         !- Space Name
+    Adiabatic,                !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    0,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    0;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    roof_store_28.20_2.37,    !- Name
+    Roof,                     !- Surface Type
+    roof,                     !- Construction Name
+    STORE,                    !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    29.47,                    !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    3,                        !- Vertex 2 Zcoordinate {m}
+    29.47,                    !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    3,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    floor_store_28.20_2.37,    !- Name
+    Floor,                    !- Surface Type
+    floor,                    !- Construction Name
+    STORE,                    !- Zone Name
+    ,                         !- Space Name
+    Adiabatic,                !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    0,                        !- Vertex 1 Zcoordinate {m}
+    29.47,                    !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    29.47,                    !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    0;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    roof_toilet_24.98_4.61,    !- Name
+    Roof,                     !- Surface Type
+    roof,                     !- Construction Name
+    TOILET,                   !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    24.98,                    !- Vertex 1 Xcoordinate {m}
+    4.61,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    4.61,                     !- Vertex 2 Ycoordinate {m}
+    3,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    6.97,                     !- Vertex 3 Ycoordinate {m}
+    3,                        !- Vertex 3 Zcoordinate {m}
+    24.98,                    !- Vertex 4 Xcoordinate {m}
+    6.97,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    floor_toilet_24.98_4.61,    !- Name
+    Floor,                    !- Surface Type
+    floor,                    !- Construction Name
+    TOILET,                   !- Zone Name
+    ,                         !- Space Name
+    Adiabatic,                !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    24.98,                    !- Vertex 1 Xcoordinate {m}
+    6.97,                     !- Vertex 1 Ycoordinate {m}
+    0,                        !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    6.97,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    4.61,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    24.98,                    !- Vertex 4 Xcoordinate {m}
+    4.61,                     !- Vertex 4 Ycoordinate {m}
+    0;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    roof_kitchen_28.20_0.23,    !- Name
+    Roof,                     !- Surface Type
+    roof,                     !- Construction Name
+    KITCHEN,                  !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    29.47,                    !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    3,                        !- Vertex 2 Zcoordinate {m}
+    29.47,                    !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    3,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    floor_kitchen_28.20_0.23,    !- Name
+    Floor,                    !- Surface Type
+    floor,                    !- Construction Name
+    KITCHEN,                  !- Zone Name
+    ,                         !- Space Name
+    Adiabatic,                !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    0,                        !- Vertex 1 Zcoordinate {m}
+    29.47,                    !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    29.47,                    !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    0;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    roof_living_26.23_0.23,    !- Name
+    Roof,                     !- Surface Type
+    roof,                     !- Construction Name
+    LIVING,                   !- Zone Name
+    ,                         !- Space Name
+    Outdoors,                 !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    SunExposed,               !- Sun Exposure
+    WindExposed,              !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    3,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    3,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    3,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    3;                        !- Vertex 4 Zcoordinate {m}
+
+BUILDINGSURFACE:DETAILED,
+    floor_living_26.23_0.23,    !- Name
+    Floor,                    !- Surface Type
+    floor,                    !- Construction Name
+    LIVING,                   !- Zone Name
+    ,                         !- Space Name
+    Adiabatic,                !- Outside Boundary Condition
+    ,                         !- Outside Boundary Condition Object
+    NoSun,                    !- Sun Exposure
+    NoWind,                   !- Wind Exposure
+    autocalculate,            !- View Factor to Ground
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    0,                        !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    0;                        !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    window_store_0,           !- Name
+    Window,                   !- Surface Type
+    window,                   !- Construction Name
+    ew_store_north_28.20,     !- Building Surface Name
+    ,                         !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    29.35,                    !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    29.35,                    !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0.9,                      !- Vertex 2 Zcoordinate {m}
+    28.55,                    !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    0.9,                      !- Vertex 3 Zcoordinate {m}
+    28.55,                    !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    window_kitchen_1,         !- Name
+    Window,                   !- Surface Type
+    window,                   !- Construction Name
+    ew_kitchen_south_28.20,    !- Building Surface Name
+    ,                         !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    28.6,                     !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    28.6,                     !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    0.9,                      !- Vertex 2 Zcoordinate {m}
+    29.3,                     !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0.9,                      !- Vertex 3 Zcoordinate {m}
+    29.3,                     !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    window_living_2,          !- Name
+    Window,                   !- Surface Type
+    window,                   !- Construction Name
+    ew_living_south_26.23,    !- Building Surface Name
+    ,                         !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    26.3,                     !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    26.3,                     !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    0.9,                      !- Vertex 2 Zcoordinate {m}
+    27,                       !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0.9,                      !- Vertex 3 Zcoordinate {m}
+    27,                       !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    ventilator_toilet_3,      !- Name
+    Window,                   !- Surface Type
+    window,                   !- Construction Name
+    ew_toilet_north_24.98,    !- Building Surface Name
+    ,                         !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    26,                       !- Vertex 1 Xcoordinate {m}
+    6.97,                     !- Vertex 1 Ycoordinate {m}
+    2.4,                      !- Vertex 1 Zcoordinate {m}
+    26,                       !- Vertex 2 Xcoordinate {m}
+    6.97,                     !- Vertex 2 Ycoordinate {m}
+    1.8,                      !- Vertex 2 Zcoordinate {m}
+    25.25,                    !- Vertex 3 Xcoordinate {m}
+    6.97,                     !- Vertex 3 Ycoordinate {m}
+    1.8,                      !- Vertex 3 Zcoordinate {m}
+    25.25,                    !- Vertex 4 Xcoordinate {m}
+    6.97,                     !- Vertex 4 Ycoordinate {m}
+    2.4;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    balcony_door_bedroom_4,    !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    ew_bedroom_north_26.23,    !- Building Surface Name
+    ,                         !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    28.05,                    !- Vertex 1 Xcoordinate {m}
+    5.86,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    28.05,                    !- Vertex 2 Xcoordinate {m}
+    5.86,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    27.3,                     !- Vertex 3 Xcoordinate {m}
+    5.86,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    27.3,                     !- Vertex 4 Xcoordinate {m}
+    5.86,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    balcony_door_toilet_5,    !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    ew_toilet_east_5.86,      !- Building Surface Name
+    ,                         !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    26.23,                    !- Vertex 1 Xcoordinate {m}
+    6.15,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    26.23,                    !- Vertex 2 Xcoordinate {m}
+    6.15,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    26.23,                    !- Vertex 3 Xcoordinate {m}
+    6.85,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    26.23,                    !- Vertex 4 Xcoordinate {m}
+    6.85,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    entrance_living_6,        !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    ew_living_south_26.23,    !- Building Surface Name
+    ,                         !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    27.2,                     !- Vertex 1 Xcoordinate {m}
+    0.23,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    27.2,                     !- Vertex 2 Xcoordinate {m}
+    0.23,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    27.95,                    !- Vertex 3 Xcoordinate {m}
+    0.23,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    27.95,                    !- Vertex 4 Xcoordinate {m}
+    0.23,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    door_bedroom_store_0,     !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    iw_bedroom_east_2.37,     !- Building Surface Name
+    door_store_bedroom_0,     !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    2.57,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    2.57,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    3.32,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    3.32,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    door_store_bedroom_0,     !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    iw_store_west_2.37,       !- Building Surface Name
+    door_bedroom_store_0,     !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    3.32,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    3.32,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    2.57,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    2.57,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    door_bedroom_living_1,    !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    iw_bedroom_south_26.23,    !- Building Surface Name
+    door_living_bedroom_1,    !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    27.34,                    !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    27.34,                    !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.08,                    !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.08,                    !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    door_living_bedroom_1,    !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    iw_living_north_26.23,    !- Building Surface Name
+    door_bedroom_living_1,    !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    28.08,                    !- Vertex 1 Xcoordinate {m}
+    2.37,                     !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    28.08,                    !- Vertex 2 Xcoordinate {m}
+    2.37,                     !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    27.34,                    !- Vertex 3 Xcoordinate {m}
+    2.37,                     !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    27.34,                    !- Vertex 4 Xcoordinate {m}
+    2.37,                     !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    door_kitchen_living_2,    !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    iw_kitchen_west_0.23,     !- Building Surface Name
+    door_living_kitchen_2,    !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    1.6,                      !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    1.6,                      !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    0.9,                      !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    0.9,                      !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+FENESTRATIONSURFACE:DETAILED,
+    door_living_kitchen_2,    !- Name
+    Door,                     !- Surface Type
+    door,                     !- Construction Name
+    iw_living_east_0.23,      !- Building Surface Name
+    door_kitchen_living_2,    !- Outside Boundary Condition Object
+    autocalculate,            !- View Factor to Ground
+    ,                         !- Frame and Divider Name
+    1,                        !- Multiplier
+    4,                        !- Number of Vertices
+    28.2,                     !- Vertex 1 Xcoordinate {m}
+    0.9,                      !- Vertex 1 Ycoordinate {m}
+    2.1,                      !- Vertex 1 Zcoordinate {m}
+    28.2,                     !- Vertex 2 Xcoordinate {m}
+    0.9,                      !- Vertex 2 Ycoordinate {m}
+    0,                        !- Vertex 2 Zcoordinate {m}
+    28.2,                     !- Vertex 3 Xcoordinate {m}
+    1.6,                      !- Vertex 3 Ycoordinate {m}
+    0,                        !- Vertex 3 Zcoordinate {m}
+    28.2,                     !- Vertex 4 Xcoordinate {m}
+    1.6,                      !- Vertex 4 Ycoordinate {m}
+    2.1;                      !- Vertex 4 Zcoordinate {m}
+
+INTERNALMASS,
+    furniture_BEDROOM,        !- Name
+    partition,                !- Construction Name
+    BEDROOM,                  !- Zone or ZoneList Name
+    ,                         !- Space or SpaceList Name
+    53.64;                    !- Surface Area {m2}
+
+INTERNALMASS,
+    furniture_STORE,          !- Name
+    partition,                !- Construction Name
+    STORE,                    !- Zone or ZoneList Name
+    ,                         !- Space or SpaceList Name
+    34.58;                    !- Surface Area {m2}
+
+INTERNALMASS,
+    furniture_TOILET,         !- Name
+    partition,                !- Construction Name
+    TOILET,                   !- Zone or ZoneList Name
+    ,                         !- Space or SpaceList Name
+    23.01;                    !- Surface Area {m2}
+
+INTERNALMASS,
+    furniture_KITCHEN,        !- Name
+    partition,                !- Construction Name
+    KITCHEN,                  !- Zone or ZoneList Name
+    ,                         !- Space or SpaceList Name
+    21.2;                     !- Surface Area {m2}
+
+INTERNALMASS,
+    furniture_LIVING,         !- Name
+    partition,                !- Construction Name
+    LIVING,                   !- Zone or ZoneList Name
+    ,                         !- Space or SpaceList Name
+    32.89;                    !- Surface Area {m2}
+
+SHADING:OVERHANG,
+    overhang_window_store_0,    !- Name
+    window_store_0,           !- Window or Door Name
+    0.9000000000000001,       !- Height above Window or Door {m}
+    90,                       !- Tilt Angle from WindowDoor {deg}
+    0,                        !- Left extension from WindowDoor Width {m}
+    0,                        !- Right extension from WindowDoor Width {m}
+    1.1100000000000003;       !- Depth {m}
+
+SHADING:OVERHANG,
+    overhang_window_living_2,    !- Name
+    window_living_2,          !- Window or Door Name
+    0.9000000000000001,       !- Height above Window or Door {m}
+    90,                       !- Tilt Angle from WindowDoor {deg}
+    0,                        !- Left extension from WindowDoor Width {m}
+    0,                        !- Right extension from WindowDoor Width {m}
+    1.2;                      !- Depth {m}
+
+SHADING:OVERHANG,
+    overhang_balcony_door_bedroom_4,    !- Name
+    balcony_door_bedroom_4,    !- Window or Door Name
+    0.8999999999999999,       !- Height above Window or Door {m}
+    90,                       !- Tilt Angle from WindowDoor {deg}
+    0,                        !- Left extension from WindowDoor Width {m}
+    0,                        !- Right extension from WindowDoor Width {m}
+    1.1100000000000003;       !- Depth {m}
+
+SHADING:OVERHANG,
+    overhang_entrance_living_6,    !- Name
+    entrance_living_6,        !- Window or Door Name
+    0.8999999999999999,       !- Height above Window or Door {m}
+    90,                       !- Tilt Angle from WindowDoor {deg}
+    0,                        !- Left extension from WindowDoor Width {m}
+    0,                        !- Right extension from WindowDoor Width {m}
+    1.2;                      !- Depth {m}
+
+PEOPLE,
+    people_bedroom,           !- Name
+    BEDROOM,                  !- Zone or ZoneList or Space or SpaceList Name
+    in_bedroom,               !- Number of People Schedule Name
+    People,                   !- Number of People Calculation Method
+    4,                        !- Number of People
+    ,                         !- People per Floor Area {person/m2}
+    ,                         !- Floor Area per Person {m2/person}
+    0.3,                      !- Fraction Radiant
+    autocalculate,            !- Sensible Heat Fraction
+    activity_w,               !- Activity Level Schedule Name
+    3.82e-08,                 !- Carbon Dioxide Generation Rate {m3/s-W}
+    No,                       !- Enable ASHRAE 55 Comfort Warnings
+    EnclosureAveraged,        !- Mean Radiant Temperature Calculation Type
+    ,                         !- Surface NameAngle Factor List Name
+    ,                         !- Work Efficiency Schedule Name
+    ClothingInsulationSchedule,    !- Clothing Insulation Calculation Method
+    ,                         !- Clothing Insulation Calculation Method Schedule Name
+    ,                         !- Clothing Insulation Schedule Name
+    ,                         !- Air Velocity Schedule Name
+    ,                         !- Thermal Comfort Model 1 Type
+    ,                         !- Thermal Comfort Model 2 Type
+    ,                         !- Thermal Comfort Model 3 Type
+    ,                         !- Thermal Comfort Model 4 Type
+    ,                         !- Thermal Comfort Model 5 Type
+    ,                         !- Thermal Comfort Model 6 Type
+    ,                         !- Thermal Comfort Model 7 Type
+    ,                         !- Ankle Level Air Velocity Schedule Name
+    15.56,                    !- Cold Stress Temperature Threshold {C}
+    30;                       !- Heat Stress Temperature Threshold {C}
+
+PEOPLE,
+    people_living,            !- Name
+    LIVING,                   !- Zone or ZoneList or Space or SpaceList Name
+    in_living,                !- Number of People Schedule Name
+    People,                   !- Number of People Calculation Method
+    4,                        !- Number of People
+    ,                         !- People per Floor Area {person/m2}
+    ,                         !- Floor Area per Person {m2/person}
+    0.3,                      !- Fraction Radiant
+    autocalculate,            !- Sensible Heat Fraction
+    activity_w,               !- Activity Level Schedule Name
+    3.82e-08,                 !- Carbon Dioxide Generation Rate {m3/s-W}
+    No,                       !- Enable ASHRAE 55 Comfort Warnings
+    EnclosureAveraged,        !- Mean Radiant Temperature Calculation Type
+    ,                         !- Surface NameAngle Factor List Name
+    ,                         !- Work Efficiency Schedule Name
+    ClothingInsulationSchedule,    !- Clothing Insulation Calculation Method
+    ,                         !- Clothing Insulation Calculation Method Schedule Name
+    ,                         !- Clothing Insulation Schedule Name
+    ,                         !- Air Velocity Schedule Name
+    ,                         !- Thermal Comfort Model 1 Type
+    ,                         !- Thermal Comfort Model 2 Type
+    ,                         !- Thermal Comfort Model 3 Type
+    ,                         !- Thermal Comfort Model 4 Type
+    ,                         !- Thermal Comfort Model 5 Type
+    ,                         !- Thermal Comfort Model 6 Type
+    ,                         !- Thermal Comfort Model 7 Type
+    ,                         !- Ankle Level Air Velocity Schedule Name
+    15.56,                    !- Cold Stress Temperature Threshold {C}
+    30;                       !- Heat Stress Temperature Threshold {C}
+
+ELECTRICEQUIPMENT,
+    appliances_kitchen,       !- Name
+    KITCHEN,                  !- Zone or ZoneList or Space or SpaceList Name
+    appliance_use,            !- Schedule Name
+    EquipmentLevel,           !- Design Level Calculation Method
+    50,                       !- Design Level {W}
+    ,                         !- Watts per Floor Area {W/m2}
+    ,                         !- Watts per Person {W/person}
+    0.2,                      !- Fraction Latent
+    0.3,                      !- Fraction Radiant
+    0,                        !- Fraction Lost
+    General;                  !- EndUse Subcategory
+
+ELECTRICEQUIPMENT,
+    appliances_living,        !- Name
+    LIVING,                   !- Zone or ZoneList or Space or SpaceList Name
+    appliance_use,            !- Schedule Name
+    EquipmentLevel,           !- Design Level Calculation Method
+    50,                       !- Design Level {W}
+    ,                         !- Watts per Floor Area {W/m2}
+    ,                         !- Watts per Person {W/person}
+    0.2,                      !- Fraction Latent
+    0.3,                      !- Fraction Radiant
+    0,                        !- Fraction Lost
+    General;                  !- EndUse Subcategory
+
+AIRFLOWNETWORK:SIMULATIONCONTROL,
+    afn,                      !- Name
+    MultizoneWithoutDistribution,    !- AirflowNetwork Control
+    SurfaceAverageCalculation,    !- Wind Pressure Coefficient Type
+    OpeningHeight,            !- Height Selection for Local Wind Pressure Calculation
+    LowRise,                  !- Building Type
+    500,                      !- Maximum Number of Iterations {dimensionless}
+    ZeroNodePressures,        !- Initialization Type
+    0.0001,                   !- Relative Airflow Convergence Tolerance {dimensionless}
+    1e-06,                    !- Absolute Airflow Convergence Tolerance {kg/s}
+    -0.5,                     !- Convergence Acceleration Limit {dimensionless}
+    0,                        !- Azimuth Angle of Long Axis of Building {deg}
+    0.6661721068249257,       !- Ratio of Building Width Along Short Axis to Width Along Long Axis
+    No,                       !- Height Dependence of External Node Temperature
+    SkylineLU,                !- Solver
+    No,                       !- Allow Unsupported Zone Equipment
+    No;                       !- Do Distribution Duct Sizing Calculation
+
+AIRFLOWNETWORK:MULTIZONE:ZONE,
+    BEDROOM,                  !- Zone Name
+    Constant,                 !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    1,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    windows_open,             !- Venting Availability Schedule Name
+    Standard,                 !- Single Sided Wind Pressure Coefficient Algorithm
+    10;                       !- Facade Width {m}
+
+AIRFLOWNETWORK:MULTIZONE:ZONE,
+    STORE,                    !- Zone Name
+    Constant,                 !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    1,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    windows_open,             !- Venting Availability Schedule Name
+    Standard,                 !- Single Sided Wind Pressure Coefficient Algorithm
+    10;                       !- Facade Width {m}
+
+AIRFLOWNETWORK:MULTIZONE:ZONE,
+    TOILET,                   !- Zone Name
+    Constant,                 !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    1,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    windows_open,             !- Venting Availability Schedule Name
+    Standard,                 !- Single Sided Wind Pressure Coefficient Algorithm
+    10;                       !- Facade Width {m}
+
+AIRFLOWNETWORK:MULTIZONE:ZONE,
+    KITCHEN,                  !- Zone Name
+    Constant,                 !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    1,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    windows_open,             !- Venting Availability Schedule Name
+    Standard,                 !- Single Sided Wind Pressure Coefficient Algorithm
+    10;                       !- Facade Width {m}
+
+AIRFLOWNETWORK:MULTIZONE:ZONE,
+    LIVING,                   !- Zone Name
+    Constant,                 !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    1,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    windows_open,             !- Venting Availability Schedule Name
+    Standard,                 !- Single Sided Wind Pressure Coefficient Algorithm
+    10;                       !- Facade Width {m}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    window_store_0,           !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    0.5,                      !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    window_kitchen_1,         !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    0.5,                      !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    window_living_2,          !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    0.5,                      !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ventilator_toilet_3,      !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    0.5,                      !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    balcony_door_bedroom_4,    !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    balcony_door_toilet_5,    !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    door_bedroom_store_0,     !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    Constant,                 !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    always_on,                !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    door_bedroom_living_1,    !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    Constant,                 !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    always_on,                !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    door_kitchen_living_2,    !- Surface Name
+    opening,                  !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    Constant,                 !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    always_on,                !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_bedroom_north_26.23,    !- Surface Name
+    leak_ew_bedroom_north_26.23,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_bedroom_west_2.37,     !- Surface Name
+    leak_ew_bedroom_west_2.37,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_store_north_28.20,     !- Surface Name
+    leak_ew_store_north_28.20,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_store_east_2.37,       !- Surface Name
+    leak_ew_store_east_2.37,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_toilet_south_24.98,    !- Surface Name
+    leak_ew_toilet_south_24.98,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_toilet_north_24.98,    !- Surface Name
+    leak_ew_toilet_north_24.98,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_toilet_east_5.86,      !- Surface Name
+    leak_ew_toilet_east_5.86,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_kitchen_south_28.20,    !- Surface Name
+    leak_ew_kitchen_south_28.20,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_kitchen_east_0.23,     !- Surface Name
+    leak_ew_kitchen_east_0.23,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_living_south_26.23,    !- Surface Name
+    leak_ew_living_south_26.23,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE,
+    ew_living_west_0.23,      !- Surface Name
+    leak_ew_living_west_0.23,    !- Leakage Component Name
+    ,                         !- External Node Name
+    1,                        !- WindowDoor Opening Factor or Crack Factor {dimensionless}
+    ZoneLevel,                !- Ventilation Control Mode
+    ,                         !- Ventilation Control Zone Temperature Setpoint Schedule Name
+    0,                        !- Minimum Venting Open Factor {dimensionless}
+    0,                        !- Indoor and Outdoor Temperature Difference Lower Limit For Maximum Venting Open Factor {deltaC}
+    100,                      !- Indoor and Outdoor Temperature Difference Upper Limit for Minimum Venting Open Factor {deltaC}
+    0,                        !- Indoor and Outdoor Enthalpy Difference Lower Limit For Maximum Venting Open Factor {deltaJ/kg}
+    300000,                   !- Indoor and Outdoor Enthalpy Difference Upper Limit for Minimum Venting Open Factor {deltaJ/kg}
+    ,                         !- Venting Availability Schedule Name
+    ,                         !- Occupant Ventilation Control Name
+    PolygonHeight,            !- Equivalent Rectangle Method
+    1;                        !- Equivalent Rectangle Aspect Ratio {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:REFERENCECRACKCONDITIONS,
+    ref_crack,                !- Name
+    20,                       !- Reference Temperature {C}
+    101325,                   !- Reference Barometric Pressure {Pa}
+    0;                        !- Reference Humidity Ratio {kgWater/kgDryAir}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_bedroom_north_26.23,    !- Name
+    4.728000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_bedroom_west_2.37,    !- Name
+    5.376000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_store_north_28.20,    !- Name
+    3.048000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_store_east_2.37,    !- Name
+    8.376000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_toilet_south_24.98,    !- Name
+    0.003,                    !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_toilet_north_24.98,    !- Name
+    0.003,                    !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_toilet_east_5.86,    !- Name
+    2.664000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_kitchen_south_28.20,    !- Name
+    3.048000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_kitchen_east_0.23,    !- Name
+    5.136000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_living_south_26.23,    !- Name
+    4.728000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA,
+    leak_ew_living_west_0.23,    !- Name
+    5.136000e-03,             !- Effective Leakage Area {m2}
+    1,                        !- Discharge Coefficient {dimensionless}
+    4,                        !- Reference Pressure Difference {Pa}
+    0.65;                     !- Air Mass Flow Exponent {dimensionless}
+
+AIRFLOWNETWORK:MULTIZONE:COMPONENT:SIMPLEOPENING,
+    opening,                  !- Name
+    0.001,                    !- Air Mass Flow Coefficient When Opening is Closed {kg/s-m}
+    0.65,                     !- Air Mass Flow Exponent When Opening is Closed {dimensionless}
+    0.0001,                   !- Minimum Density Difference for TwoWay Flow {kg/m3}
+    0.6;                      !- Discharge Coefficient {dimensionless}
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    Zone Mean Air Temperature,    !- Variable Name
+    Hourly;                   !- Reporting Frequency
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    Zone Mean Radiant Temperature,    !- Variable Name
+    Hourly;                   !- Reporting Frequency
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    Zone Air Relative Humidity,    !- Variable Name
+    Hourly;                   !- Reporting Frequency
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    Site Outdoor Air Drybulb Temperature,    !- Variable Name
+    Hourly;                   !- Reporting Frequency
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    Site Outdoor Air Relative Humidity,    !- Variable Name
+    Hourly;                   !- Reporting Frequency
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    AFN Zone Ventilation Air Change Rate,    !- Variable Name
+    Hourly;                   !- Reporting Frequency
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    AFN Zone Infiltration Air Change Rate,    !- Variable Name
+    Hourly;                   !- Reporting Frequency
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    Site Wind Speed,          !- Variable Name
+    Hourly;                   !- Reporting Frequency
+
+OUTPUT:VARIABLE,
+    *,                        !- Key Value
+    Site Wind Direction,      !- Variable Name
+    Hourly;                   !- Reporting Frequency

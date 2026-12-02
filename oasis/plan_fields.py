@@ -1,8 +1,8 @@
 """Climate fields across a floor plan: a value at every point of every room, not one per room.
 
-EnergyPlus treats each room's air as fully mixed, so air temperature and humidity stay one
-value per room. Three things do change across a room, and are worked out here from the same
-EnergyPlus run (build_layout_idf with field_outputs=True):
+EnergyPlus treats each room's air as fully mixed, so humidity stays one value per room. Four
+things are spread across a room here, from the same EnergyPlus run (build_layout_idf with
+field_outputs=True):
 
   radiant   mean radiant temperature at a seated person (0.6 m): every wall, window, door, floor
             and ceiling patch weighted by how much of the person's view it fills (solid angle /
@@ -19,6 +19,9 @@ EnergyPlus run (build_layout_idf with field_outputs=True):
             the room's mean (operative temperature at low air speed) and lowered by the cooling
             effect of the point's air speed (ASHRAE 55, as metrics.fan_credit_c does per room).
             At the room's mean radiant temperature and 0.4 m/s it equals the room value.
+  air temp  steady heat transport in the same 2D wind (air_field): outdoor air in at the windows,
+            mixing (more under a fan), convection to every wall, floor and ceiling at its simulated
+            temperature; each room's mean then set to EnergyPlus's room air temperature.
 
 fields(path, hour) -> grids; render(...) -> a PNG in the manner of a CFD plan.
 """
@@ -322,17 +325,21 @@ def flow_field(g, lay, segs, df, hour):
             inl.append((rr, cc, q_in / area * nx_, q_in / area * ny_))
         else:
             outl.append((rr, cc, rr + ny_, cc + nx_))
+    inlet = np.zeros(room.shape, bool)                # window cells where outdoor air comes in
+    for rr, cc, vx, vy in inl:
+        if np.hypot(vx, vy) > 1e-3:
+            inlet[rr, cc] = True
     if not inl:
-        return np.zeros(room.shape), np.zeros(room.shape), fluid
+        return np.zeros(room.shape), np.zeros(room.shape), fluid, inlet
     v_max = max(np.hypot(a[2], a[3]) for a in inl)
     if v_max < 1e-3:
-        return np.zeros(room.shape), np.zeros(room.shape), fluid
+        return np.zeros(room.shape), np.zeros(room.shape), fluid, inlet
     scale = LBM_U / v_max
     cat = lambda L, k: np.concatenate([np.atleast_1d(np.broadcast_to(x[k], x[0].shape)) for x in L]) if L else np.zeros(0, int)
     inlets = (cat(inl, 0), cat(inl, 1), cat(inl, 2) * scale, cat(inl, 3) * scale)
     outlets = (cat(outl, 0), cat(outl, 1), cat(outl, 2), cat(outl, 3))
     ux, uy = lbm(fluid, inlets, outlets)
-    return ux / scale, uy / scale, fluid
+    return ux / scale, uy / scale, fluid, inlet
 
 
 def fan_field(g, lay, room_fan_on):
@@ -348,6 +355,70 @@ def fan_field(g, lay, room_fan_on):
         bell = FAN_BASE + (1 - FAN_BASE) * np.exp(-((g["X"] - cx) ** 2 + (g["Y"] - cy) ** 2) / FAN_BELL_M ** 2)
         v[m] = bell[m] * FAN_AIR_SPEED_MS / bell[m].mean()
     return v
+
+
+# --- Air temperature -------------------------------------------------------------------
+H_WALL = 3.0          # W/m2K, inside convection at a wall (still air, ISO 6946 / ASHRAE natural convection; chosen)
+H_HORIZ = 1.5         # W/m2K each for floor and ceiling (weak, stratified; chosen)
+H_FAN_X = 2.0         # convection multiplied by this under a running fan (forced; chosen)
+K_STILL = 0.005       # m2/s, eddy diffusivity of room air with no fan (chosen)
+K_FAN = 0.05          # m2/s, with the ceiling fan running: it mixes the room (chosen)
+RHO_CP = 1.2 * 1005   # J/m3K, air
+
+
+def air_field(g, lay, fluid, inlet, ux, uy, t_out, wall_t, horiz_t, fan_rooms, zone_t):
+    """Air temperature across the plan, °C: steady heat transport in the 2D wind field.
+
+    Each cell's air is carried by the plan's wind (upwind advection), spread by mixing (eddy
+    diffusivity, larger under a running fan) and pulled towards the temperature of the walls it
+    touches and of the floor and ceiling above and below it (convection). Outdoor air comes in at
+    the inflowing windows. Each room's mean is then set to EnergyPlus's room air temperature, so
+    the room value and its energy balance stay EnergyPlus's; the map shows only where in the room
+    the air is warmer or cooler. A screening map, not 3D CFD.
+    wall_t / horiz_t: arrays over the grid (nan where none), fan_rooms: rooms whose fan runs."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import spsolve
+    H = lay["height_m"]
+    ny, nx = fluid.shape
+    idx = -np.ones((ny, nx), int)
+    cells = np.argwhere(fluid)
+    idx[fluid] = np.arange(len(cells))
+    fan = np.isin(g["room"], list(fan_rooms))
+    rows, cols, vals = [], [], []
+    b = np.zeros(len(cells))
+    for n, (i, j) in enumerate(cells):
+        if inlet[i, j]:                                   # outdoor air coming in
+            rows.append(n); cols.append(n); vals.append(1.0); b[n] = t_out
+            continue
+        k = K_FAN if fan[i, j] else K_STILL
+        hx = H_FAN_X if fan[i, j] else 1.0
+        diag = 0.0
+        walls = 0
+        for di, dj, u in ((0, -1, ux[i, j]), (0, 1, -ux[i, j]), (-1, 0, uy[i, j]), (1, 0, -uy[i, j])):
+            ii, jj = i + di, j + dj
+            if not (0 <= ii < ny and 0 <= jj < nx) or not fluid[ii, jj]:
+                walls += 1
+                continue
+            m = idx[ii, jj]
+            c = k / DX ** 2 + max(u, 0.0) / DX           # mixing, + upwind carry when the air comes from there
+            rows.append(n); cols.append(m); vals.append(-c)
+            diag += c
+        a_w = H_WALL * hx * walls / (RHO_CP * DX) if not np.isnan(wall_t[i, j]) else 0.0
+        a_h = 2 * H_HORIZ * hx / (RHO_CP * H) if not np.isnan(horiz_t[i, j]) else 0.0
+        diag += a_w + a_h
+        b[n] = (a_w * wall_t[i, j] if a_w else 0.0) + (a_h * horiz_t[i, j] if a_h else 0.0)
+        if diag == 0:                                     # an isolated cell: hold it at the room value
+            diag, b[n] = 1.0, zone_t.get(g["room"][i, j], t_out)
+        rows.append(n); cols.append(n); vals.append(diag)
+    A = coo_matrix((vals, (rows, cols)), shape=(len(cells), len(cells))).tocsr()
+    T = np.full((ny, nx), np.nan)
+    T[fluid] = spsolve(A, b)
+    for name, tz in zone_t.items():                     # the room mean is EnergyPlus's
+        m = (g["room"] == name) & ~np.isnan(T)
+        if m.any():
+            T[m] += tz - T[m].mean()
+    T[g["room"] == ""] = np.nan
+    return T
 
 
 # --- All fields ----------------------------------------------------------------------
@@ -378,18 +449,21 @@ def fields(path, hour, p=None, epw=None, party=None, cut_hours=None, lock=None):
 
     shape = g["X"].shape
     mrt, t_air, rh, sun = (np.full(shape, np.nan) for _ in range(4))
-    room_vals = {}
+    room_vals, surf_pts = {}, {}
     for name in lay["rooms"]:
         m = g["room"] == name
         if not m.any():
             continue
         pts = np.column_stack([g["X"][m], g["Y"][m], np.full(m.sum(), SEATED_Z)])
-        W, names = view_weights(pts, room_patches(lay, segs, name))
+        patches = room_patches(lay, segs, name)
+        W, names = view_weights(pts, patches)
         T = []
         for n in names:
             v = col(df, n, "Surface Inside Face Temperature [C](Hourly)")
             T.append(v[hour] if v is not None else np.nan)
         T = np.array(T)
+        t_of = dict(zip(names, T))
+        surf_pts[name] = [(c, nrm, t_of[n]) for c, nrm, _, n in patches if not np.isnan(t_of[n])]
         ok = ~np.isnan(T)
         surf = (W[:, ok] @ T[ok]) / W[:, ok].sum(1)
         lit = sun_on_point(pts, name, lay, p, alt, az_b)
@@ -403,8 +477,34 @@ def fields(path, hour, p=None, epw=None, party=None, cut_hours=None, lock=None):
                            "mrt_mean": float(mrt[m].mean()), "mrt_min": float(mrt[m].min()),
                            "mrt_max": float(mrt[m].max())}
 
-    ux, uy, fluid = flow_field(g, lay, segs, df, hour)
+    ux, uy, fluid, inlet = flow_field(g, lay, segs, df, hour)
     v_fan = fan_field(g, lay, not cut)
+    # surface temperatures next to each cell: the nearest wall patch (averaged over the wall's height)
+    # and the floor and ceiling patches above and below it
+    from scipy.spatial import cKDTree
+    wall_t, horiz_t = np.full(shape, np.nan), np.full(shape, np.nan)
+    for name, sp in surf_pts.items():
+        m = g["room"] == name
+        xy = np.column_stack([g["X"][m], g["Y"][m]])
+        vert = [(c[:2], t) for c, nrm, t in sp if nrm[2] == 0]
+        hor = [(c[:2], t) for c, nrm, t in sp if nrm[2] != 0]
+        if vert:
+            keys = sorted({tuple(np.round(c, 3)) for c, _ in vert})
+            col_t = {k: [] for k in keys}
+            for c, t in vert:
+                col_t[tuple(np.round(c, 3))].append(t)
+            tree = cKDTree(np.array(keys))
+            _, k_ = tree.query(xy)
+            wall_t[m] = np.array([np.mean(col_t[keys[q]]) for q in range(len(keys))])[k_]
+        if hor:
+            tree = cKDTree(np.array([c for c, _ in hor]))
+            _, k_ = tree.query(xy, k=min(2, len(hor)))     # the floor and the ceiling patch at the point
+            ht = np.array([t for _, t in hor])
+            horiz_t[m] = ht[k_].mean(1) if k_.ndim == 2 else ht[k_]
+    fan_rooms = [n for n, r in lay["rooms"].items() if r["fan"] and not cut]
+    t_air = air_field(g, lay, fluid, inlet, ux, uy,
+                      float(df["Environment:Site Outdoor Air Drybulb Temperature [C](Hourly)"].to_numpy()[hour]),
+                      wall_t, horiz_t, fan_rooms, {n: v["t"] for n, v in room_vals.items()})
     wind = np.hypot(ux, uy)
     speed = np.hypot(wind, v_fan)
     inside = g["room"] != ""
@@ -557,7 +657,7 @@ def render(F, kind, out_png, title=None, levels=15):
             "speed": "2D flow on a 0.1 m grid driven by EnergyPlus window flows + ceiling fans (screening, not 3D CFD)",
             "mrt": "Seated person, 0.6 m: surface temperatures by view, + sun through the windows (SolarCal)",
             "felt": "Heat index of the room air, with the point's radiant temperature and air speed (ASHRAE 55)",
-            "air": "Zone air temperature, one value per room (EnergyPlus, well mixed)",
+            "air": "Air carried by the 2D wind, mixed (fans), warmed or cooled by each surface; room mean = EnergyPlus (screening)",
             "rh": "Zone relative humidity, one value per room (EnergyPlus, well mixed)"}[kind]
     fig.text(L, 0.02, note, fontsize=6, color="#666")
     out_png = Path(out_png)

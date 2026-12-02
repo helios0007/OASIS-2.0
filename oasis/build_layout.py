@@ -298,6 +298,7 @@ def build_layout_idf(lay, p, out_path):
     partition_m2 = sum((a1 - a0) * H for room, side, fixed, a0, a1, other in segs
                        if other not in (None, "party", room))
     add_gains(idf, p, rooms, partition_m2)
+    add_street_coupling(idf, p, segs)
     add_afn(idf, p, lay, segs, vents, inner)
     if p.get("ac_rooms"):
         add_ac(idf, p, [n for n in p["ac_rooms"] if n in rooms])
@@ -307,6 +308,49 @@ def build_layout_idf(lay, p, out_path):
     out_path.parent.mkdir(parents=True, exist_ok=True)
     idf.saveas(str(out_path))
     return out_path
+
+
+def add_street_coupling(idf, p, segs):
+    """What the street passes to the flat (oasis/coupling.py, from SOLWEIG), on every outside wall and
+    each window or door in it: sky, neighbours' and ground view factors, the ground's surface
+    temperature and reflectance hour by hour. Nothing without p["street_coupling"]."""
+    from oasis import coupling
+    c = p.get("street_coupling")
+    if not c or not c.get("used") or not c.get("run_air_c"):
+        return
+    air = c["run_air_c"]
+    b.add_dated_schedule(idf, "street_air_t", p, air)
+    fens = {}
+    for f in idf.idfobjects["FENESTRATIONSURFACE:DETAILED"]:
+        fens.setdefault(f.Building_Surface_Name, []).append(f.Name)
+    for side in ("north", "east", "south", "west"):
+        s = coupling.for_side(c, (b.FACING[side] + p.get("orientation_deg", 0.0)) % 360)
+        if s is None:
+            continue
+        hours = range(len(air))
+        b.add_dated_schedule(idf, f"street_tg_{side}", p, [air[k] + s["tg_minus_air_c"][k % 24] for k in hours])
+        surr = idf.newidfobject("SURFACEPROPERTY:SURROUNDINGSURFACES", Name=f"surr_{side}", Sky_View_Factor=s["sky"],
+                         Surrounding_Surface_1_Name=f"neighbours_{side}",
+                         Surrounding_Surface_1_View_Factor=max(s["buildings"], 0.001),
+                         Surrounding_Surface_1_Temperature_Schedule_Name="street_air_t")
+        g = idf.newidfobject("SURFACEPROPERTY:GROUNDSURFACES", Name=f"ground_{side}", Ground_Surface_1_Name=f"street_{side}",
+                             Ground_Surface_1_View_Factor=max(s["ground"], 0.001),
+                             Ground_Surface_1_Temperature_Schedule_Name=f"street_tg_{side}")
+        if "reflectance" in s:
+            b.add_dated_schedule(idf, f"street_refl_{side}", p, [s["reflectance"][k % 24] for k in hours])
+            g.Ground_Surface_1_Reflectance_Schedule_Name = f"street_refl_{side}"
+        # eppy fills the unused repeat groups with defaults (0, autocalculate); EnergyPlus refuses them:
+        # keep exactly one surrounding surface and one ground surface
+        surr.Ground_View_Factor = ""                       # the ground's share comes from ground_<side>
+        del surr.obj[9:]
+        del g.obj[6:]
+        for room, sd, fixed, a0, a1, other in segs:
+            if sd != side or other is not None:
+                continue
+            wall = seg_name("ew", room, side, a0)
+            for surf in [wall] + fens.get(wall, []):
+                idf.newidfobject("SURFACEPROPERTY:LOCALENVIRONMENT", Name=f"env_{surf}", Exterior_Surface_Name=surf,
+                                 Surrounding_Surfaces_Object_Name=f"surr_{side}", Ground_Surfaces_Object_Name=f"ground_{side}")
 
 
 def add_gains(idf, p, rooms, partition_m2=0.0):

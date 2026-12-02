@@ -1,0 +1,13 @@
+ ReadVarsESO
+ processing:D:\IAAC\OASIS 2.0\outputs\coupling\runs\without\in.rvi
+ input file:D:\IAAC\OASIS 2.0\outputs\coupling\runs\without\eplusout.eso
+ output file:D:\IAAC\OASIS 2.0\outputs\coupling\runs\without\eplusout.csv
+ getting all vars from:D:\IAAC\OASIS 2.0\outputs\coupling\runs\without\eplusout.eso
+  number variables requested for output=          29
+ ReadVars Run Time=00hr 00min  0.09sec
+ ReadVarsESO program completed successfully.
+ ReadVarsESO
+ processing:D:\IAAC\OASIS 2.0\outputs\coupling\runs\without\in.mvi
+ Requested ESO file=D:\IAAC\OASIS 2.0\outputs\coupling\runs\without\eplusout.mtr
+ does not exist.  ReadVarsESO program terminated.
+ ReadVarsESO program terminated.

@@ -1,0 +1,243 @@
+{
+ "plan": "4e4105f58711c7e9.3dm",
+ "storey": 4,
+ "manifest": {
+  "used": true,
+  "solweig_run": "5d3a1972d04b",
+  "storey": 4,
+  "z_m": 10.5,
+  "items": [
+   {
+    "wall": "north",
+    "quantity": "sky view factor",
+    "value": 0.392,
+    "unit": "-",
+    "source": "rays through SOLWEIG's Building_DSM (2 m) from the flat's height",
+    "target": "SurfaceProperty:SurroundingSurfaces . Sky View Factor"
+   },
+   {
+    "wall": "north",
+    "quantity": "neighbouring walls view factor",
+    "value": 0.505,
+    "unit": "-",
+    "source": "same rays, ending on a building",
+    "target": "SurfaceProperty:SurroundingSurfaces . Surrounding Surface 1 View Factor",
+    "note": "their temperature: the run's outdoor air (SOLWEIG writes none for walls)"
+   },
+   {
+    "wall": "north",
+    "quantity": "ground view factor",
+    "value": 0.102,
+    "unit": "-",
+    "source": "same rays, ending on the ground",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 View Factor"
+   },
+   {
+    "wall": "north",
+    "quantity": "ground surface temperature",
+    "value": "air + -0.0 to 23.5",
+    "unit": "C",
+    "source": "SOLWEIG Lup / Ldown of the 232 ground cells the rays hit, average day",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 Temperature Schedule"
+   },
+   {
+    "wall": "north",
+    "quantity": "ground reflectance",
+    "value": "0.00-0.15",
+    "unit": "-",
+    "source": "SOLWEIG Kup / sun on open ground (shaded ground reflects less)",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 Reflectance Schedule"
+   },
+   {
+    "wall": "east",
+    "quantity": "sky view factor",
+    "value": 0.442,
+    "unit": "-",
+    "source": "rays through SOLWEIG's Building_DSM (2 m) from the flat's height",
+    "target": "SurfaceProperty:SurroundingSurfaces . Sky View Factor"
+   },
+   {
+    "wall": "east",
+    "quantity": "neighbouring walls view factor",
+    "value": 0.254,
+    "unit": "-",
+    "source": "same rays, ending on a building",
+    "target": "SurfaceProperty:SurroundingSurfaces . Surrounding Surface 1 View Factor",
+    "note": "their temperature: the run's outdoor air (SOLWEIG writes none for walls)"
+   },
+   {
+    "wall": "east",
+    "quantity": "ground view factor",
+    "value": 0.304,
+    "unit": "-",
+    "source": "same rays, ending on the ground",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 View Factor"
+   },
+   {
+    "wall": "east",
+    "quantity": "ground surface temperature",
+    "value": "air + -0.0 to 27.4",
+    "unit": "C",
+    "source": "SOLWEIG Lup / Ldown of the 830 ground cells the rays hit, average day",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 Temperature Schedule"
+   },
+   {
+    "wall": "east",
+    "quantity": "ground reflectance",
+    "value": "0.00-0.17",
+    "unit": "-",
+    "source": "SOLWEIG Kup / sun on open ground (shaded ground reflects less)",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 Reflectance Schedule"
+   },
+   {
+    "wall": "south",
+    "quantity": "sky view factor",
+    "value": 0.417,
+    "unit": "-",
+    "source": "rays through SOLWEIG's Building_DSM (2 m) from the flat's height",
+    "target": "SurfaceProperty:SurroundingSurfaces . Sky View Factor"
+   },
+   {
+    "wall": "south",
+    "quantity": "neighbouring walls view factor",
+    "value": 0.393,
+    "unit": "-",
+    "source": "same rays, ending on a building",
+    "target": "SurfaceProperty:SurroundingSurfaces . Surrounding Surface 1 View Factor",
+    "note": "their temperature: the run's outdoor air (SOLWEIG writes none for walls)"
+   },
+   {
+    "wall": "south",
+    "quantity": "ground view factor",
+    "value": 0.19,
+    "unit": "-",
+    "source": "same rays, ending on the ground",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 View Factor"
+   },
+   {
+    "wall": "south",
+    "quantity": "ground surface temperature",
+    "value": "air + 0.0 to 26.5",
+    "unit": "C",
+    "source": "SOLWEIG Lup / Ldown of the 474 ground cells the rays hit, average day",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 Temperature Schedule"
+   },
+   {
+    "wall": "south",
+    "quantity": "ground reflectance",
+    "value": "0.00-0.16",
+    "unit": "-",
+    "source": "SOLWEIG Kup / sun on open ground (shaded ground reflects less)",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 Reflectance Schedule"
+   },
+   {
+    "wall": "west",
+    "quantity": "sky view factor",
+    "value": 0.413,
+    "unit": "-",
+    "source": "rays through SOLWEIG's Building_DSM (2 m) from the flat's height",
+    "target": "SurfaceProperty:SurroundingSurfaces . Sky View Factor"
+   },
+   {
+    "wall": "west",
+    "quantity": "neighbouring walls view factor",
+    "value": 0.547,
+    "unit": "-",
+    "source": "same rays, ending on a building",
+    "target": "SurfaceProperty:SurroundingSurfaces . Surrounding Surface 1 View Factor",
+    "note": "their temperature: the run's outdoor air (SOLWEIG writes none for walls)"
+   },
+   {
+    "wall": "west",
+    "quantity": "ground view factor",
+    "value": 0.04,
+    "unit": "-",
+    "source": "same rays, ending on the ground",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 View Factor"
+   },
+   {
+    "wall": "west",
+    "quantity": "ground surface temperature",
+    "value": "air + 0.0 to 22.0",
+    "unit": "C",
+    "source": "SOLWEIG Lup / Ldown of the 185 ground cells the rays hit, average day",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 Temperature Schedule"
+   },
+   {
+    "wall": "west",
+    "quantity": "ground reflectance",
+    "value": "0.00-0.14",
+    "unit": "-",
+    "source": "SOLWEIG Kup / sun on open ground (shaded ground reflects less)",
+    "target": "SurfaceProperty:GroundSurfaces . Ground Surface 1 Reflectance Schedule"
+   }
+  ],
+  "sentences": [
+   "The plan's north walls face north (0 deg). At 10.5 m they see 39 % sky, 50 % neighbouring walls and 10 % ground; that ground is 24 C above the air at 13:00.",
+   "The plan's east walls face east (90 deg). At 10.5 m they see 44 % sky, 25 % neighbouring walls and 30 % ground; that ground is 27 C above the air at 12:00.",
+   "The plan's south walls face south (180 deg). At 10.5 m they see 42 % sky, 39 % neighbouring walls and 19 % ground; that ground is 26 C above the air at 12:00.",
+   "The plan's west walls face west (270 deg). At 10.5 m they see 41 % sky, 55 % neighbouring walls and 4 % ground; that ground is 22 C above the air at 13:00."
+  ],
+  "checks": [],
+  "not_passed": [
+   "street wind (step 2: the window ventilation still uses the station wind with EnergyPlus's terrain profile)",
+   "the neighbours' wall temperatures (taken as the outdoor air)",
+   "the roof (top floor: it sees open sky)"
+  ]
+ },
+ "without": {
+  "bedroom": {
+   "safe_h": 0,
+   "max_hi": 54.81,
+   "mean_t": 34.94
+  },
+  "store": {
+   "safe_h": 0,
+   "max_hi": 54.77,
+   "mean_t": 35.97
+  },
+  "toilet": {
+   "safe_h": 0,
+   "max_hi": 54.75,
+   "mean_t": 34.38
+  },
+  "kitchen": {
+   "safe_h": 0,
+   "max_hi": 55.25,
+   "mean_t": 34.38
+  },
+  "living": {
+   "safe_h": 0,
+   "max_hi": 55.37,
+   "mean_t": 34.39
+  }
+ },
+ "with": {
+  "bedroom": {
+   "safe_h": 0,
+   "max_hi": 54.95,
+   "mean_t": 35.03
+  },
+  "store": {
+   "safe_h": 0,
+   "max_hi": 55.14,
+   "mean_t": 36.13
+  },
+  "toilet": {
+   "safe_h": 0,
+   "max_hi": 54.92,
+   "mean_t": 34.48
+  },
+  "kitchen": {
+   "safe_h": 0,
+   "max_hi": 55.35,
+   "mean_t": 34.47
+  },
+  "living": {
+   "safe_h": 0,
+   "max_hi": 55.45,
+   "mean_t": 34.46
+  }
+ },
+ "warnings": []
+}
