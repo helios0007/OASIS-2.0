@@ -1,0 +1,5 @@
+case,household_safe_nocut,household_safe_cut,bedroom_safe_nocut,bedroom_mean_air_C,bedroom_mean_ach,living_safe_nocut,living_mean_air_C,living_mean_ach
+OASIS,96,91,84,34.88,3.2,108,34.33,61.7
+DesignBuilder (as built),59,56,54,35.36,12.1,84,34.93,44.4
+"DesignBuilder, OASIS Cp",92,87,78,35.0,4.5,106,34.43,72.1
+"DesignBuilder, all aligned",89,84,75,35.03,3.1,104,34.44,46.2

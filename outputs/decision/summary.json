@@ -1,0 +1,62 @@
+{
+  "flat": "top floor, windows open day and night, no AC",
+  "weather": "recorded heatwave 1-7 May 2024 (airport)",
+  "limit_c": 41.0,
+  "cut_hours": [
+    20
+  ],
+  "results": [
+    {
+      "design": "as built",
+      "power_cut": "no power cut",
+      "safe_hours": 62,
+      "safe_hours_extended_hi": 80,
+      "evening_20h_mean_hi_c": 41.7,
+      "evening_20h_max_hi_c": 43.3,
+      "evening_20h_mean_ext_hi_c": 41.1,
+      "evening_20h_mean_air_c": 35.1,
+      "nights_20h_in_danger": 4,
+      "max_heat_index_c": 49.2,
+      "mean_indoor_temp_c": 35.4
+    },
+    {
+      "design": "as built",
+      "power_cut": "power cut 20-21 h",
+      "safe_hours": 59,
+      "safe_hours_extended_hi": 77,
+      "evening_20h_mean_hi_c": 48.3,
+      "evening_20h_max_hi_c": 50.0,
+      "evening_20h_mean_ext_hi_c": 57.2,
+      "evening_20h_mean_air_c": 35.1,
+      "nights_20h_in_danger": 7,
+      "max_heat_index_c": 50.0,
+      "mean_indoor_temp_c": 35.4
+    },
+    {
+      "design": "white roof coating",
+      "power_cut": "no power cut",
+      "safe_hours": 102,
+      "safe_hours_extended_hi": 116,
+      "evening_20h_mean_hi_c": 40.4,
+      "evening_20h_max_hi_c": 41.9,
+      "evening_20h_mean_ext_hi_c": 39.6,
+      "evening_20h_mean_air_c": 34.0,
+      "nights_20h_in_danger": 3,
+      "max_heat_index_c": 48.1,
+      "mean_indoor_temp_c": 34.4
+    },
+    {
+      "design": "white roof coating",
+      "power_cut": "power cut 20-21 h",
+      "safe_hours": 98,
+      "safe_hours_extended_hi": 111,
+      "evening_20h_mean_hi_c": 46.7,
+      "evening_20h_max_hi_c": 48.4,
+      "evening_20h_mean_ext_hi_c": 54.8,
+      "evening_20h_mean_air_c": 34.0,
+      "nights_20h_in_danger": 7,
+      "max_heat_index_c": 48.4,
+      "mean_indoor_temp_c": 34.4
+    }
+  ]
+}

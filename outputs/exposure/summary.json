@@ -1,0 +1,1054 @@
+{
+ "flat": "U3, top storey (4), case-study block",
+ "weather": "recorded heatwave 1-7 May 2024, airport air",
+ "limit_c": 41.0,
+ "context": "in context = neighbour shading from the zone's heights + SOLWEIG street radiation (oasis/coupling.py)",
+ "site_form": {
+  "site_coverage": 0.347,
+  "mean_height_m": 12.5,
+  "facade_to_site": 0.984
+ },
+ "cp_source": "AIVC low-rise wall tables (Liddament 1986, Air Infiltration Calculation Techniques), square plan; 'sheltered' equals DesignBuilder's default",
+ "cases": {
+  "surface_average | alone | no cut": {
+   "safe_hours": 96,
+   "room_safe_hours": {
+    "bedroom": 83,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 107
+   },
+   "mean_ach": {
+    "bedroom": 3.2,
+    "store": 0.3,
+    "toilet": 55.1,
+    "kitchen": 90.1,
+    "living": 62.0
+   },
+   "hi_20h": 39.7,
+   "hi_max": 49.5,
+   "neighbours_used": false,
+   "street_coupling_used": false,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 14
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 14
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 13
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 5
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 0
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -45
+    }
+   ]
+  },
+  "surface_average | alone | cut 20-21": {
+   "safe_hours": 91,
+   "room_safe_hours": {
+    "bedroom": 79,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 102
+   },
+   "mean_ach": {
+    "bedroom": 3.2,
+    "store": 0.3,
+    "toilet": 55.1,
+    "kitchen": 90.1,
+    "living": 62.0
+   },
+   "hi_20h": 46.4,
+   "hi_max": 49.5,
+   "neighbours_used": false,
+   "street_coupling_used": false,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 12
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 12
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 11
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 4
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 0
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -45
+    }
+   ]
+  },
+  "surface_average | in context | no cut": {
+   "safe_hours": 95,
+   "room_safe_hours": {
+    "bedroom": 80,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 107
+   },
+   "mean_ach": {
+    "bedroom": 3.4,
+    "store": 0.3,
+    "toilet": 55.5,
+    "kitchen": 89.4,
+    "living": 62.1
+   },
+   "hi_20h": 39.8,
+   "hi_max": 49.5,
+   "neighbours_used": true,
+   "street_coupling_used": true,
+   "changes": [
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 14
+    },
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 13
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 10
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 6
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 1
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -46
+    }
+   ]
+  },
+  "surface_average | in context | cut 20-21": {
+   "safe_hours": 90,
+   "room_safe_hours": {
+    "bedroom": 77,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 102
+   },
+   "mean_ach": {
+    "bedroom": 3.4,
+    "store": 0.3,
+    "toilet": 55.5,
+    "kitchen": 89.4,
+    "living": 62.1
+   },
+   "hi_20h": 46.5,
+   "hi_max": 49.5,
+   "neighbours_used": true,
+   "street_coupling_used": true,
+   "changes": [
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 12
+    },
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 11
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 8
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 5
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 1
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -45
+    }
+   ]
+  },
+  "exposed | alone | no cut": {
+   "safe_hours": 95,
+   "room_safe_hours": {
+    "bedroom": 81,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 107
+   },
+   "mean_ach": {
+    "bedroom": 3.5,
+    "store": 0.5,
+    "toilet": 47.0,
+    "kitchen": 84.3,
+    "living": 58.0
+   },
+   "hi_20h": 39.8,
+   "hi_max": 49.5,
+   "neighbours_used": false,
+   "street_coupling_used": false,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 16
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 15
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 9
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 4
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 0
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": -1
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -48
+    }
+   ]
+  },
+  "exposed | alone | cut 20-21": {
+   "safe_hours": 90,
+   "room_safe_hours": {
+    "bedroom": 78,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 102
+   },
+   "mean_ach": {
+    "bedroom": 3.5,
+    "store": 0.5,
+    "toilet": 47.0,
+    "kitchen": 84.3,
+    "living": 58.0
+   },
+   "hi_20h": 46.5,
+   "hi_max": 49.5,
+   "neighbours_used": false,
+   "street_coupling_used": false,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 14
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 13
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 8
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 4
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 0
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": -1
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -47
+    }
+   ]
+  },
+  "exposed | in context | no cut": {
+   "safe_hours": 94,
+   "room_safe_hours": {
+    "bedroom": 74,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 108
+   },
+   "mean_ach": {
+    "bedroom": 3.7,
+    "store": 0.5,
+    "toilet": 47.5,
+    "kitchen": 84.2,
+    "living": 57.4
+   },
+   "hi_20h": 39.9,
+   "hi_max": 49.5,
+   "neighbours_used": true,
+   "street_coupling_used": true,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 15
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 12
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 10
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 2
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": -3
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -48
+    }
+   ]
+  },
+  "exposed | in context | cut 20-21": {
+   "safe_hours": 89,
+   "room_safe_hours": {
+    "bedroom": 73,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 103
+   },
+   "mean_ach": {
+    "bedroom": 3.7,
+    "store": 0.5,
+    "toilet": 47.5,
+    "kitchen": 84.2,
+    "living": 57.4
+   },
+   "hi_20h": 46.6,
+   "hi_max": 49.5,
+   "neighbours_used": true,
+   "street_coupling_used": true,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 13
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 10
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 9
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 2
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": -3
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -47
+    }
+   ]
+  },
+  "semi_exposed | alone | no cut": {
+   "safe_hours": 82,
+   "room_safe_hours": {
+    "bedroom": 68,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 97
+   },
+   "mean_ach": {
+    "bedroom": 6.6,
+    "store": 1.0,
+    "toilet": 46.1,
+    "kitchen": 65.4,
+    "living": 44.8
+   },
+   "hi_20h": 40.5,
+   "hi_max": 49.5,
+   "neighbours_used": false,
+   "street_coupling_used": false,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 20
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 17
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 14
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 4
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 2
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": -2
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -51
+    }
+   ]
+  },
+  "semi_exposed | alone | cut 20-21": {
+   "safe_hours": 78,
+   "room_safe_hours": {
+    "bedroom": 67,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 93
+   },
+   "mean_ach": {
+    "bedroom": 6.6,
+    "store": 1.0,
+    "toilet": 46.1,
+    "kitchen": 65.4,
+    "living": 44.8
+   },
+   "hi_20h": 47.2,
+   "hi_max": 49.5,
+   "neighbours_used": false,
+   "street_coupling_used": false,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 19
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 16
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 14
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 4
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 2
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": -2
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -51
+    }
+   ]
+  },
+  "semi_exposed | in context | no cut": {
+   "safe_hours": 76,
+   "room_safe_hours": {
+    "bedroom": 63,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 93
+   },
+   "mean_ach": {
+    "bedroom": 7.0,
+    "store": 1.0,
+    "toilet": 46.7,
+    "kitchen": 65.2,
+    "living": 44.4
+   },
+   "hi_20h": 40.6,
+   "hi_max": 49.6,
+   "neighbours_used": true,
+   "street_coupling_used": true,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 25
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 22
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 17
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 8
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 0
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -48
+    }
+   ]
+  },
+  "semi_exposed | in context | cut 20-21": {
+   "safe_hours": 72,
+   "room_safe_hours": {
+    "bedroom": 62,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 89
+   },
+   "mean_ach": {
+    "bedroom": 7.0,
+    "store": 1.0,
+    "toilet": 46.7,
+    "kitchen": 65.2,
+    "living": 44.4
+   },
+   "hi_20h": 47.3,
+   "hi_max": 49.6,
+   "neighbours_used": true,
+   "street_coupling_used": true,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 24
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 21
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 17
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 8
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 0
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -48
+    }
+   ]
+  },
+  "sheltered | alone | no cut": {
+   "safe_hours": 71,
+   "room_safe_hours": {
+    "bedroom": 58,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 87
+   },
+   "mean_ach": {
+    "bedroom": 8.9,
+    "store": 1.3,
+    "toilet": 47.4,
+    "kitchen": 55.1,
+    "living": 37.7
+   },
+   "hi_20h": 41.0,
+   "hi_max": 49.5,
+   "neighbours_used": false,
+   "street_coupling_used": false,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 28
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 23
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 17
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 5
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 0
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -47
+    }
+   ]
+  },
+  "sheltered | alone | cut 20-21": {
+   "safe_hours": 67,
+   "room_safe_hours": {
+    "bedroom": 57,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 83
+   },
+   "mean_ach": {
+    "bedroom": 8.9,
+    "store": 1.3,
+    "toilet": 47.4,
+    "kitchen": 55.1,
+    "living": 37.7
+   },
+   "hi_20h": 47.7,
+   "hi_max": 49.5,
+   "neighbours_used": false,
+   "street_coupling_used": false,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 28
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 23
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 17
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 5
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 0
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 0
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -46
+    }
+   ]
+  },
+  "sheltered | in context | no cut": {
+   "safe_hours": 63,
+   "room_safe_hours": {
+    "bedroom": 54,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 85
+   },
+   "mean_ach": {
+    "bedroom": 9.3,
+    "store": 1.3,
+    "toilet": 48.0,
+    "kitchen": 54.7,
+    "living": 37.9
+   },
+   "hi_20h": 41.1,
+   "hi_max": 49.7,
+   "neighbours_used": true,
+   "street_coupling_used": true,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 31
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 27
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 21
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 11
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 2
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 1
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -41
+    }
+   ]
+  },
+  "sheltered | in context | cut 20-21": {
+   "safe_hours": 59,
+   "room_safe_hours": {
+    "bedroom": 53,
+    "store": 0,
+    "toilet": 0,
+    "kitchen": 0,
+    "living": 81
+   },
+   "mean_ach": {
+    "bedroom": 9.3,
+    "store": 1.3,
+    "toilet": 48.0,
+    "kitchen": 54.7,
+    "living": 37.9
+   },
+   "hi_20h": 47.9,
+   "hi_max": 49.7,
+   "neighbours_used": true,
+   "street_coupling_used": true,
+   "changes": [
+    {
+     "label": "White coating",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.2,
+     "gain": 31
+    },
+    {
+     "label": "Slab + 50 mm insulation",
+     "parameter": "roof",
+     "value": "rcc_150_insul_50",
+     "gain": 27
+    },
+    {
+     "label": "Light grey",
+     "parameter": "roof_solar_absorptance",
+     "value": 0.4,
+     "gain": 21
+    },
+    {
+     "label": "200 mm AAC block",
+     "parameter": "wall",
+     "value": "aac_200",
+     "gain": 11
+    },
+    {
+     "label": "115 mm brick",
+     "parameter": "wall",
+     "value": "brick_115",
+     "gain": 3
+    },
+    {
+     "label": "0.6 m",
+     "parameter": "shading_depth_m",
+     "value": 0.6,
+     "gain": 1
+    },
+    {
+     "label": "Shut 22:00-06:00",
+     "parameter": "night_vent",
+     "value": false,
+     "gain": -39
+    }
+   ]
+  }
+ }
+}

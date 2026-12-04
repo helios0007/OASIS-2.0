@@ -1,0 +1,17 @@
+cp_table,context,cut,household_safe_h,bedroom_safe_h,living_safe_h,bedroom_ach,living_ach,hi_20h_C,white_roof_gain_h,top_changes
+surface_average,alone,no cut,96,83,107,3.2,62.0,39.7,14,White coating +14; Slab + 50 mm insulation +14; Light grey +13; 200 mm AAC block +5; 0.6 m +0
+surface_average,alone,cut 20-21,91,79,102,3.2,62.0,46.4,12,White coating +12; Slab + 50 mm insulation +12; Light grey +11; 200 mm AAC block +4; 0.6 m +0
+surface_average,in context,no cut,95,80,107,3.4,62.1,39.8,13,Slab + 50 mm insulation +14; White coating +13; Light grey +10; 200 mm AAC block +6; 115 mm brick +1
+surface_average,in context,cut 20-21,90,77,102,3.4,62.1,46.5,11,Slab + 50 mm insulation +12; White coating +11; Light grey +8; 200 mm AAC block +5; 115 mm brick +1
+exposed,alone,no cut,95,81,107,3.5,58.0,39.8,16,White coating +16; Slab + 50 mm insulation +15; Light grey +9; 200 mm AAC block +4; 115 mm brick +0
+exposed,alone,cut 20-21,90,78,102,3.5,58.0,46.5,14,White coating +14; Slab + 50 mm insulation +13; Light grey +8; 200 mm AAC block +4; 115 mm brick +0
+exposed,in context,no cut,94,74,108,3.7,57.4,39.9,15,White coating +15; Slab + 50 mm insulation +12; Light grey +10; 200 mm AAC block +2; 0.6 m +0
+exposed,in context,cut 20-21,89,73,103,3.7,57.4,46.6,13,White coating +13; Slab + 50 mm insulation +10; Light grey +9; 200 mm AAC block +2; 0.6 m +0
+semi_exposed,alone,no cut,82,68,97,6.6,44.8,40.5,20,White coating +20; Slab + 50 mm insulation +17; Light grey +14; 200 mm AAC block +4; 0.6 m +2
+semi_exposed,alone,cut 20-21,78,67,93,6.6,44.8,47.2,19,White coating +19; Slab + 50 mm insulation +16; Light grey +14; 200 mm AAC block +4; 0.6 m +2
+semi_exposed,in context,no cut,76,63,93,7.0,44.4,40.6,25,White coating +25; Slab + 50 mm insulation +22; Light grey +17; 200 mm AAC block +8; 0.6 m +0
+semi_exposed,in context,cut 20-21,72,62,89,7.0,44.4,47.3,24,White coating +24; Slab + 50 mm insulation +21; Light grey +17; 200 mm AAC block +8; 0.6 m +0
+sheltered,alone,no cut,71,58,87,8.9,37.7,41.0,28,White coating +28; Slab + 50 mm insulation +23; Light grey +17; 200 mm AAC block +5; 0.6 m +0
+sheltered,alone,cut 20-21,67,57,83,8.9,37.7,47.7,28,White coating +28; Slab + 50 mm insulation +23; Light grey +17; 200 mm AAC block +5; 0.6 m +0
+sheltered,in context,no cut,63,54,85,9.3,37.9,41.1,31,White coating +31; Slab + 50 mm insulation +27; Light grey +21; 200 mm AAC block +11; 115 mm brick +2
+sheltered,in context,cut 20-21,59,53,81,9.3,37.9,47.9,31,White coating +31; Slab + 50 mm insulation +27; Light grey +21; 200 mm AAC block +11; 115 mm brick +3

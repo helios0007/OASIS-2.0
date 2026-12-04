@@ -1,0 +1,143 @@
+{
+  "city": "Dhaka",
+  "airflow": "afn",
+  "settings_from": "Dhaka",
+  "settings": {
+    "internal_mass_m2": 320.0,
+    "appliances_peak_w": 100.0,
+    "wall_leakage_cm2_per_m2": 8.0,
+    "cp_table": "surface_average"
+  },
+  "homes": 12,
+  "periods": {
+    "first": [
+      "2016-05-16",
+      "2016-06-30"
+    ],
+    "second": [
+      "2016-07-01",
+      "2016-08-31"
+    ]
+  },
+  "target": "air",
+  "fit_rmse_c": 1.11,
+  "fit_bias_c": 0.37,
+  "check_rmse_c": 1.05,
+  "check_bias_c": 0.32,
+  "swing_sim_c": 2.39,
+  "swing_meas_c": 2.64,
+  "peak_hour_sim": 14,
+  "peak_hour_meas": 17,
+  "per_home": [
+    {
+      "logger": "10692994",
+      "fit_rmse": 0.97,
+      "fit_bias": 0.37,
+      "check_rmse": 0.9,
+      "check_bias": 0.0
+    },
+    {
+      "logger": "10693003",
+      "fit_rmse": 1.33,
+      "fit_bias": 1.17,
+      "check_rmse": 1.33,
+      "check_bias": 1.22
+    },
+    {
+      "logger": "10706819",
+      "fit_rmse": 1.0,
+      "fit_bias": 0.71,
+      "check_rmse": 0.94,
+      "check_bias": 0.63
+    },
+    {
+      "logger": "10706822",
+      "fit_rmse": 1.13,
+      "fit_bias": 0.88,
+      "check_rmse": 0.89,
+      "check_bias": 0.67
+    },
+    {
+      "logger": "10706823",
+      "fit_rmse": 1.14,
+      "fit_bias": 0.87,
+      "check_rmse": 1.18,
+      "check_bias": 0.86
+    },
+    {
+      "logger": "10706824",
+      "fit_rmse": 0.94,
+      "fit_bias": 0.36,
+      "check_rmse": 0.87,
+      "check_bias": 0.54
+    },
+    {
+      "logger": "10706838",
+      "fit_rmse": 1.53,
+      "fit_bias": -1.26,
+      "check_rmse": 1.5,
+      "check_bias": -1.13
+    },
+    {
+      "logger": "10706841",
+      "fit_rmse": 1.05,
+      "fit_bias": 0.58,
+      "check_rmse": 0.89,
+      "check_bias": 0.42
+    },
+    {
+      "logger": "10706880",
+      "fit_rmse": 1.13,
+      "fit_bias": 0.9,
+      "check_rmse": 0.99,
+      "check_bias": 0.62
+    },
+    {
+      "logger": "10706889",
+      "fit_rmse": 1.03,
+      "fit_bias": -0.14,
+      "check_rmse": 1.05,
+      "check_bias": -0.07
+    },
+    {
+      "logger": "10706910",
+      "fit_rmse": 0.84,
+      "fit_bias": -0.42,
+      "check_rmse": 0.81,
+      "check_bias": -0.14
+    },
+    {
+      "logger": "10730029",
+      "fit_rmse": 1.16,
+      "fit_bias": 0.42,
+      "check_rmse": 1.27,
+      "check_bias": 0.29
+    }
+  ],
+  "humidity": [
+    {
+      "logger": "10692994",
+      "rh_rmse_pct": 4.0,
+      "rh_bias_pct": 0.5,
+      "hours": 2592
+    },
+    {
+      "logger": "10693003",
+      "rh_rmse_pct": 5.2,
+      "rh_bias_pct": -4.4,
+      "hours": 2592
+    }
+  ],
+  "without_evaporative_cooler": {
+    "homes": 12,
+    "target": "air",
+    "fit_rmse_c": 1.11,
+    "fit_bias_c": 0.37,
+    "check_rmse_c": 1.05,
+    "check_bias_c": 0.32,
+    "swing_sim_c": 2.39,
+    "swing_meas_c": 2.64,
+    "peak_hour_sim": 14,
+    "peak_hour_meas": 17
+  }
+}

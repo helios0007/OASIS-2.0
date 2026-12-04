@@ -1,0 +1,45 @@
+{
+  "settings": {
+    "internal_mass_m2": 320.0,
+    "appliances_peak_w": 100.0,
+    "wall_leakage_cm2_per_m2": 8.0
+  },
+  "results": {
+    "Dhaka, as calibrated": {
+      "fit_rmse_c": 1.11,
+      "fit_bias_c": 0.37,
+      "check_rmse_c": 1.05,
+      "check_bias_c": 0.32,
+      "peak_hour_sim": 14,
+      "peak_hour_meas": 17,
+      "homes": 12
+    },
+    "Dhaka, + cooking 1.5 kW": {
+      "fit_rmse_c": 1.16,
+      "fit_bias_c": 0.51,
+      "check_rmse_c": 1.11,
+      "check_bias_c": 0.47,
+      "peak_hour_sim": 14,
+      "peak_hour_meas": 17,
+      "homes": 12
+    },
+    "Delhi, as calibrated": {
+      "fit_rmse_c": 3.22,
+      "fit_bias_c": 2.23,
+      "check_rmse_c": 1.66,
+      "check_bias_c": 0.57,
+      "peak_hour_sim": 15,
+      "peak_hour_meas": 19,
+      "homes": 17
+    },
+    "Delhi, + cooking 1.5 kW": {
+      "fit_rmse_c": 3.29,
+      "fit_bias_c": 2.37,
+      "check_rmse_c": 1.71,
+      "check_bias_c": 0.71,
+      "peak_hour_sim": 15,
+      "peak_hour_meas": 19,
+      "homes": 17
+    }
+  }
+}

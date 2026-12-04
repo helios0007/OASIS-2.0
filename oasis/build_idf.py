@@ -514,6 +514,34 @@ def add_appliances(idf, p):
         Fraction_Latent=APPLIANCES_LATENT,
         Fraction_Radiant=0.3,
     )
+    add_cooking(idf, p)
+
+
+# Cooking on an LPG stove (optional; off unless p["cooking_w"] > 0, so the calibrated
+# baseline is unchanged). A two-burner stove gives ~1.5-2.5 kW while lit; the schedule
+# is a short breakfast and a two-hour evening meal. Assumptions, for the behaviour test
+# (scripts/checks/check_behaviour.py), not calibrated.
+COOKING_STEPS = [(7, 0.0), (8, 0.6), (19, 0.0), (21, 1.0), (24, 0.0)]
+COOKING_LATENT = 0.3        # steam from the pots + water from burning LPG
+COOKING_LOST = 0.2          # share leaving straight through the kitchen window
+
+
+def add_cooking(idf, p):
+    watts = p.get("cooking_w", 0)
+    if not watts:
+        return
+    add_day_schedule(idf, "cooking_use", p.get("cooking_steps", COOKING_STEPS))
+    idf.newidfobject(
+        "ELECTRICEQUIPMENT",
+        Name="cooking",
+        Zone_or_ZoneList_or_Space_or_SpaceList_Name=ZONE,
+        Schedule_Name="cooking_use",
+        Design_Level_Calculation_Method="EquipmentLevel",
+        Design_Level=watts,
+        Fraction_Latent=COOKING_LATENT,
+        Fraction_Radiant=0.2,
+        Fraction_Lost=COOKING_LOST,
+    )
 
 
 def add_internal_mass(idf, p):
@@ -595,18 +623,24 @@ def add_airflow_network(idf, p):
     """Air through each window and wall crack from wind pressure and the
     indoor-outdoor temperature difference, solved every time step.
 
-    Wind pressure on each wall: EnergyPlus's surface-average correlation for
-    low-rise buildings (Swami & Chandra 1988), from wind direction and the
-    room's proportions. Later this can be replaced by CFD pressure values.
+    Wind pressure on each wall: by default EnergyPlus's surface-average correlation
+    for low-rise buildings (Swami & Chandra 1988), from wind direction and the
+    room's proportions; it assumes an isolated building in open ground.
+    p["cp_table"] = "exposed" / "semi_exposed" / "sheltered" uses the AIVC low-rise
+    wall tables instead (WALL_CP below), as DesignBuilder does.
     Windows are simple openings with two-way flow, so a window on one wall
     alone still exchanges air (single-sided ventilation)."""
     L, W, H = p["length_m"], p["width_m"], p["height_m"]
     # Long axis: x (length) at orientation 0 points east, azimuth 90
     long_axis = (p["orientation_deg"] + (90 if L >= W else 0)) % 180
+    table = cp_table(p)
     add_obj(idf, "AIRFLOWNETWORK:SIMULATIONCONTROL", "afn",
-            "MultizoneWithoutDistribution", "SurfaceAverageCalculation",
+            "MultizoneWithoutDistribution",
+            "Input" if table else "SurfaceAverageCalculation",
             "OpeningHeight", "LowRise", 500, "ZeroNodePressures", 1e-4, 1e-6, -0.5,
             long_axis, min(L, W) / max(L, W))
+    if table:
+        add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:WINDPRESSURECOEFFICIENTARRAY", "cp_dirs", *CP_DIRECTIONS)
     # Windows open whenever the windows_open schedule says so
     add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:ZONE", ZONE, "Constant", "", 1.0,
             0.0, 100.0, 0.0, 300000.0, "windows_open")
@@ -615,9 +649,13 @@ def add_airflow_network(idf, p):
 
     add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:COMPONENT:SIMPLEOPENING", "window_opening",
             CLOSED_WINDOW_COEFF, FLOW_EXPONENT, 0.0001, DISCHARGE_COEFF)
+    def node(surface, side):
+        """External node of one surface (only with a Cp table)."""
+        return external_node(idf, table, surface, (FACING[side] + p["orientation_deg"]) % 360)
+
     for side in window_sizes(p):
         add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", f"window_{side}",
-                "window_opening", "", setting(p, "openable_fraction"), "ZoneLevel")
+                "window_opening", node(f"window_{side}", side), setting(p, "openable_fraction"), "ZoneLevel")
 
     # Leaks through each outside wall, in proportion to its area
     shared = set(p.get("shared_walls", ()))
@@ -628,7 +666,65 @@ def add_airflow_network(idf, p):
         ela = setting(p, "wall_leakage_cm2_per_m2") * 1e-4 * length * H
         add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA", f"leak_{side}",
                 ela, 1.0, 4.0, FLOW_EXPONENT)
-        add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", f"wall_{side}", f"leak_{side}", "", 1.0)
+        add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", f"wall_{side}", f"leak_{side}", node(f"wall_{side}", side), 1.0)
+
+
+# Wall wind-pressure coefficients for low-rise buildings (up to 3 storeys), by wind angle
+# relative to the wall's outward normal (0 = wind straight onto the wall), from the AIVC
+# tables: Liddament (1986), Air Infiltration Calculation Techniques - An Applications Guide,
+# AIVC (as tabulated in IES VE's MacroFlo help, "Wind pressure", Table 1a, walls of a
+# square-plan building). Exposure:
+#   exposed       open country, no obstructions nearby
+#   semi_exposed  surrounded by obstructions lower than the building
+#   sheltered     surrounded by obstructions of the building's own height (a housing estate)
+# DesignBuilder's default table (outputs/designbuilder/designbuilder_export.idf) is exactly
+# "sheltered"; "designbuilder" is kept as a name for it.
+CP_DIRECTIONS = (0, 45, 90, 135, 180, 225, 270, 315)
+WALL_CP = {
+    "exposed":      (0.7, 0.35, -0.5, -0.4, -0.2, -0.4, -0.5, 0.35),
+    "semi_exposed": (0.4, 0.1, -0.3, -0.35, -0.2, -0.35, -0.3, 0.1),
+    "sheltered":    (0.2, 0.05, -0.25, -0.3, -0.25, -0.3, -0.25, 0.05),
+}
+CP_ALIASES = {"designbuilder": "sheltered"}
+
+
+def cp_table(p):
+    """The Cp table asked for in p["cp_table"]: a WALL_CP key, or None for EnergyPlus's
+    surface-average correlation (the default)."""
+    name = CP_ALIASES.get(p.get("cp_table"), p.get("cp_table")) or "surface_average"
+    if name == "surface_average":
+        return None
+    if name not in WALL_CP:
+        raise ValueError(f"unknown cp_table {name!r}: use surface_average, {', '.join(WALL_CP)}")
+    return name
+
+
+def wall_cp(table, azimuth):
+    """A relative Cp table turned into absolute wind directions (CP_DIRECTIONS) for a wall
+    facing `azimuth` (degrees from north), interpolating linearly between 45 degree steps."""
+    rel_cp = WALL_CP[table]
+    out = []
+    for d in CP_DIRECTIONS:
+        rel = (d - azimuth) % 360
+        i, f = int(rel // 45), (rel % 45) / 45
+        a, b = rel_cp[i], rel_cp[(i + 1) % 8]
+        out.append(round(a + f * (b - a), 4))
+    return out
+
+
+def external_node(idf, table, surface, azimuth):
+    """External AirflowNetwork node for one outside surface facing `azimuth`, with its Cp
+    values (one Cp object per wall direction, shared). With OpeningHeight, EnergyPlus wants
+    one node per outside surface. Returns "" (no node) with the surface-average correlation."""
+    if not table:
+        return ""
+    az = round(azimuth % 360, 1)
+    cp_name = f"cp_{table}_{az:g}".replace(".", "p")
+    if not idf.getobject("AIRFLOWNETWORK:MULTIZONE:WINDPRESSURECOEFFICIENTVALUES", cp_name):
+        add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:WINDPRESSURECOEFFICIENTVALUES", cp_name,
+                "cp_dirs", *wall_cp(table, az))
+    add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:EXTERNALNODE", f"node_{surface}", 0.0, cp_name)
+    return f"node_{surface}"
 
 
 def add_daylight(idf, p):

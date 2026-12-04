@@ -1,0 +1,9 @@
+habit,floor,air,safe_hours,max_heat_index_c
+baseline (open day and night),top,airport,59,50.0
+baseline (open day and night),top,city,86,49.5
+baseline (open day and night),middle,airport,95,48.4
+baseline (open day and night),middle,city,112,47.5
+shut from 20 h + cooking,top,airport,4,80.6
+shut from 20 h + cooking,top,city,13,73.3
+shut from 20 h + cooking,middle,airport,17,77.8
+shut from 20 h + cooking,middle,city,32,69.8

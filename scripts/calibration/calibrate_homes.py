@@ -268,11 +268,14 @@ def print_homes(city, homes, params):
               f" windows {','.join(p['window_area_m2'])}  night open {p['night_vent']}")
 
 
-def validate(city, airflow):
-    """Run another city's homes with the fitted settings, without refitting."""
+def validate(city, airflow, cp=None):
+    """Run another city's homes with the fitted settings, without refitting.
+    cp="designbuilder" swaps in DesignBuilder's default wind-pressure table (sensitivity check)."""
     fitted = json.loads((OUT / airflow / "summary.json").read_text())
     best, target = fitted.get("adopted", fitted["best"]), fitted["target"]
-    out = OUT / f"{airflow}_validate_{city.lower()}"
+    if cp:
+        best = dict(best, cp_table=cp)
+    out = OUT / f"{airflow}_validate_{city.lower()}{'_cp_' + cp if cp else ''}"
     out.mkdir(parents=True, exist_ok=True)
     year, run_start, fit, check, epw, homes, ind, params = prepare(city, airflow)
     print_homes(city, homes, params)
@@ -307,9 +310,11 @@ def main():
     ap.add_argument("--city", default="Dhaka")
     ap.add_argument("--airflow", choices=["simple", "afn"], default="simple")
     ap.add_argument("--validate", metavar="CITY", help="check the fitted settings on another city")
+    ap.add_argument("--cp", choices=["surface_average", "exposed", "semi_exposed", "sheltered", "designbuilder"],
+                    help="with --validate: wind-pressure table (default surface_average)")
     args = ap.parse_args()
     if args.validate:
-        return validate(args.validate, args.airflow)
+        return validate(args.validate, args.airflow, args.cp)
     city = args.city
     out = OUT / args.airflow
     out.mkdir(parents=True, exist_ok=True)

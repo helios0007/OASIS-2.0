@@ -48,7 +48,7 @@ Run all commands from the project root (`D:\IAAC\OASIS 2.0`) using the `.venv` P
 | Build standalone HTML tool | `python scripts/surrogate/make_tool.py` | `outputs/oasis_tool.html` |
 | Assess a Rhino `.3dm` model in CLI | `python scripts/simulate/run_rhino.py data/rhino/sample_flat.3dm` | Prints safe hours and ranked interventions |
 | Run model calibration (Dhaka homes) | `python scripts/calibration/calibrate.py` | `outputs/calibration/summary.json`, `grid_results.csv`, `hourly.csv` |
-| Calibration round 4 (adopted) / Delhi check | `python scripts/calibration/calibrate_homes.py --airflow afn` / `... --validate Delhi` | `outputs/calibration/homes/afn/summary.json`, `afn_validate_delhi/` |
+| Calibration round 4 (adopted) / Delhi check / wind-pressure test | `python scripts/calibration/calibrate_homes.py --airflow afn` / `... --validate Delhi` / `... --validate Dhaka --cp designbuilder` | `outputs/calibration/homes/afn/summary.json`, `afn_validate_delhi/`, `afn_validate_dhaka_cp_*/` |
 | Evening check (measured evidence + model at the cut hour) / lag test | `python scripts/checks/check_evening.py` / `python scripts/checks/check_lag.py` | `outputs/evidence/` |
 | Recorded Chennai heatwave (download + .epw) / MVP headline run | `python scripts/data/get_heatwave.py` / `python scripts/simulate/run_heatwave.py` | `data/weather/chennai_heatwave.epw`, `outputs/heatwave/` |
 | Model error band + hottest week of each year 2016–2025 (baseline and every single change) | `python scripts/checks/check_robustness.py` | `outputs/robustness/` |
@@ -61,6 +61,7 @@ Run all commands from the project root (`D:\IAAC\OASIS 2.0`) using the `.venv` P
 | Plan field maps (radiant temperature, wind + fans, felt heat at each point; CFD-style PNGs) | `python scripts/simulate/run_plan_fields.py data/layouts/amudha_3bhk.json [--hours 111 116]` | `outputs/plan_fields/<plan>/*.png`, `fields.json` |
 | SOLWEIG -> EnergyPlus coupling: one block flat with and without what the street passes (view factors, ground temperature and reflectance per wall direction; needs a SOLWEIG run at the site) | `python scripts/checks/check_coupling.py [plan.3dm] [--storey 4]` | `outputs/coupling/check.json` |
 | AC draw vs Prayas 1.16 kW (set-point, room size, leakage, floor) | `python scripts/checks/check_ac_gap.py` | `outputs/ac_gap/ac_gap.csv` |
+| Site exposure (wind pressure: isolated / AIVC exposed, semi-exposed, sheltered) x urban context x cut, case flat | `python scripts/checks/check_exposure.py` | `outputs/exposure/exposure.csv`, `summary.json`, `exposure.png` |
 | Climate analysis of a location, saved as a project (charts, suggestions) | `python scripts/simulate/run_climate.py --preset chennai` (or `--name X --lat .. --lon .. [--coastal]`) | `outputs/projects/<id>/project.json`, `climate/*.png`, `climate/climate.json` |
 | Start Streamlit app | `streamlit run app.py` | Local browser app (`http://localhost:8501`) |
 | Start FastAPI + the web tool (simulation workspace: Map · Climate · Model · Results · Compare · Validation) | `python run_server.py` | `http://127.0.0.1:8000` (`frontend/`) |

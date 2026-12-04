@@ -1,0 +1,29 @@
+design,power_cut,hour,heat_index,heat_index_ext,t_in
+as built,no power cut,17,42.99,42.96,36.25
+as built,no power cut,18,42.28,41.98,35.49
+as built,no power cut,19,41.93,41.3,35.05
+as built,no power cut,20,41.69,41.1,35.1
+as built,no power cut,21,41.43,40.8,34.9
+as built,no power cut,22,41.13,40.43,34.61
+as built,no power cut,23,41.14,40.63,34.68
+as built,power cut 20-21 h,17,42.99,42.96,36.25
+as built,power cut 20-21 h,18,42.28,41.98,35.49
+as built,power cut 20-21 h,19,41.93,41.3,35.05
+as built,power cut 20-21 h,20,48.26,57.21,35.1
+as built,power cut 20-21 h,21,41.43,40.8,34.9
+as built,power cut 20-21 h,22,41.13,40.43,34.61
+as built,power cut 20-21 h,23,41.14,40.63,34.68
+white roof coating,no power cut,17,41.72,41.29,35.14
+white roof coating,no power cut,18,41.0,40.37,34.41
+white roof coating,no power cut,19,40.74,39.95,34.03
+white roof coating,no power cut,20,40.38,39.63,34.03
+white roof coating,no power cut,21,40.19,39.41,33.88
+white roof coating,no power cut,22,39.91,39.08,33.65
+white roof coating,no power cut,23,39.85,39.08,33.66
+white roof coating,power cut 20-21 h,17,41.72,41.29,35.14
+white roof coating,power cut 20-21 h,18,41.0,40.37,34.41
+white roof coating,power cut 20-21 h,19,40.74,39.95,34.03
+white roof coating,power cut 20-21 h,20,46.68,54.76,34.03
+white roof coating,power cut 20-21 h,21,40.19,39.41,33.88
+white roof coating,power cut 20-21 h,22,39.91,39.08,33.65
+white roof coating,power cut 20-21 h,23,39.85,39.08,33.66

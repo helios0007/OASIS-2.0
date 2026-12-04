@@ -1,0 +1,5 @@
+design,power_cut,safe_hours,safe_hours_extended_hi,evening_20h_mean_hi_c,evening_20h_max_hi_c,evening_20h_mean_ext_hi_c,evening_20h_mean_air_c,nights_20h_in_danger,max_heat_index_c,mean_indoor_temp_c
+as built,no power cut,62,80,41.7,43.3,41.1,35.1,4,49.2,35.4
+as built,power cut 20-21 h,59,77,48.3,50.0,57.2,35.1,7,50.0,35.4
+white roof coating,no power cut,102,116,40.4,41.9,39.6,34.0,3,48.1,34.4
+white roof coating,power cut 20-21 h,98,111,46.7,48.4,54.8,34.0,7,48.4,34.4

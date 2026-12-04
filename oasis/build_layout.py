@@ -245,7 +245,7 @@ def build_layout_idf(lay, p, out_path):
 
     # Windows and doors to the outside, on the outside wall piece that holds them
     balcony = {(bal["room"], bal["wall"]): bal["depth_m"] for bal in lay.get("balconies", [])}
-    vents = []    # (surface name, opening factor) for the AirflowNetwork
+    vents = []    # (surface name, opening factor, wall side) for the AirflowNetwork
     for i, o in enumerate(lay["openings"]):
         kind = OPENING_KINDS[o["kind"]]
         lo, hi = o["span"]
@@ -269,7 +269,7 @@ def build_layout_idf(lay, p, out_path):
                              Tilt_Angle_from_WindowDoor=90, Left_extension_from_WindowDoor_Width=0.0,
                              Right_extension_from_WindowDoor_Width=0.0, Depth=depth)
         if kind["opens"]:
-            vents.append((name, kind["opens"]))
+            vents.append((name, kind["opens"], side))
 
     # Doors between rooms: a pair of door surfaces, one in each room's wall
     inner = []
@@ -410,17 +410,26 @@ def add_afn(idf, p, lay, segs, vents, inner):
                                                  (b.setting(p, "windows_close_hour"), 1.0), (24, 0.0)])
     idf.newidfobject("SCHEDULE:CONSTANT", Name="always_on", Schedule_Type_Limits_Name="any_number", Hourly_Value=1.0)
     long_axis = (p.get("orientation_deg", 0) + (90 if L >= W else 0)) % 180
+    # Wind pressures: the surface-average correlation (isolated building, fed the flat's own
+    # proportions) or an AIVC exposure table (p["cp_table"]: exposed / semi_exposed / sheltered)
+    table = b.cp_table(p)
+
+    def node(surface, side):
+        return b.external_node(idf, table, surface, b.FACING[side] + p.get("orientation_deg", 0))
+
     b.add_obj(idf, "AIRFLOWNETWORK:SIMULATIONCONTROL", "afn", "MultizoneWithoutDistribution",
-              "SurfaceAverageCalculation", "OpeningHeight", "LowRise", 500, "ZeroNodePressures",
+              "Input" if table else "SurfaceAverageCalculation", "OpeningHeight", "LowRise", 500, "ZeroNodePressures",
               1e-4, 1e-6, -0.5, long_axis, min(L, W) / max(L, W))
+    if table:
+        b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:WINDPRESSURECOEFFICIENTARRAY", "cp_dirs", *b.CP_DIRECTIONS)
     for name in lay["rooms"]:
         b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:ZONE", zone_id(name), "Constant", "", 1.0,
                   0.0, 100.0, 0.0, 300000.0, "windows_open")
     b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:REFERENCECRACKCONDITIONS", "ref_crack", 20.0, 101325, 0.0)
     b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:COMPONENT:SIMPLEOPENING", "opening",
               b.CLOSED_WINDOW_COEFF, b.FLOW_EXPONENT, 0.0001, b.DISCHARGE_COEFF)
-    for name, factor in vents:
-        b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", name, "opening", "", factor, "ZoneLevel")
+    for name, factor, side in vents:
+        b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", name, "opening", node(name, side), factor, "ZoneLevel")
     ac = set(p.get("ac_rooms") or ())
     if ac and ac_on is not None:
         b.add_dated_schedule(idf, "ac_door_open", p, [1.0 - a for a in ac_on])
@@ -442,7 +451,7 @@ def add_afn(idf, p, lay, segs, vents, inner):
             nm = seg_name("ew", room, side, a0)
             b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE:EFFECTIVELEAKAGEAREA", f"leak_{nm}",
                       leak * (a1 - a0) * lay["height_m"], 1.0, 4.0, b.FLOW_EXPONENT)
-            b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", nm, f"leak_{nm}", "", 1.0)
+            b.add_obj(idf, "AIRFLOWNETWORK:MULTIZONE:SURFACE", nm, f"leak_{nm}", node(nm, side), 1.0)
 
 
 AC_COOL_CAPACITY_W = 5275     # 1.5 TR split, 68 % of AC units in Prayas's five-city survey (2020)

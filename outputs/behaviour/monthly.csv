@@ -1,0 +1,176 @@
+case,floor,month,night_mean_c,peak_hour
+baseline (windows open day and night),top,2025-10,30.4,15
+baseline (windows open day and night),top,2025-11,29.4,14
+baseline (windows open day and night),top,2025-12,27.7,14
+baseline (windows open day and night),top,2026-01,27.8,15
+baseline (windows open day and night),top,2026-02,29.7,14
+baseline (windows open day and night),top,2026-03,32.2,14
+baseline (windows open day and night),top,2026-04,33.9,14
+baseline (windows open day and night),middle,2025-10,29.8,14
+baseline (windows open day and night),middle,2025-11,29.1,13
+baseline (windows open day and night),middle,2025-12,27.2,14
+baseline (windows open day and night),middle,2026-01,27.2,14
+baseline (windows open day and night),middle,2026-02,28.8,14
+baseline (windows open day and night),middle,2026-03,30.9,14
+baseline (windows open day and night),middle,2026-04,32.6,14
+"windows shut by day, open 18-06 h",top,2025-10,30.8,17
+"windows shut by day, open 18-06 h",top,2025-11,29.8,16
+"windows shut by day, open 18-06 h",top,2025-12,28.2,17
+"windows shut by day, open 18-06 h",top,2026-01,28.3,17
+"windows shut by day, open 18-06 h",top,2026-02,30.3,17
+"windows shut by day, open 18-06 h",top,2026-03,32.8,17
+"windows shut by day, open 18-06 h",top,2026-04,34.5,17
+"windows open by day, shut at night",top,2025-10,32.2,23
+"windows open by day, shut at night",top,2025-11,31.1,0
+"windows open by day, shut at night",top,2025-12,29.7,23
+"windows open by day, shut at night",top,2026-01,29.9,23
+"windows open by day, shut at night",top,2026-02,32.5,23
+"windows open by day, shut at night",top,2026-03,34.7,22
+"windows open by day, shut at night",top,2026-04,36.3,23
+cooking 1.5 kW evening,top,2025-10,30.5,15
+cooking 1.5 kW evening,top,2025-11,29.5,14
+cooking 1.5 kW evening,top,2025-12,27.8,14
+cooking 1.5 kW evening,top,2026-01,27.9,15
+cooking 1.5 kW evening,top,2026-02,29.9,14
+cooking 1.5 kW evening,top,2026-03,32.3,14
+cooking 1.5 kW evening,top,2026-04,34.0,14
+city-centre air,top,2025-10,30.7,15
+city-centre air,top,2025-11,29.8,14
+city-centre air,top,2025-12,28.0,15
+city-centre air,top,2026-01,28.1,15
+city-centre air,top,2026-02,30.0,15
+city-centre air,top,2026-03,32.5,14
+city-centre air,top,2026-04,34.5,14
+street AC heat (+1 C nights),top,2025-10,30.9,15
+street AC heat (+1 C nights),top,2025-11,29.9,14
+street AC heat (+1 C nights),top,2025-12,28.3,14
+street AC heat (+1 C nights),top,2026-01,28.4,15
+street AC heat (+1 C nights),top,2026-02,30.3,14
+street AC heat (+1 C nights),top,2026-03,32.7,14
+street AC heat (+1 C nights),top,2026-04,34.4,14
+neighbours on east and west,top,2025-10,30.3,14
+neighbours on east and west,top,2025-11,29.3,14
+neighbours on east and west,top,2025-12,27.6,14
+neighbours on east and west,top,2026-01,27.7,15
+neighbours on east and west,top,2026-02,29.5,14
+neighbours on east and west,top,2026-03,31.9,14
+neighbours on east and west,top,2026-04,33.5,14
+shut by day + cooking,top,2025-10,31.0,17
+shut by day + cooking,top,2025-11,29.9,16
+shut by day + cooking,top,2025-12,28.4,17
+shut by day + cooking,top,2026-01,28.5,17
+shut by day + cooking,top,2026-02,30.5,17
+shut by day + cooking,top,2026-03,33.0,17
+shut by day + cooking,top,2026-04,34.6,17
+shut by day + cooking + city air,top,2025-10,31.3,17
+shut by day + cooking + city air,top,2025-11,30.4,17
+shut by day + cooking + city air,top,2025-12,28.8,17
+shut by day + cooking + city air,top,2026-01,28.9,17
+shut by day + cooking + city air,top,2026-02,30.8,17
+shut by day + cooking + city air,top,2026-03,33.3,17
+shut by day + cooking + city air,top,2026-04,35.3,17
+shut by day + cooking + city air + neighbours,top,2025-10,31.3,16
+shut by day + cooking + city air + neighbours,top,2025-11,30.4,16
+shut by day + cooking + city air + neighbours,top,2025-12,28.8,17
+shut by day + cooking + city air + neighbours,top,2026-01,28.8,17
+shut by day + cooking + city air + neighbours,top,2026-02,30.6,17
+shut by day + cooking + city air + neighbours,top,2026-03,33.1,17
+shut by day + cooking + city air + neighbours,top,2026-04,35.0,17
+shut by day + cooking + city air + neighbours,middle,2025-10,30.5,7
+shut by day + cooking + city air + neighbours,middle,2025-11,30.0,7
+shut by day + cooking + city air + neighbours,middle,2025-12,28.2,17
+shut by day + cooking + city air + neighbours,middle,2026-01,28.1,16
+shut by day + cooking + city air + neighbours,middle,2026-02,29.3,17
+shut by day + cooking + city air + neighbours,middle,2026-03,31.2,7
+shut by day + cooking + city air + neighbours,middle,2026-04,32.7,7
+open day+night + cooking + city air + neighbours,top,2025-10,30.7,15
+open day+night + cooking + city air + neighbours,top,2025-11,29.9,14
+open day+night + cooking + city air + neighbours,top,2025-12,28.0,19
+open day+night + cooking + city air + neighbours,top,2026-01,28.1,15
+open day+night + cooking + city air + neighbours,top,2026-02,29.9,15
+open day+night + cooking + city air + neighbours,top,2026-03,32.3,14
+open day+night + cooking + city air + neighbours,top,2026-04,34.3,14
+open day+night + cooking + city air + neighbours,middle,2025-10,29.9,20
+open day+night + cooking + city air + neighbours,middle,2025-11,29.4,13
+open day+night + cooking + city air + neighbours,middle,2025-12,27.4,20
+open day+night + cooking + city air + neighbours,middle,2026-01,27.4,13
+open day+night + cooking + city air + neighbours,middle,2026-02,28.6,14
+open day+night + cooking + city air + neighbours,middle,2026-03,30.7,14
+open day+night + cooking + city air + neighbours,middle,2026-04,32.4,14
+shut at night + city air,top,2025-10,32.4,23
+shut at night + city air,top,2025-11,31.4,0
+shut at night + city air,top,2025-12,30.0,23
+shut at night + city air,top,2026-01,30.2,23
+shut at night + city air,top,2026-02,32.7,23
+shut at night + city air,top,2026-03,35.0,23
+shut at night + city air,top,2026-04,36.8,23
+shut at night + cooking + city air,top,2025-10,32.6,23
+shut at night + cooking + city air,top,2025-11,31.6,0
+shut at night + cooking + city air,top,2025-12,30.2,23
+shut at night + cooking + city air,top,2026-01,30.4,23
+shut at night + cooking + city air,top,2026-02,32.9,23
+shut at night + cooking + city air,top,2026-03,35.2,22
+shut at night + cooking + city air,top,2026-04,37.0,22
+shut at night + cooking + city air,middle,2025-10,31.9,0
+shut at night + cooking + city air,middle,2025-11,31.3,0
+shut at night + cooking + city air,middle,2025-12,29.7,23
+shut at night + cooking + city air,middle,2026-01,29.7,23
+shut at night + cooking + city air,middle,2026-02,31.7,23
+shut at night + cooking + city air,middle,2026-03,33.5,23
+shut at night + cooking + city air,middle,2026-04,35.0,23
+shut from 18 h + cooking + city air,top,2025-10,33.5,20
+shut from 18 h + cooking + city air,top,2025-11,32.5,19
+shut from 18 h + cooking + city air,top,2025-12,31.2,20
+shut from 18 h + cooking + city air,top,2026-01,31.5,20
+shut from 18 h + cooking + city air,top,2026-02,34.2,20
+shut from 18 h + cooking + city air,top,2026-03,36.5,20
+shut from 18 h + cooking + city air,top,2026-04,38.5,19
+shut from 18 h + cooking + city air,middle,2025-10,32.8,20
+shut from 18 h + cooking + city air,middle,2025-11,32.2,20
+shut from 18 h + cooking + city air,middle,2025-12,30.7,20
+shut from 18 h + cooking + city air,middle,2026-01,30.7,20
+shut from 18 h + cooking + city air,middle,2026-02,32.9,20
+shut from 18 h + cooking + city air,middle,2026-03,34.5,20
+shut from 18 h + cooking + city air,middle,2026-04,36.1,20
+shut from 19 h + cooking + city air,top,2025-10,33.4,20
+shut from 19 h + cooking + city air,top,2025-11,32.3,20
+shut from 19 h + cooking + city air,top,2025-12,31.1,20
+shut from 19 h + cooking + city air,top,2026-01,31.3,20
+shut from 19 h + cooking + city air,top,2026-02,34.0,20
+shut from 19 h + cooking + city air,top,2026-03,36.3,20
+shut from 19 h + cooking + city air,top,2026-04,38.2,20
+shut from 19 h + cooking + city air,middle,2025-10,32.7,20
+shut from 19 h + cooking + city air,middle,2025-11,32.0,20
+shut from 19 h + cooking + city air,middle,2025-12,30.5,20
+shut from 19 h + cooking + city air,middle,2026-01,30.6,20
+shut from 19 h + cooking + city air,middle,2026-02,32.7,20
+shut from 19 h + cooking + city air,middle,2026-03,34.4,20
+shut from 19 h + cooking + city air,middle,2026-04,36.0,20
+shut from 20 h + cooking + city air,top,2025-10,33.2,20
+shut from 20 h + cooking + city air,top,2025-11,32.2,20
+shut from 20 h + cooking + city air,top,2025-12,30.9,20
+shut from 20 h + cooking + city air,top,2026-01,31.2,20
+shut from 20 h + cooking + city air,top,2026-02,33.8,20
+shut from 20 h + cooking + city air,top,2026-03,36.1,20
+shut from 20 h + cooking + city air,top,2026-04,38.0,20
+shut from 20 h + cooking + city air,middle,2025-10,32.5,20
+shut from 20 h + cooking + city air,middle,2025-11,31.9,20
+shut from 20 h + cooking + city air,middle,2025-12,30.3,20
+shut from 20 h + cooking + city air,middle,2026-01,30.4,20
+shut from 20 h + cooking + city air,middle,2026-02,32.5,20
+shut from 20 h + cooking + city air,middle,2026-03,34.2,20
+shut from 20 h + cooking + city air,middle,2026-04,35.8,20
+shut from 21 h + cooking + city air,top,2025-10,32.9,21
+shut from 21 h + cooking + city air,top,2025-11,31.9,21
+shut from 21 h + cooking + city air,top,2025-12,30.5,21
+shut from 21 h + cooking + city air,top,2026-01,30.7,21
+shut from 21 h + cooking + city air,top,2026-02,33.3,21
+shut from 21 h + cooking + city air,top,2026-03,35.6,21
+shut from 21 h + cooking + city air,top,2026-04,37.5,21
+shut from 21 h + cooking + city air,middle,2025-10,32.2,21
+shut from 21 h + cooking + city air,middle,2025-11,31.5,0
+shut from 21 h + cooking + city air,middle,2025-12,30.0,21
+shut from 21 h + cooking + city air,middle,2026-01,30.0,22
+shut from 21 h + cooking + city air,middle,2026-02,32.0,22
+shut from 21 h + cooking + city air,middle,2026-03,33.8,22
+shut from 21 h + cooking + city air,middle,2026-04,35.4,22

@@ -143,6 +143,9 @@ class Building(BaseModel):
     period: Optional[dict] = None
     neighbours: bool = True               # shade from the Neighbourhood zone (any weather), when there is one
     street_coupling: bool = True          # what SOLWEIG passes to a plan flat (oasis/coupling.py), when there is a run
+    # Wind pressures on the walls (build_idf.WALL_CP): EnergyPlus's correlation for an isolated
+    # building, or the AIVC low-rise table for the site's exposure (sheltered: blocks of the same height around)
+    cp_table: str = Field("surface_average", pattern="^(surface_average|exposed|semi_exposed|sheltered)$")
     # Where the flat sits in its building (the Flat step): storey 1 = ground level; None = guessed from
     # the floor level (top: building height minus one storey; middle: half way). Walls shared with other flats.
     storey: Optional[int] = Field(None, ge=1, le=60)

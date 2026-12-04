@@ -1,0 +1,140 @@
+{
+  "study": "Climate Trends (2026), Nighttime Thermal Stress in Low- and Middle-Income Housing in India; 50 Chennai homes, 1-min logging, Oct 2025 - Apr 2026; summary numbers only",
+  "period": [
+    "2025-10-01",
+    "2026-04-30"
+  ],
+  "weather": {
+    "station_until": "2026-02-19",
+    "era5_from": "2026-02-19",
+    "era5_correction_years": [
+      2023,
+      2024,
+      2025
+    ],
+    "era5_temp_correction_c_by_hour": [
+      2.3,
+      2.36,
+      1.46,
+      2.28,
+      2.3,
+      1.44,
+      1.11,
+      0.42,
+      -0.43,
+      -0.46,
+      -0.61,
+      -0.13,
+      -0.42,
+      0.01,
+      0.83,
+      0.54,
+      0.91,
+      1.13,
+      1.4,
+      1.42,
+      0.92,
+      1.73,
+      2.0,
+      1.25
+    ],
+    "era5_dewpoint_correction_c_by_hour": [
+      0.78,
+      0.79,
+      0.27,
+      0.67,
+      0.65,
+      0.27,
+      0.07,
+      0.77,
+      0.68,
+      2.59,
+      3.0,
+      1.36,
+      2.96,
+      3.03,
+      1.68,
+      2.82,
+      2.32,
+      0.37,
+      0.91,
+      0.79,
+      0.03,
+      0.81,
+      0.79,
+      0.14
+    ],
+    "era5_wind_scale": 0.98
+  },
+  "reported": {
+    "early_morning_mean_c": [
+      33.8,
+      34.0
+    ],
+    "evening_peak_c": [
+      34.7,
+      34.7
+    ],
+    "evening_peak_hour": [
+      20,
+      20
+    ],
+    "night_mean_c": [
+      31.2,
+      32.0
+    ],
+    "mean_rh_pct": [
+      76,
+      77
+    ],
+    "hours_over_32c": [
+      3000,
+      5000
+    ]
+  },
+  "results": {
+    "outdoor air (airport)": {
+      "mean_c": 27.7,
+      "early_morning_mean_c": 25.8,
+      "night_mean_c": 26.2,
+      "evening_peak_c": 29.0,
+      "evening_peak_hour": 17,
+      "daily_peak_hour": 14,
+      "profile_range_c": 5.9,
+      "hours_over_32c": 504,
+      "hours_over_35c": 105,
+      "share_night_hours_below_31c_pct": 99.0,
+      "hours_in_period": 5088
+    },
+    "OASIS top floor": {
+      "mean_c": 30.5,
+      "early_morning_mean_c": 29.9,
+      "night_mean_c": 30.2,
+      "evening_peak_c": 31.1,
+      "evening_peak_hour": 17,
+      "daily_peak_hour": 14,
+      "profile_range_c": 2.4,
+      "hours_over_32c": 1556,
+      "hours_over_35c": 191,
+      "share_night_hours_below_31c_pct": 61.2,
+      "hours_in_period": 5088,
+      "mean_rh_pct": 67.1,
+      "night_mean_rh_pct": 68.6
+    },
+    "OASIS middle floor": {
+      "mean_c": 29.8,
+      "early_morning_mean_c": 29.2,
+      "night_mean_c": 29.4,
+      "evening_peak_c": 30.2,
+      "evening_peak_hour": 17,
+      "daily_peak_hour": 14,
+      "profile_range_c": 2.1,
+      "hours_over_32c": 931,
+      "hours_over_35c": 62,
+      "share_night_hours_below_31c_pct": 75.1,
+      "hours_in_period": 5088,
+      "mean_rh_pct": 69.8,
+      "night_mean_rh_pct": 71.6
+    }
+  }
+}
